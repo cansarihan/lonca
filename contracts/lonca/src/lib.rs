@@ -20,7 +20,10 @@
 //!    on chain and locks the USDC equivalent, refusing prices older than the configured age.
 //! 7. A team entry names its members and shares up front; a prize it wins is split by
 //!    those shares in the same call.
-//! 8. Every win is also a non-transferable badge: this contract answers SEP-41 reads
+//! 8. An entrant may withdraw before the deadline and gets the bond back, unless the entry
+//!    was marked as spam. A sponsor may move the deadline later only while nobody has entered,
+//!    so nobody's entry ever faces rules that changed after they entered.
+//! 9. Every win is also a non-transferable badge: this contract answers SEP-41 reads
 //!    (name, symbol, decimals, balance) so wallets can show it, and refuses transfers.
 #![no_std]
 
@@ -92,6 +95,8 @@ pub enum Error {
     NotDisputed = 18,
     BadTeam = 19,
     NonTransferable = 20,
+    CannotWithdraw = 21,
+    HasEntries = 22,
 }
 
 #[contracttype]
@@ -247,6 +252,20 @@ pub struct Resolved {
     pub id: u64,
     pub submitter: Address,
     pub overturned: bool,
+}
+
+#[contractevent(topics = ["lonca", "withdrawn"])]
+pub struct Withdrawn {
+    #[topic]
+    pub id: u64,
+    pub submitter: Address,
+}
+
+#[contractevent(topics = ["lonca", "extended"])]
+pub struct Extended {
+    #[topic]
+    pub id: u64,
+    pub deadline: u64,
 }
 
 /// SEP-41 mint event for the winner badge.
@@ -429,6 +448,55 @@ impl Lonca {
         b.submitters.push_back(submitter.clone());
         save_bounty(&env, id, &b);
         Submitted { id, submitter, hash, agent }.publish(&env);
+    }
+
+    /// The entrant takes their entry back before the deadline and gets the bond back.
+    /// An entry marked as spam stays, so spam can't dodge losing its bond.
+    pub fn withdraw(env: Env, id: u64, submitter: Address) {
+        submitter.require_auth();
+        let cfg = config(&env);
+        let mut b = bounty(&env, id);
+        if b.status != Status::Open || env.ledger().timestamp() >= b.deadline {
+            panic_with_error!(&env, Error::Closed);
+        }
+        let key = Key::Sub(id, submitter.clone());
+        let sub: Submission = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::NotSubmitted));
+        if sub.rejected || sub.disputed {
+            panic_with_error!(&env, Error::CannotWithdraw);
+        }
+        env.storage().persistent().remove(&key);
+        if let Some(i) = b.submitters.first_index_of(&submitter) {
+            b.submitters.remove(i);
+        }
+        save_bounty(&env, id, &b);
+        transfer_out(&env, &submitter, cfg.bond);
+        Withdrawn { id, submitter }.publish(&env);
+    }
+
+    /// The sponsor moves the deadline later, at most 60 days out, while nobody has entered.
+    /// The judging window moves with it.
+    pub fn extend(env: Env, id: u64, deadline: u64) {
+        let cfg = config(&env);
+        let mut b = bounty(&env, id);
+        b.sponsor.require_auth();
+        if b.status != Status::Open {
+            panic_with_error!(&env, Error::Settled);
+        }
+        if !b.submitters.is_empty() {
+            panic_with_error!(&env, Error::HasEntries);
+        }
+        let now = env.ledger().timestamp();
+        if deadline <= b.deadline || deadline <= now || deadline > now + 60 * 86_400 {
+            panic_with_error!(&env, Error::BadDeadline);
+        }
+        b.deadline = deadline;
+        b.judge_end = deadline + cfg.judge_window;
+        save_bounty(&env, id, &b);
+        Extended { id, deadline }.publish(&env);
     }
 
     /// Sponsor marks a submission as spam. If the rejection stands, its bond goes to the

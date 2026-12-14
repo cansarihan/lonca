@@ -397,3 +397,41 @@ fn only_the_arbiter_resolves() {
     assert!(t.lonca.try_resolve(&id, &a, &true).is_err());
     let _ = &t.arbiter;
 }
+
+#[test]
+fn entrant_can_withdraw_before_the_deadline_and_get_the_bond_back() {
+    let t = setup();
+    let id = t.open(&[100], true);
+    let (a, b) = (t.hunter(), t.hunter());
+    t.submit(id, &a, false);
+    t.submit(id, &b, false);
+    t.lonca.withdraw(&id, &a);
+    assert_eq!(t.bal(&a), 5 * UNIT);
+    assert_eq!(t.lonca.submission(&id, &a), None);
+    assert_eq!(t.lonca.bounty(&id).submitters, vec![&t.env, b.clone()]);
+    // Withdrawing frees the address to enter again.
+    t.submit(id, &a, false);
+    assert_eq!(t.lonca.bounty(&id).submitters.len(), 2);
+    // Spam can't withdraw to dodge losing its bond.
+    t.lonca.reject(&id, &b);
+    assert_eq!(t.lonca.try_withdraw(&id, &b), Err(Ok(Error::CannotWithdraw.into())));
+    // Nor can anyone after entries close.
+    t.at(DEADLINE);
+    assert_eq!(t.lonca.try_withdraw(&id, &a), Err(Ok(Error::Closed.into())));
+}
+
+#[test]
+fn sponsor_can_extend_only_while_nobody_has_entered() {
+    let t = setup();
+    let id = t.open(&[100], true);
+    let later = DEADLINE + 3 * 86_400;
+    t.lonca.extend(&id, &later);
+    let b = t.lonca.bounty(&id);
+    assert_eq!(b.deadline, later);
+    assert_eq!(b.judge_end, later + WINDOW);
+    assert_eq!(t.lonca.try_extend(&id, &(later - 1)), Err(Ok(Error::BadDeadline.into())));
+    assert_eq!(t.lonca.try_extend(&id, &(DEADLINE + 90 * 86_400)), Err(Ok(Error::BadDeadline.into())));
+    let a = t.hunter();
+    t.submit(id, &a, false);
+    assert_eq!(t.lonca.try_extend(&id, &(later + 86_400)), Err(Ok(Error::HasEntries.into())));
+}
