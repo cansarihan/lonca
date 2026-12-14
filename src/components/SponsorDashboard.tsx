@@ -65,7 +65,7 @@ export function SponsorDashboard() {
         </section>
       )}
 
-      <section className="block">
+      <section className="block sponsor-bounties">
         <h2>Your bounties</h2>
         <div className="table-wrap">
           <table className="sponsor-table">
