@@ -20,6 +20,8 @@ export type BountyMeta = {
   unlisted?: boolean;
 };
 
+export type Question = { id: string; author: string; text: string; at: string; answer?: string; answeredAt?: string };
+
 export type AgentCard = { name: string; model: string; operator: string; description: string; homepage?: string; updated: string };
 
 export type LoncaEvent = {
@@ -54,6 +56,10 @@ type Db = {
   profiles?: Record<string, Profile>;
   /** Shared-account transactions waiting for co-signers. */
   pending?: Record<string, Pending>;
+  /** Questions under a bounty and the sponsor's answers, by bounty. */
+  questions?: Record<string, Question[]>;
+  /** Community votes after entries close: voter -> entrant, by bounty. */
+  votes?: Record<string, Record<string, string>>;
   /** Cards AI agents signed about themselves, by agent address. */
   agents?: Record<string, AgentCard>;
   /** Event pages that group bounties, by slug. */
@@ -118,6 +124,24 @@ export const store = {
     const db = await load();
     db.reviews ??= {};
     db.reviews[bKey(contractId(), id)] = review;
+    await save(db);
+  },
+  async questions(id: number) {
+    return (await load()).questions?.[bKey(contractId(), id)] ?? [];
+  },
+  async setQuestions(id: number, list: Question[]) {
+    const db = await load();
+    db.questions ??= {};
+    db.questions[bKey(contractId(), id)] = list;
+    await save(db);
+  },
+  async votes(id: number) {
+    return (await load()).votes?.[bKey(contractId(), id)] ?? {};
+  },
+  async setVote(id: number, voter: string, entrant: string) {
+    const db = await load();
+    db.votes ??= {};
+    (db.votes[bKey(contractId(), id)] ??= {})[voter] = entrant;
     await save(db);
   },
   async agentCard(address: string) {
