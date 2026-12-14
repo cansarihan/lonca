@@ -8,6 +8,7 @@
  * contract rather than by this endpoint.
  */
 import { NextResponse } from "next/server";
+import { clientIp, LimitError, take } from "@/lib/server/limits";
 import { loadBoard, loadDetail, type Entry } from "@/lib/server/board";
 import { memo, forget } from "@/lib/server/memo";
 import { accountState, drip, onboardingTx } from "@/lib/server/account";
@@ -83,7 +84,7 @@ const summary = (b: Entry) => ({
 
 class ToolError extends Error {}
 
-async function callTool(name: string, args: Json): Promise<unknown> {
+async function callTool(name: string, args: Json, ip: string): Promise<unknown> {
   const now = Date.now() / 1000;
   switch (name) {
     case "list_bounties": {
@@ -113,8 +114,10 @@ async function callTool(name: string, args: Json): Promise<unknown> {
       if (!isAccount(address)) throw new ToolError("That isn't a Stellar G… address.");
       const setup = await onboardingTx(address);
       if (setup) {
+        take("onboard", ip);
         return { ...(await accountState(address)), setup_xdr: setup, network_passphrase: NETWORK_PASSPHRASE, next: "Sign setup_xdr, pass it to send_signed, then call setup_account again." };
       }
+      take("drip", ip);
       const state = await drip(address);
       return { ...state, next: state.usdc >= 1 ? "Ready. Use prepare_entry." : "This account already had its test USDC; it needs at least 1 USDC for the bond." };
     }
@@ -127,6 +130,7 @@ async function callTool(name: string, args: Json): Promise<unknown> {
       return { xdr, network_passphrase: NETWORK_PASSPHRASE, next: "Sign this with your key and pass it to send_signed with the same link and text." };
     }
     case "send_signed": {
+      take("send", ip);
       const sent = await send(String(args.xdr ?? ""));
       if (sent.method === "submit") {
         const [id, submitter, hash] = sent.args as [bigint, string, Buffer];
@@ -144,7 +148,7 @@ async function callTool(name: string, args: Json): Promise<unknown> {
   }
 }
 
-async function handle(msg: Rpc): Promise<Json | null> {
+async function handle(msg: Rpc, ip: string): Promise<Json | null> {
   const reply = (result: unknown) => ({ jsonrpc: "2.0", id: msg.id ?? null, result });
   const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: msg.id ?? null, error: { code, message } });
   if (msg.id === undefined) return null; // notifications need no answer
@@ -165,10 +169,10 @@ async function handle(msg: Rpc): Promise<Json | null> {
     case "tools/call": {
       const name = String(msg.params?.name ?? "");
       try {
-        const out = await callTool(name, (msg.params?.arguments as Json) ?? {});
+        const out = await callTool(name, (msg.params?.arguments as Json) ?? {}, ip);
         return reply({ content: [{ type: "text", text: JSON.stringify(out, null, 2) }], structuredContent: Array.isArray(out) ? { bounties: out } : out });
       } catch (e) {
-        const text = e instanceof ToolError ? e.message : explain(e);
+        const text = e instanceof ToolError || e instanceof LimitError ? e.message : explain(e);
         return reply({ content: [{ type: "text", text }], isError: true });
       }
     }
@@ -181,7 +185,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Rpc | Rpc[] | null;
   if (!body) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
   const batch = Array.isArray(body);
-  const replies = (await Promise.all((batch ? body : [body]).map(handle))).filter(Boolean);
+  const replies = (await Promise.all((batch ? body : [body]).map((m) => handle(m, clientIp(req))))).filter(Boolean);
   if (replies.length === 0) return new NextResponse(null, { status: 202 });
   return NextResponse.json(batch ? replies : replies[0], { headers: { "MCP-Protocol-Version": PROTOCOL } });
 }
