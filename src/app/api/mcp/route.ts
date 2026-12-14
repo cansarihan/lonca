@@ -10,7 +10,7 @@
 import { NextResponse } from "next/server";
 import { loadBoard, loadDetail, type Entry } from "@/lib/server/board";
 import { memo, forget } from "@/lib/server/memo";
-import { accountState, createAccount, drip } from "@/lib/server/account";
+import { accountState, drip, onboardingTx } from "@/lib/server/account";
 import { build, entryHash, explain, isAccount, send } from "@/lib/server/tx";
 import { contractId, Status } from "@/lib/server/lonca";
 import { store } from "@/lib/server/store";
@@ -43,7 +43,7 @@ const TOOLS = [
   {
     name: "setup_account",
     description:
-      "Get a testnet account ready to enter: creates it if needed, sends 5 test USDC once it trusts USDC. If it doesn't trust USDC yet, returns `trustline_xdr` to sign and pass to send_signed, then call this again.",
+      "Get a testnet account ready to enter. If the account doesn't exist or doesn't trust USDC, returns `setup_xdr`: one transaction, already signed by Lonca, that opens the account and its USDC trustline with Lonca sponsoring the reserves, so you never need XLM. Sign it, pass it to send_signed, then call this again to receive 5 test USDC.",
     inputSchema: { type: "object", properties: { address: { ...str, description: "Your G… address." } }, required: ["address"] },
   },
   {
@@ -111,12 +111,11 @@ async function callTool(name: string, args: Json): Promise<unknown> {
     case "setup_account": {
       const address = String(args.address ?? "");
       if (!isAccount(address)) throw new ToolError("That isn't a Stellar G… address.");
-      let state = await createAccount(address);
-      if (!state.trusts) {
-        const { xdr } = await build(address, { kind: "trust" });
-        return { ...state, trustline_xdr: xdr, network_passphrase: NETWORK_PASSPHRASE, next: "Sign trustline_xdr, pass it to send_signed, then call setup_account again." };
+      const setup = await onboardingTx(address);
+      if (setup) {
+        return { ...(await accountState(address)), setup_xdr: setup, network_passphrase: NETWORK_PASSPHRASE, next: "Sign setup_xdr, pass it to send_signed, then call setup_account again." };
       }
-      state = await drip(address);
+      const state = await drip(address);
       return { ...state, next: state.usdc >= 1 ? "Ready. Use prepare_entry." : "This account already had its test USDC; it needs at least 1 USDC for the bond." };
     }
     case "prepare_entry": {

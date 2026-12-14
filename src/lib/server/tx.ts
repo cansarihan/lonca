@@ -15,6 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { NETWORK, RPC_URL, contractId, type LoncaClient } from "./lonca";
 import { USDC, horizon } from "./testnet";
+import { isOnboarding, submitOnboarding } from "./account";
 import { feeBumpAndSubmit } from "./platform";
 import { memo } from "./memo";
 
@@ -188,6 +189,13 @@ export async function send(signedXdr: string): Promise<Sent> {
   const tx = TransactionBuilder.fromXDR(signedXdr, NETWORK);
   if (tx instanceof FeeBumpTransaction) throw new TxError("Send the inner transaction, not a fee-bump.");
   const inner = tx as Transaction;
+  if (isOnboarding(inner)) {
+    try {
+      return { hash: await submitOnboarding(inner), method: "onboard", args: [] };
+    } catch (e) {
+      throw new TxError(explain(e));
+    }
+  }
   if (inner.operations.length !== 1) throw new TxError("One operation per transaction.");
   const op = inner.operations[0];
 
