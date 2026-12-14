@@ -40,6 +40,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   const open = d.status === Status.Open;
   const phase = !open ? "closed" : now < d.deadline ? "entries" : now < d.judgeEnd ? "judging" : "settle";
   const isBug = d.kind === Kind.Bug;
+  // Entries stay hidden while the bounty is open, so nobody can copy someone else's work.
+  const sealedUntilClose = !isBug && Date.now() / 1000 < d.deadline;
   const entries = [...d.entries].sort((a, b) => Number(a.submission.at) - Number(b.submission.at));
 
   return (
@@ -91,6 +93,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
 
             <section className="block">
               <h2>Entries <span className="count">{entries.length}</span></h2>
+              {sealedUntilClose && entries.length > 0 && <p className="muted small">Entries are hidden until {new Date(d.deadline * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC, so nobody can copy them. Each entry&apos;s hash is already on chain, and its content opens only if it matches.</p>}
               {isBug && <p className="muted small">{d.meta?.sealKey ? "Reports are sealed in the reporter's browser to the sponsor's key, so only the sponsor can read them; Lonca stores ciphertext." : "Bug reports stay private."} Each report&apos;s hash and the ledger it landed in are public, which is enough to prove who found it first.</p>}
               {entries.length === 0 ? (
                 <p className="empty">No entries yet. The prize is already in escrow, so the first good entry has the field to itself.</p>
@@ -111,10 +114,11 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                             #{Buffer.from(e.submission.hash).toString("hex").slice(0, 10)}
                           </span>
                         </div>
-                        {!isBug && e.meta?.link && (
+                        {sealedUntilClose && <p className="entry-hidden">Hidden until entries close</p>}
+                        {!isBug && !sealedUntilClose && e.meta?.link && (
                           <a className="entry-link" href={e.meta.link} target="_blank" rel="noreferrer nofollow ugc">{e.meta.link.replace(/^https?:\/\//, "")}</a>
                         )}
-                        {!isBug && e.meta?.note && <p className="entry-note">{e.meta.note}</p>}
+                        {!isBug && !sealedUntilClose && e.meta?.note && <p className="entry-note">{e.meta.note}</p>}
                       </div>
                       <div className="entry-state">
                         {e.win && <span className="won">{e.win.rank === 0 ? "Equal share" : RANK[e.win.rank - 1]} · {usd(fromUnits(e.win.amount))} USDC</span>}
