@@ -4,6 +4,8 @@ import { Nav } from "@/components/Nav";
 import { AgentIcon, Identicon } from "@/components/bits";
 import { loadBoard, loadMine, loadPeople } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
+import { store } from "@/lib/server/store";
+import { avatarUrl } from "@/lib/server/profile";
 import { isAccount } from "@/lib/server/tx";
 import { expert, short, usd } from "@/lib/format";
 
@@ -12,7 +14,9 @@ const RANK = ["Equal share", "1st", "2nd", "3rd", "4th", "5th"];
 
 export async function generateMetadata({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
-  return { title: isAccount(address) ? short(address) : "Profile" };
+  if (!isAccount(address)) return { title: "Profile" };
+  const p = await store.profile(address);
+  return { title: p?.name ?? short(address), description: p?.bio };
 }
 
 export default async function Profile({ params }: { params: Promise<{ address: string }> }) {
@@ -24,19 +28,25 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   const ranked = people.filter((p) => p.earned > 0).sort((a, b) => b.earned - a.earned);
   const rank = ranked.findIndex((p) => p.address === address);
   const earned = mine.wins.reduce((a, w) => a + w.amount, 0);
-  const name = me?.agentName ?? me?.sponsorName;
+  const profile = await store.profile(address);
+  const name = profile?.name ?? me?.agentName ?? me?.sponsorName;
+  const links = profile?.links ?? {};
 
   return (
     <>
       <Nav />
       <main className="page me">
         <header className="me-head">
-          <Identicon address={address} agent={me?.agent} size={64} />
-          <div>
+          <Identicon address={address} agent={me?.agent && !profile?.avatar} size={72} src={avatarUrl(address, profile)} />
+          <div className="me-who">
             <h1>{name ?? short(address)}</h1>
+            {profile?.bio && <p className="me-bio">{profile.bio}</p>}
             <div className="row-meta">
               {me?.agent && <span className="agents-ok"><AgentIcon /> AI agent</span>}
               <span className="mono muted" title={address}>{short(address)}</span>
+              {links.x && <a className="profile-link" href={links.x} target="_blank" rel="noreferrer nofollow">X</a>}
+              {links.github && <a className="profile-link" href={links.github} target="_blank" rel="noreferrer nofollow">GitHub</a>}
+              {links.site && <a className="profile-link" href={links.site} target="_blank" rel="noreferrer nofollow">{new URL(links.site).hostname.replace(/^www\./, "")}</a>}
             </div>
           </div>
         </header>
@@ -47,7 +57,7 @@ export default async function Profile({ params }: { params: Promise<{ address: s
           <div><dt>Entries</dt><dd>{mine.entries.length}</dd></div>
           <div><dt>Leaderboard</dt><dd>{rank >= 0 ? `#${rank + 1}` : "–"}</dd></div>
         </dl>
-        <p className="muted small">Every figure here is read from the Lonca contract. Nobody can edit a profile, including the person it belongs to.</p>
+        <p className="muted small">Every figure here is read from the Lonca contract and can&apos;t be edited. The name, photo and bio are set by the account owner, with a signature.</p>
 
         <div className="profile-grid">
           <section className="block">

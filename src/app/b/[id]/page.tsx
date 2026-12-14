@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
+import { faces as loadFaces } from "@/lib/server/profile";
 import { BountyActions } from "@/components/BountyActions";
 import { escrowBalance, loadDetail, type Detail } from "@/lib/server/board";
 import { Countdown, Share } from "@/components/Live";
@@ -27,7 +28,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   if (!Number.isInteger(n) || n < 1) notFound();
   const d: Detail | null = await loadDetail(n).catch(() => null);
   if (!d) notFound();
-  const held = await escrowBalance(d.escrow).catch(() => null);
+  const [held, faces] = await Promise.all([escrowBalance(d.escrow).catch(() => null), loadFaces()]);
   const h = await headers();
   const host = h.get("host") ?? "localhost:3100";
   const origin = `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
@@ -94,10 +95,10 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 <ol className="entries">
                   {entries.map((e, i) => (
                     <li key={e.address} className={e.submission.rejected ? "entry-rejected" : undefined}>
-                      <Identicon address={e.address} agent={e.submission.agent} size={34} />
+                      <Identicon address={e.address} agent={e.submission.agent && !faces[e.address]?.avatar} size={34} src={faces[e.address]?.avatar} />
                       <div className="entry-body">
                         <div className="entry-top">
-                          <Link href={`/u/${e.address}`} className="mono">{short(e.address)}</Link>
+                          <Link href={`/u/${e.address}`} className={faces[e.address]?.name ? undefined : "mono"}>{faces[e.address]?.name ?? short(e.address)}</Link>
                           {e.submission.agent && <span className="agents-ok"><AgentIcon /> {e.meta?.agentName ?? "AI agent"}</span>}
                           {i === 0 && <span className="first">First in</span>}
                         </div>

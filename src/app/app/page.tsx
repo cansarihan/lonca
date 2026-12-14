@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { AgentIcon, Entrants } from "@/components/bits";
 import { BountyRow as Row } from "@/components/BountyRow";
+import { faces as loadFaces } from "@/lib/server/profile";
 import { loadActivity, loadBoard, totals, type Activity, type Entry } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { loadRates } from "@/lib/server/rates";
@@ -53,7 +54,11 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
 
   const t = totals(board, activity);
   const titles = new Map(board.map((b) => [b.id, b.title]));
-  const earners = activity.filter((a) => a.kind === "paid").slice(0, 4);
+  // Test bounties stay off the board, so their events stay out of the rail too.
+  const listedIds = new Set(board.filter((b) => b.listed).map((b) => b.id));
+  const feed = activity.filter((a) => a.id === undefined || listedIds.has(a.id));
+  const earners = feed.filter((a) => a.kind === "paid").slice(0, 4);
+  const faces = await loadFaces();
 
   const href = (patch: Partial<Search>) => {
     const p = new URLSearchParams();
@@ -120,7 +125,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
               </p>
             ) : (
               <ul className="rows">
-                {visible.map((b) => <Row key={b.id} b={b} local={local && cur ? { ...local, cur } : null} />)}
+                {visible.map((b) => <Row key={b.id} b={b} local={local && cur ? { ...local, cur } : null} faces={faces} />)}
               </ul>
             )}
             {local && cur && (
@@ -146,9 +151,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
                 <ul className="earners">
                   {earners.map((e) => (
                     <li key={e.tx + e.who}>
-                      <Entrants list={[{ address: e.who!, agent: false }]} />
+                      <Entrants list={[{ address: e.who!, agent: false }]} faces={faces} />
                       <div>
-                        <a href={`/u/${e.who}`} className="mono">{short(e.who!)}</a>
+                        <a href={`/u/${e.who}`} className={faces[e.who!]?.name ? undefined : "mono"}>{faces[e.who!]?.name ?? short(e.who!)}</a>
                         <span className="earner-for">{titles.get(e.id)}</span>
                       </div>
                       <span className="earner-amt">{usd(e.amount!)}</span>
@@ -162,7 +167,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
               <section className="rail-card">
                 <h3><span className="dot" /> On chain, live</h3>
                 <ul className="feed">
-                  {activity.slice(0, 7).map((a) => (
+                  {feed.slice(0, 7).map((a) => (
                     <li key={a.tx + a.kind + a.who}>
                       <a href={expert("tx", a.tx)} target="_blank" rel="noreferrer"><FeedLine a={a} title={titles.get(a.id)} /></a>
                       <time>{relative(a.at)}</time>

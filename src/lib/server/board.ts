@@ -168,7 +168,11 @@ export async function loadActivity(limit = 40): Promise<Activity[]> {
   return out.reverse().slice(0, limit);
 }
 
-export function totals(board: Entry[], activity: Activity[]) {
+/** Headline numbers for what the board shows: listed bounties and their events. */
+export function totals(all: Entry[], events: Activity[]) {
+  const board = all.filter((b) => b.listed);
+  const ids = new Set(board.map((b) => b.id));
+  const activity = events.filter((a) => ids.has(a.id));
   const open = board.filter((b) => b.status === Status.Open);
   return {
     locked: open.reduce((s, b) => s + b.total, 0),

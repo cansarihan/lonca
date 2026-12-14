@@ -4,7 +4,7 @@ import type { Entry } from "@/lib/server/board";
 import { Status } from "@/lib/server/lonca";
 import { expert, fiat, KIND_LABEL, KIND_SLUG, relative, usd } from "@/lib/format";
 
-export function BountyRow({ b, local }: { b: Entry; local: { rate: number; cur: string } | null }) {
+export function BountyRow({ b, local, faces }: { b: Entry; local: { rate: number; cur: string } | null; faces?: Record<string, { avatar?: string }> }) {
   const closed = b.status !== Status.Open;
   const now = Date.now() / 1000;
   const ended = b.deadline < now;
@@ -25,7 +25,7 @@ export function BountyRow({ b, local }: { b: Entry; local: { rate: number; cur: 
         <div className="row-foot">
           {b.entrants.length > 0 ? (
             <span className="row-entrants">
-              <Entrants list={b.entrants} max={4} />
+              <Entrants list={b.entrants} max={4} faces={faces} />
               {b.submissions} {b.submissions === 1 ? "entry" : "entries"}
             </span>
           ) : (

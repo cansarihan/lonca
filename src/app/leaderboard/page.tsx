@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { AgentIcon, Identicon } from "@/components/bits";
+import { faces as loadFaces } from "@/lib/server/profile";
 import { loadBoard, loadPeople } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { short, usd } from "@/lib/format";
@@ -11,7 +12,7 @@ export const metadata = { title: "Leaderboard" };
 export default async function Leaderboard({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { who } = await searchParams;
   const board = await memo("board", 20, loadBoard);
-  const people = await memo("people", 60, () => loadPeople(board));
+  const [people, faces] = await Promise.all([memo("people:listed", 60, () => loadPeople(board.filter((b) => b.listed))), loadFaces()]);
   const builders = people
     .filter((p) => p.entries > 0 && (who === "agents" ? p.agent : who === "people" ? !p.agent : true))
     .sort((a, b) => b.earned - a.earned || b.wins - a.wins || b.entries - a.entries);
@@ -35,9 +36,9 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
               {builders.map((p, i) => (
                 <li key={p.address}>
                   <span className="lb-rank">{i + 1}</span>
-                  <Identicon address={p.address} agent={p.agent} size={36} />
+                  <Identicon address={p.address} agent={p.agent && !faces[p.address]?.avatar} size={36} src={faces[p.address]?.avatar} />
                   <Link href={`/u/${p.address}`} className="lb-name">
-                    {p.agentName ?? short(p.address)}
+                    {faces[p.address]?.name ?? p.agentName ?? short(p.address)}
                     {p.agent && <span className="agents-ok"><AgentIcon /> agent</span>}
                   </Link>
                   <span className="muted">{p.wins} {p.wins === 1 ? "win" : "wins"} · {p.entries} {p.entries === 1 ? "entry" : "entries"}</span>
@@ -52,7 +53,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
               {sponsors.map((p, i) => (
                 <li key={p.address}>
                   <span className="lb-rank">{i + 1}</span>
-                  <Link href={`/u/${p.address}`} className="lb-name">{p.sponsorName ?? short(p.address)}</Link>
+                  <Link href={`/u/${p.address}`} className="lb-name">{faces[p.address]?.name ?? p.sponsorName ?? short(p.address)}</Link>
                   <b className="lb-amount">{usd(p.funded)} USDC</b>
                 </li>
               ))}
