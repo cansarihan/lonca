@@ -34,7 +34,11 @@ export type Action =
   /** USDC out to any account, an exchange deposit address (with its memo) or a muxed M-address. */
   | { kind: "withdraw"; to: string; amount: number; memo?: string };
 
-export type BountyBrief = { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
+export type BountyBrief = {
+  sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[];
+  /** Bug bounties: the sponsor's X25519 key that reports are sealed to, base64. Committed on chain with the brief. */
+  sealKey?: string;
+};
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean; brief: BountyBrief;
   /** Prizes are in this currency; the contract converts them at Reflector's price. */
@@ -51,6 +55,7 @@ const CATEGORIES = ["content", "design", "code", "bug"] as const;
 export function briefHash(b: BountyBrief) {
   return createHash("sha256").update(JSON.stringify({
     sponsorName: b.sponsorName, sponsorUrl: b.sponsorUrl, description: b.description, requirements: b.requirements, skills: b.skills,
+    sealKey: b.sealKey,
   })).digest();
 }
 
@@ -71,6 +76,7 @@ export function cleanBounty(n: NewBounty): NewBounty {
       description: t(n.brief?.description, 2000),
       requirements: (n.brief?.requirements ?? []).map((r) => t(r, 200)).filter(Boolean).slice(0, 8),
       skills: (n.brief?.skills ?? []).map((r) => t(r, 24)).filter(Boolean).slice(0, 6),
+      sealKey: n.brief?.sealKey ? t(n.brief.sealKey, 64) : undefined,
     },
   };
   if (out.title.length < 8) throw new TxError("Give the bounty a title of at least 8 characters.");
@@ -86,6 +92,7 @@ export function cleanBounty(n: NewBounty): NewBounty {
   const minutes = Math.round(out.days * 1440);
   if (![10, 3 * 1440, 7 * 1440, 14 * 1440, 30 * 1440].includes(minutes) && !(minutes === 3 && out.unlisted)) throw new TxError("Pick how long entries stay open.");
   if (out.brief.sponsorUrl) checkUrl(out.brief.sponsorUrl);
+  if (out.brief.sealKey && (out.category !== "bug" || Buffer.from(out.brief.sealKey, "base64").length !== 32)) throw new TxError("A sealing key is 32 bytes, for bug bounties only.");
   return out;
 }
 

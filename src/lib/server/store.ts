@@ -11,6 +11,8 @@ export type BountyMeta = {
   description: string;
   requirements: string[];
   skills: string[];
+  /** Bug bounties: the key reports are sealed to. */
+  sealKey?: string;
   /** Reachable by link but left off the board and the public lists. */
   unlisted?: boolean;
 };

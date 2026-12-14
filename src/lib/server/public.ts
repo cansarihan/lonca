@@ -27,5 +27,7 @@ export function publicBounty(b: Entry, origin: string) {
     description: b.meta?.description,
     deliver: b.meta?.requirements,
     skills: b.meta?.skills,
+    // Bug bounties: seal reports to this X25519 key (see src/lib/seal.ts) before entering.
+    seal_key: b.meta?.sealKey,
   };
 }
