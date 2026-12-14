@@ -6,7 +6,8 @@ const num = async (params: Promise<{ id: string }>) => Number((await params).id)
 
 /** The bounty's AI review, if one has run. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  return NextResponse.json({ review: (await store.review(await num(params))) ?? null });
+  // `available` is false when the server has no Anthropic key; the panel then stays hidden.
+  return NextResponse.json({ review: (await store.review(await num(params))) ?? null, available: Boolean(process.env.ANTHROPIC_API_KEY) });
 }
 
 /** Run the review once entries have closed. One per bounty; later calls return the same one. */

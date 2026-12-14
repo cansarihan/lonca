@@ -302,10 +302,11 @@ type ReviewData = { at: string; model: string; summary: string; order: string[];
 /** Claude reads the entries against the brief and suggests an order. The sponsor still decides. */
 function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void }) {
   const [review, setReview] = useState<ReviewData | null>(null);
+  const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    fetch(`/api/review/${id}`).then((r) => r.json()).then((j) => setReview(j.review)).catch(() => {});
+    fetch(`/api/review/${id}`).then((r) => r.json()).then((j) => { setReview(j.review); setAvailable(Boolean(j.available)); }).catch(() => {});
   }, [id]);
 
   async function run() {
@@ -320,6 +321,7 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
     } finally { setBusy(false); }
   }
 
+  if (!review && !available) return null;
   if (!review) {
     return (
       <div className="ai-review">
