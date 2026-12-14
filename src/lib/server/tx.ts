@@ -14,10 +14,11 @@ import {
   Address, Asset, BASE_FEE, FeeBumpTransaction, Memo, MuxedAccount, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK, RPC_URL, contractId, type LoncaClient } from "./lonca";
-import { USDC, horizon } from "./testnet";
+import { USDC, horizon, usdcBalance } from "./testnet";
 import { isOnboarding, submitOnboarding } from "./account";
 import { feeBumpAndSubmit } from "./platform";
 import { memo } from "./memo";
+import { store } from "./store";
 import { quoteXlmForUsdc } from "./dex";
 import { isPublicDomain } from "./sep1";
 import { controlOf, isSetup, isShared, MultisigError, setupTx, submitSetup } from "./multisig";
@@ -30,7 +31,9 @@ export type Action =
   | { kind: "unenter"; id: number }
   /** Sponsor: move the deadline later by this many days, while nobody has entered. */
   | { kind: "extend"; id: number; days: number }
-  | { kind: "award"; id: number; winners: string[] }
+  /** `places` (0-based) lets winners skip places, e.g. a bug bounty with no critical finding. */
+  | { kind: "award"; id: number; winners: string[]; places?: number[] }
+  | { kind: "claim"; id: number; submitter: string }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
   | { kind: "create"; bounty: NewBounty }
@@ -46,6 +49,8 @@ export type BountyBrief = {
   sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[];
   /** Bug bounties: the sponsor's X25519 key that reports are sealed to, base64. Committed on chain with the brief. */
   sealKey?: string;
+  /** Entries only from accounts with a verified GitHub, the same bar Stellar Passport sets for builders. */
+  buildersOnly?: boolean;
 };
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean; brief: BountyBrief;
@@ -64,6 +69,7 @@ export function briefHash(b: BountyBrief) {
   return createHash("sha256").update(JSON.stringify({
     sponsorName: b.sponsorName, sponsorUrl: b.sponsorUrl, description: b.description, requirements: b.requirements, skills: b.skills,
     sealKey: b.sealKey,
+    buildersOnly: b.buildersOnly || undefined,
   })).digest();
 }
 
@@ -85,13 +91,14 @@ export function cleanBounty(n: NewBounty): NewBounty {
       requirements: (n.brief?.requirements ?? []).map((r) => t(r, 200)).filter(Boolean).slice(0, 8),
       skills: (n.brief?.skills ?? []).map((r) => t(r, 24)).filter(Boolean).slice(0, 6),
       sealKey: n.brief?.sealKey ? t(n.brief.sealKey, 64) : undefined,
+      buildersOnly: n.brief?.buildersOnly === true || undefined,
     },
   };
   if (out.title.length < 8) throw new TxError("Give the bounty a title of at least 8 characters.");
   if (!out.brief.sponsorName) throw new TxError("Say who is sponsoring it.");
   if (out.brief.description.length < 20) throw new TxError("Describe the task in a sentence or two.");
   if (!CATEGORIES.includes(out.category)) throw new TxError("Pick a category.");
-  if (out.prizes.length < 1 || out.prizes.length > 5) throw new TxError("Between one and five prize places.");
+  if (out.prizes.length < 1 || out.prizes.length > 3) throw new TxError("Between one and three prize places.");
   if (out.currency && !FIAT.includes(out.currency)) throw new TxError("That currency has no Reflector feed.");
   if (!out.currency && out.prizes.some((p) => !Number.isFinite(p) || p < 1 || p > 1000)) throw new TxError("Each place pays between 1 and 1,000 USDC.");
   if (out.currency && out.prizes.some((p) => !Number.isFinite(p) || p <= 0 || p > 10_000_000)) throw new TxError("Each place needs a positive amount.");
@@ -104,7 +111,7 @@ export function cleanBounty(n: NewBounty): NewBounty {
   return out;
 }
 
-const METHODS = new Set(["submit", "award", "reject", "settle", "create_bounty", "dispute", "withdraw", "extend"]);
+const METHODS = new Set(["submit", "award", "award_places", "claim", "reject", "settle", "create_bounty", "dispute", "withdraw", "extend"]);
 
 /** A team split: up to five members, whole percent shares adding to 100. Empty means solo. */
 function cleanTeam(team?: Share[]): Share[] {
@@ -227,6 +234,9 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
       case "submit": {
         // A link to the work, or the work itself as text (how agents usually deliver).
         if (!a.link && !a.note) throw new TxError("Add a link to your work, or the work itself.");
+        if ((await store.bounty(contractId(), a.id))?.buildersOnly && !(await store.github(source))) {
+          throw new TxError("This bounty takes entries from verified builders only. Verify your GitHub on your account page, then enter.");
+        }
         if (a.link) checkUrl(a.link);
         if ((a.note ?? "").length > 8000) throw new TxError("The text is too long (8,000 characters at most).");
         assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: Boolean(a.agent), team: cleanTeam(a.team) }, { timeoutInSeconds: ttl });
@@ -248,7 +258,16 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
       }
       case "award":
         if (!a.winners.length || !a.winners.every(isAccount)) throw new TxError("Pick at least one winner.");
-        assembled = await c.award({ id, winners: a.winners }, { timeoutInSeconds: ttl });
+        if (a.places) {
+          if (a.places.length !== a.winners.length || !a.places.every((n) => Number.isInteger(n) && n >= 0 && n < 3)) throw new TxError("Each winner needs a place.");
+          assembled = await c.award_places({ id, places: a.places, winners: a.winners }, { timeoutInSeconds: ttl });
+        } else {
+          assembled = await c.award({ id, winners: a.winners }, { timeoutInSeconds: ttl });
+        }
+        break;
+      case "claim":
+        if (!isAccount(a.submitter)) throw new TxError("Unknown entry.");
+        assembled = await c.claim({ id, submitter: a.submitter }, { timeoutInSeconds: ttl });
         break;
       case "reject":
         if (!isAccount(a.submitter)) throw new TxError("Unknown entry.");
@@ -259,6 +278,9 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
         break;
       case "create": {
         const b = cleanBounty(a.bounty);
+        // The lock is a USDC transfer; say so plainly rather than relay the token contract's error.
+        const need = b.currency ? 0 : b.prizes.reduce((x, y) => x + y, 0);
+        if (need > 0 && (await usdcBalance(source)) < need) throw new TxError(`Locking this prize takes ${need} USDC, and the account has ${(await usdcBalance(source)).toFixed(2)}.`);
         assembled = await c.create_bounty({
           sponsor: source,
           kind: CATEGORIES.indexOf(b.category),
@@ -302,6 +324,7 @@ const ERRORS: Record<number, string> = {
   20: "Winner badges can't be transferred.",
   21: "An entry marked as spam, or with an open appeal, can't be withdrawn.",
   22: "Someone has already entered, so the deadline can't move.",
+  23: "This entry has already been paid.",
 };
 
 /** Turn a simulation failure into a sentence. Contract errors arrive as `Error(Contract, #n)`. */

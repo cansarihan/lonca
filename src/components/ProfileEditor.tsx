@@ -21,7 +21,7 @@ export function ProfileEditor() {
   const p = w.profile;
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
-  const [links, setLinks] = useState({ x: "", github: "", site: "" });
+  const [links, setLinks] = useState({ x: "", github: "", site: "", passport: "" });
   const [skills, setSkills] = useState("");
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export function ProfileEditor() {
     loaded.current = true;
     setName(p.name ?? "");
     setBio(p.bio ?? "");
-    setLinks({ x: p.links?.x ?? "", github: p.links?.github ?? "", site: p.links?.site ?? "" });
+    setLinks({ x: p.links?.x ?? "", github: p.links?.github ?? "", site: p.links?.site ?? "", passport: p.links?.passport ?? "" });
     setSkills((p.skills ?? []).join(", "));
   }, [p]);
 
@@ -92,6 +92,8 @@ export function ProfileEditor() {
         <input id="pf-gh" value={links.github} onChange={(e) => setLinks({ ...links, github: e.target.value })} placeholder="github.com/yourname" inputMode="url" />
         <label htmlFor="pf-site">Website</label>
         <input id="pf-site" value={links.site} onChange={(e) => setLinks({ ...links, site: e.target.value })} placeholder="yoursite.com" inputMode="url" />
+        <label htmlFor="pf-passport">Stellar Passport</label>
+        <input id="pf-passport" value={links.passport} onChange={(e) => setLinks({ ...links, passport: e.target.value })} placeholder="Link to your builder profile on stellarpassport.xyz" inputMode="url" />
       </section>
 
       <div className="profile-save">

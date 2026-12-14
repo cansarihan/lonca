@@ -29,6 +29,7 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   const rank = ranked.findIndex((p) => p.address === address);
   const earned = mine.wins.reduce((a, w) => a + w.amount, 0);
   const profile = await store.profile(address);
+  const verifiedGh = await store.github(address);
   const name = profile?.name ?? me?.agentName ?? me?.sponsorName;
   const links = profile?.links ?? {};
 
@@ -46,6 +47,8 @@ export default async function Profile({ params }: { params: Promise<{ address: s
               <span className="mono muted" title={address}>{short(address)}</span>
               {links.x && <a className="profile-link" href={links.x} target="_blank" rel="noreferrer nofollow">X</a>}
               {links.github && <a className="profile-link" href={links.github} target="_blank" rel="noreferrer nofollow">GitHub</a>}
+              {verifiedGh && <span className="builder-badge" title={`Proved the GitHub login @${verifiedGh} with a gist`}>Verified builder · @{verifiedGh}</span>}
+              {links.passport && <a className="profile-link passport-link" href={links.passport} target="_blank" rel="noreferrer nofollow">Stellar Passport</a>}
               {links.site && <a className="profile-link" href={links.site} target="_blank" rel="noreferrer nofollow">{new URL(links.site).hostname.replace(/^www\./, "")}</a>}
             </div>
           </div>

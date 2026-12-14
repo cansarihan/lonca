@@ -18,6 +18,8 @@ export type BountyMeta = {
   sealKey?: string;
   /** Reachable by link but left off the board and the public lists. */
   unlisted?: boolean;
+  /** Entries only from GitHub-verified accounts. */
+  buildersOnly?: boolean;
 };
 
 export type Question = { id: string; author: string; text: string; at: string; answer?: string; answeredAt?: string };
@@ -42,7 +44,7 @@ export type SubmissionMeta = {
 export type Profile = {
   name?: string;
   bio?: string;
-  links?: { x?: string; github?: string; site?: string };
+  links?: { x?: string; github?: string; site?: string; passport?: string };
   /** What they're good at; drives "Bounties for you". */
   skills?: string[];
   /** sha256 of the stored avatar file, so its URL changes when the picture does. */
@@ -203,5 +205,11 @@ export const store = {
     db.drips[key] = new Date().toISOString();
     await save(db);
     return true;
+  },
+  /** Give a drip back when its payment failed, so the account can ask again. */
+  async releaseDrip(account: string, kind: "entry" | "sponsor" | "xlm" = "entry") {
+    const db = await load();
+    delete db.drips?.[kind === "entry" ? account : `${kind}:${account}`];
+    await save(db);
   },
 };

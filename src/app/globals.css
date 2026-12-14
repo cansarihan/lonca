@@ -655,6 +655,8 @@ details[open] > summary::after { transform: rotate(180deg); }
 }
 .profile-link { font-size: 13px; font-weight: 700; color: var(--ink); padding: 3px 10px; border-radius: 999px; background: var(--sunk); }
 .profile-link:hover { background: var(--gold-tint); color: var(--amber); }
+.builder-badge { display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; color: var(--green); padding: 3px 10px; border-radius: 999px; background: var(--green-tint); }
+.passport-link { color: var(--violet); }
 .acct-foot button { white-space: nowrap; flex: 0 0 auto; }
 .withdraw .check { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; margin: 2px 0; cursor: pointer; }
 .withdraw .check input { width: auto; }

@@ -1,4 +1,5 @@
 "use client";
+import { MAX_PLACES, placeName } from "@/lib/places";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet, ApprovalNeeded, type NewBounty } from "./wallet";
@@ -13,7 +14,6 @@ const CATEGORIES: { value: NewBounty["category"]; label: string; hint: string }[
 const DURATIONS: { days: number; label: string }[] = [
   { days: 10 / 1440, label: "10 min (demo)" }, { days: 3, label: "3 days" }, { days: 7, label: "7 days" }, { days: 14, label: "14 days" }, { days: 30, label: "30 days" },
 ];
-const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
 
 type Template = { name: string; title: string; category: NewBounty["category"]; description: string; deliver: string; skills: string; prizes: number[]; days: number; allowAgents: boolean };
 /** Briefs that tend to get good entries, to edit rather than write from scratch. */
@@ -33,7 +33,7 @@ const TEMPLATES: Template[] = [
     skills: "Illustration, Print",
   },
   {
-    name: "Bug bounty", category: "bug", prizes: [100, 50], days: 30, allowAgents: true,
+    name: "Bug bounty", category: "bug", prizes: [150, 75, 25], days: 30, allowAgents: true,
     title: "Find a bug in our Soroban contract",
     description: "Look for ways to move funds the rules don't allow, lock funds forever, or make a call fail for everyone. Reports stay private: only their hash is public, which proves who found it first.",
     deliver: "Steps to reproduce on testnet\nWhat an attacker gains\nA suggested fix if you have one",
@@ -67,6 +67,7 @@ export function PostForm() {
   const [prizes, setPrizes] = useState<number[]>([10, 5]);
   const [days, setDays] = useState(7);
   const [allowAgents, setAllowAgents] = useState(true);
+  const [buildersOnly, setBuildersOnly] = useState(false);
   const [payWith, setPayWith] = useState<"usdc" | "xlm">("usdc");
   const [quote, setQuote] = useState<{ xlm: number } | null>(null);
   const [currency, setCurrency] = useState<string>("USDC");
@@ -108,6 +109,7 @@ export function PostForm() {
         description,
         requirements: deliver.split("\n").map((s) => s.trim()).filter(Boolean),
         skills: skills.split(",").map((s) => s.trim()).filter(Boolean),
+        buildersOnly: buildersOnly || undefined,
       },
     };
     try {
@@ -201,20 +203,21 @@ export function PostForm() {
             </p>
           )}
 
-          <span className="label">Prize places</span>
+          <span className="label">{category === "bug" ? "Prize per severity" : "Prize places"}</span>
+          {category === "bug" && <p className="muted small">One prize for the best finding at each level. Levels nobody reaches go back to you when you pay out.</p>}
           <div className="places">
             {prizes.map((p, i) => (
               <div className="place" key={i}>
-                <span>{RANK[i]}</span>
-                <input type="number" min={1} max={fiat ? 10_000_000 : 1000} step={1} required aria-label={`${RANK[i]} place in ${currency}`} value={Number.isFinite(p) ? p : ""}
+                <span>{placeName(i, category === "bug")}</span>
+                <input type="number" min={1} max={fiat ? 10_000_000 : 1000} step={1} required aria-label={`${placeName(i, category === "bug")} prize in ${currency}`} value={Number.isFinite(p) ? p : ""}
                   onChange={(e) => setPrizes((ps) => ps.map((x, j) => (j === i ? e.target.valueAsNumber : x)))} />
                 <span className="muted">{currency}</span>
                 {prizes.length > 1 && (
-                  <button type="button" className="link-btn" onClick={() => setPrizes((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove ${RANK[i]} place`}>Remove</button>
+                  <button type="button" className="link-btn" onClick={() => setPrizes((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove ${placeName(i, category === "bug")}`}>Remove</button>
                 )}
               </div>
             ))}
-            {prizes.length < 5 && (
+            {prizes.length < MAX_PLACES && (
               <button type="button" className="btn btn-line btn-sm" onClick={() => setPrizes((ps) => [...ps, Math.max(1, Math.floor((ps.at(-1) ?? 2) / 2))])}>
                 Add a place
               </button>
@@ -236,6 +239,12 @@ export function PostForm() {
           </label>
           <p className="muted small">If you turn this off, the contract refuses entries flagged as an agent&apos;s.</p>
 
+          <label className="toggle">
+            <input type="checkbox" checked={buildersOnly} onChange={(e) => setBuildersOnly(e.target.checked)} />
+            <span>Verified builders only</span>
+          </label>
+          <p className="muted small">Only accounts that proved a GitHub login can enter, the same bar Stellar Passport sets for builders. Lonca checks it before building the entry.</p>
+
           <label htmlFor="sponsor">Sponsor name</label>
           <input id="sponsor" required maxLength={40} placeholder="Your name or your project" value={sponsorName} onChange={(e) => setSponsorName(e.target.value)} />
         </fieldset>
@@ -250,7 +259,7 @@ export function PostForm() {
           </div>
           {fiat && <p className="muted small">{total.toLocaleString("en-US")} {currency} at Reflector&apos;s price</p>}
           <ol className="ranks">
-            {prizes.map((p, i) => <li key={i}><span>{RANK[i]} place</span><b>{Number.isFinite(p) ? p.toLocaleString("en-US") : 0} {currency}</b></li>)}
+            {prizes.map((p, i) => <li key={i}><span>{placeName(i, category === "bug")}{category === "bug" ? "" : " place"}</span><b>{Number.isFinite(p) ? p.toLocaleString("en-US") : 0} {currency}</b></li>)}
           </ol>
           <dl className="facts">
             <div><dt>Entries close</dt><dd>{closes}</dd></div>

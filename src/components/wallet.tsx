@@ -25,7 +25,8 @@ const PASSKEY = "lonca:passkey";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: { to: string; bps: number }[] }
-  | { kind: "award"; id: number; winners: string[] }
+  | { kind: "award"; id: number; winners: string[]; places?: number[] }
+  | { kind: "claim"; id: number; submitter: string }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
   | { kind: "domain"; domain: string }
@@ -37,7 +38,7 @@ export type Action =
 
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
-  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[]; sealKey?: string };
+  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[]; sealKey?: string; buildersOnly?: boolean };
   /** Prizes are in this currency; the contract converts them at Reflector's price. */
   currency?: "ARS" | "BRL" | "MXN" | "EUR" | "GBP" | "CAD" | "CHF" | "THB";
   /** Reachable by link only; left off the board. */
@@ -92,8 +93,8 @@ type Wallet = {
   signedPost: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
 };
 
-export type MyProfile = { name?: string; bio?: string; links?: { x?: string; github?: string; site?: string }; skills?: string[]; avatarUrl?: string };
-export type ProfileDraft = { name: string; bio: string; links: { x: string; github: string; site: string }; skills: string[]; avatar?: string | null };
+export type MyProfile = { name?: string; bio?: string; links?: { x?: string; github?: string; site?: string; passport?: string }; skills?: string[]; avatarUrl?: string };
+export type ProfileDraft = { name: string; bio: string; links: { x: string; github: string; site: string; passport: string }; skills: string[]; avatar?: string | null };
 
 const Ctx = createContext<Wallet | null>(null);
 

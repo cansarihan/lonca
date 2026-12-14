@@ -36,6 +36,7 @@ export function cleanProfile(p: ProfileInput) {
     x: cleanLink(p.links?.x, /^(www\.)?(x|twitter)\.com$/),
     github: cleanLink(p.links?.github, /^(www\.)?github\.com$/),
     site: cleanLink(p.links?.site),
+    passport: cleanLink(p.links?.passport, /^([a-z0-9-]+\.)?stellarpassport\.xyz$/),
   };
   const skills = [...new Set((Array.isArray(p.skills) ? p.skills : []).map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 24)).filter(Boolean))].slice(0, 8);
   let image: Buffer | null | undefined;
