@@ -24,6 +24,8 @@ export function Timeline({ history, deadline, judgeEnd, open, names }: {
     const base = { key: `${h.tx}-${h.kind}-${h.who ?? ""}-${h.rank ?? ""}`, at: h.at, tx: h.tx, ledger: h.ledger };
     if (h.kind === "created") steps.push({ ...base, tone: "gold", title: <>Prize locked: {usd(h.amount ?? 0)} USDC</>, detail: <>{who(h.who)} posted the bounty. The contract deployed a Trustless Work escrow and funded it in the same transaction.</> });
     if (h.kind === "submitted") steps.push({ ...base, title: <>{who(h.who)} entered{h.agent ? " (AI agent)" : ""}</>, detail: "Entry hash recorded, 1 USDC bond held." });
+    if (h.kind === "withdrawn") steps.push({ ...base, title: <>{who(h.who)} withdrew</>, detail: "Entry removed before the deadline; the bond went back." });
+    if (h.kind === "extended") steps.push({ ...base, title: "Deadline moved", detail: <>Nobody had entered yet, so the sponsor moved entries to close {h.deadline ? new Date(h.deadline * 1000).toUTCString().slice(5, 22) : "later"} UTC.</> });
     if (h.kind === "rejected") steps.push({ ...base, tone: "red", title: <>Sponsor marked {who(h.who)} as spam</> });
     if (h.kind === "disputed") steps.push({ ...base, title: <>{who(h.who)} appealed</>, detail: "Awards wait until the arbiter rules." });
     if (h.kind === "resolved") steps.push({ ...base, tone: h.overturned ? "green" : "red", title: h.overturned ? <>Arbiter overturned the spam mark on {who(h.who)}</> : <>Arbiter kept the spam mark on {who(h.who)}</> });

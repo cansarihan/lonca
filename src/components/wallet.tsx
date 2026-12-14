@@ -30,6 +30,8 @@ export type Action =
   | { kind: "settle"; id: number }
   | { kind: "domain"; domain: string }
   | { kind: "dispute"; id: number }
+  | { kind: "unenter"; id: number }
+  | { kind: "extend"; id: number; days: number }
   | { kind: "withdraw"; to: string; amount: number; memo?: string }
   | { kind: "cosigners"; cosigners: string[]; threshold: number };
 

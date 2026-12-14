@@ -87,6 +87,12 @@ export function BountyActions(p: Props) {
     return (
       <div className="actions">
         {!mine.rejected && <p className="you-in">You&apos;re in. Your entry is on chain, and your bond comes back when the bounty pays out.</p>}
+        {!mine.rejected && !mine.disputed && p.phase === "entries" && (
+          <button className="btn btn-line btn-block" disabled={!!busy}
+            onClick={() => act("Withdrawing your entry", () => w.run({ kind: "unenter", id: p.id }), "Withdrawn. Your 1 USDC bond is back, and you can enter again before the deadline.")}>
+            Withdraw my entry
+          </button>
+        )}
         {mine.rejected && mine.disputed && (
           <p>Your appeal is with the arbiter. The first prize is marked as disputed on the Trustless Work escrow, and no winners can be picked until they rule.</p>
         )}
@@ -205,6 +211,7 @@ function SponsorPanel(p: Props & ActProps) {
       {p.disputes > 0 && (
         <p className="notice">{p.disputes === 1 ? "An entry you marked as spam has appealed." : `${p.disputes} entries you marked as spam have appealed.`} The arbiter rules first; you can pick winners after that.</p>
       )}
+      {p.entrants.length === 0 && (p.phase === "entries" || p.phase === "judging") && <Extend id={p.id} act={p.act} busy={p.busy} />}
       {p.phase === "entries" ? (
         <p className="muted">This is your bounty. You can pick winners once entries close; until then you can mark spam.</p>
       ) : valid.length === 0 ? (
@@ -347,6 +354,23 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
       </ol>
       <button className="btn btn-line btn-block" onClick={() => onUse(review.order)}>Use this order</button>
       <p className="muted small">Suggested by {review.model}. Entries can try to talk to the model; it is told to treat them as material, not instructions.</p>
+    </div>
+  );
+}
+
+/** While nobody has entered, the sponsor can give the bounty more time. The contract refuses once anyone is in. */
+function Extend({ id, act, busy }: { id: number; act: ActProps["act"]; busy: string | null }) {
+  const w = useWallet();
+  const [days, setDays] = useState(7);
+  return (
+    <div className="extend">
+      <p className="muted small">No entries yet. You can move the deadline later until someone enters.</p>
+      <div className="extend-row">
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Extra time">
+          <option value={3}>3 more days</option><option value={7}>7 more days</option><option value={14}>14 more days</option>
+        </select>
+        <button className="btn btn-line btn-sm" disabled={!!busy} onClick={() => act("Moving the deadline", () => w.run({ kind: "extend", id, days }), "Deadline moved.")}>Extend</button>
+      </div>
     </div>
   );
 }

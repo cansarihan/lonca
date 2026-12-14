@@ -21,10 +21,15 @@ import { memo } from "./memo";
 import { quoteXlmForUsdc } from "./dex";
 import { isPublicDomain } from "./sep1";
 import { controlOf, isSetup, isShared, MultisigError, setupTx, submitSetup } from "./multisig";
+import { loadEntry } from "./board";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: Share[] }
   | { kind: "dispute"; id: number }
+  /** Take an entry back before the deadline; the bond comes back. */
+  | { kind: "unenter"; id: number }
+  /** Sponsor: move the deadline later by this many days, while nobody has entered. */
+  | { kind: "extend"; id: number; days: number }
   | { kind: "award"; id: number; winners: string[] }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
@@ -99,7 +104,7 @@ export function cleanBounty(n: NewBounty): NewBounty {
   return out;
 }
 
-const METHODS = new Set(["submit", "award", "reject", "settle", "create_bounty", "dispute"]);
+const METHODS = new Set(["submit", "award", "reject", "settle", "create_bounty", "dispute", "withdraw", "extend"]);
 
 /** A team split: up to five members, whole percent shares adding to 100. Empty means solo. */
 function cleanTeam(team?: Share[]): Share[] {
@@ -230,6 +235,17 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
       case "dispute":
         assembled = await c.dispute({ id, submitter: source }, { timeoutInSeconds: ttl });
         break;
+      case "unenter":
+        assembled = await c.withdraw({ id, submitter: source }, { timeoutInSeconds: ttl });
+        break;
+      case "extend": {
+        if (![3, 7, 14].includes(a.days)) throw new TxError("Extend by 3, 7 or 14 days.");
+        const b = await loadEntry(a.id).catch(() => null);
+        if (!b) throw new TxError("No such bounty.");
+        const deadline = BigInt(Math.max(b.deadline, Math.floor(Date.now() / 1000)) + a.days * 86_400);
+        assembled = await c.extend({ id, deadline }, { timeoutInSeconds: ttl });
+        break;
+      }
       case "award":
         if (!a.winners.length || !a.winners.every(isAccount)) throw new TxError("Pick at least one winner.");
         assembled = await c.award({ id, winners: a.winners }, { timeoutInSeconds: ttl });
@@ -284,6 +300,8 @@ const ERRORS: Record<number, string> = {
   18: "There's no open appeal for this entry.",
   19: "Team shares must add up to 100%, with each member once.",
   20: "Winner badges can't be transferred.",
+  21: "An entry marked as spam, or with an open appeal, can't be withdrawn.",
+  22: "Someone has already entered, so the deadline can't move.",
 };
 
 /** Turn a simulation failure into a sentence. Contract errors arrive as `Error(Contract, #n)`. */

@@ -13,6 +13,8 @@ const say = (e: Ev) => {
     case "disputed": return `${e.name} appealed a spam mark on “${e.title}”`;
     case "resolved": return `The arbiter ruled on an appeal on “${e.title}”`;
     case "closed": return `“${e.title}” closed`;
+    case "withdrawn": return `${e.name} withdrew from “${e.title}”`;
+    case "extended": return `“${e.title}” got more time`;
     default: return null;
   }
 };

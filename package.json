@@ -25,7 +25,8 @@
     "seal-flow": "tsx scripts/seal-flow.ts",
     "sdk-flow": "tsx scripts/sdk-flow.ts",
     "seed-event": "tsx scripts/seed-event.ts",
-    "community-flow": "tsx scripts/community-flow.ts"
+    "community-flow": "tsx scripts/community-flow.ts",
+    "v3-flow": "tsx scripts/v3-flow.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

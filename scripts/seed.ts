@@ -3,7 +3,7 @@
  * Sponsor and hunter keys go to data/seed-keys.json (git-ignored) so they can award later.
  */
 import { createHash } from "node:crypto";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
 process.loadEnvFile(".env.local");
 const { friendbot, trustAndBuyUsdc, usdcBalance } = await import("../src/lib/server/testnet");
@@ -75,14 +75,19 @@ const float = await usdcBalance(platform().publicKey());
 console.log(`contract ${contractId()}  prizes ${total} USDC  platform float ${float} USDC`);
 if (float < total + 5) throw new Error(`platform float too low: need ${total + 5} USDC`);
 
-const keys: Record<string, string> = {};
+// Sponsor accounts are kept across redeploys: their SEP-1 domains (loncaapp.live, payper.live)
+// name these addresses, so a new key would lose the verified badge.
+const keys: Record<string, string> = existsSync("data/seed-keys.json") ? JSON.parse(readFileSync("data/seed-keys.json", "utf8")) : {};
 const sponsorKp: Record<string, Keypair> = {};
 for (const [slug, s] of Object.entries(SPONSORS)) {
-  const kp = Keypair.random();
+  const known = keys[`sponsor:${s.name}`];
+  const kp = known ? Keypair.fromSecret(known) : Keypair.random();
   sponsorKp[slug] = kp;
   keys[`sponsor:${s.name}`] = kp.secret();
-  await friendbot(kp.publicKey());
-  await trustAndBuyUsdc(kp, "1");
+  if (!known) {
+    await friendbot(kp.publicKey());
+    await trustAndBuyUsdc(kp, "1");
+  }
   const need = SEEDS.filter((b) => b.sponsor === slug).reduce((t, b) => t + b.prizes.reduce((a, p) => a + p, 0), 0);
   await dripUsdc(kp.publicKey(), String(need));
   console.log(`sponsor ${s.name} ${kp.publicKey()} funded with ${need} USDC`);

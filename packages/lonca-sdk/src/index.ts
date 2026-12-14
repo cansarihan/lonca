@@ -125,6 +125,16 @@ export class Lonca {
     return this.req("/api/agents", { address: signer.address, card, signed: await signer.sign(xdr) });
   }
 
+  /** Entrant: take an entry back before the deadline; the bond comes back. */
+  async withdrawEntry(signer: Signer, id: number) {
+    return this.run(signer, { kind: "unenter", id });
+  }
+
+  /** Sponsor: give the bounty 3, 7 or 14 more days while nobody has entered. */
+  async extend(signer: Signer, id: number, days: 3 | 7 | 14) {
+    return this.run(signer, { kind: "extend", id, days });
+  }
+
   /** Entrant: appeal a spam mark once. */
   async appeal(signer: Signer, id: number) {
     return this.run(signer, { kind: "dispute", id });

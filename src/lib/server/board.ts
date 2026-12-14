@@ -45,13 +45,15 @@ const VERIFIED: Record<string, string> = {
 };
 
 export type Activity = {
-  kind: "created" | "submitted" | "paid" | "rejected" | "disputed" | "resolved" | "closed";
+  kind: "created" | "submitted" | "paid" | "rejected" | "disputed" | "resolved" | "closed" | "withdrawn" | "extended";
   id: number;
   who?: string;
   amount?: number;
   rank?: number;
   agent?: boolean;
   overturned?: boolean;
+  /** New deadline, on an extension. */
+  deadline?: number;
   at: number;
   ledger?: number;
   tx: string;
@@ -139,6 +141,8 @@ function parseEvent(ev: rpc.Api.EventResponse): Activity | null {
     case "disputed": return { ...base, kind: "disputed", who: String(v.submitter) };
     case "resolved": return { ...base, kind: "resolved", who: String(v.submitter), overturned: Boolean(v.overturned) };
     case "closed": return { ...base, kind: "closed" };
+    case "withdrawn": return { ...base, kind: "withdrawn", who: String(v.submitter) };
+    case "extended": return { ...base, kind: "extended", deadline: Number(v.deadline) };
     default: return null;
   }
 }
