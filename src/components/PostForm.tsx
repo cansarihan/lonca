@@ -29,28 +29,40 @@ export function PostForm() {
   const [allowAgents, setAllowAgents] = useState(true);
   const [payWith, setPayWith] = useState<"usdc" | "xlm">("usdc");
   const [quote, setQuote] = useState<{ xlm: number } | null>(null);
+  const [currency, setCurrency] = useState<string>("USDC");
+  const [fx, setFx] = useState<{ usdPerUnit: number; at: number } | null>(null);
+  const fiat = currency !== "USDC";
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const total = prizes.reduce((a, p) => a + (Number.isFinite(p) ? p : 0), 0);
+  // What the escrow will hold in USDC. For a local-currency prize the contract fixes this
+  // at Reflector's price when it locks; this preview uses the same feed.
+  const usdcTotal = fiat ? (fx ? Math.ceil(total * fx.usdPerUnit * 100) / 100 : 0) : total;
   const closes = days < 1
     ? new Date(Date.now() + days * 86_400_000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     : new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   useEffect(() => {
+    if (!fiat) return setFx(null);
+    fetch(`/api/fx?c=${currency}`).then((r) => r.json()).then((j) => setFx(j.usdPerUnit ? j : null)).catch(() => setFx(null));
+  }, [fiat, currency]);
+
+  useEffect(() => {
+    const total = usdcTotal;
     if (payWith !== "xlm" || !(total > 0)) return setQuote(null);
     const t = setTimeout(() => {
       fetch(`/api/quote?usdc=${total}`).then((r) => r.json()).then((j) => setQuote(j.xlm ? j : null)).catch(() => setQuote(null));
     }, 300);
     return () => clearTimeout(t);
-  }, [payWith, total]);
+  }, [payWith, usdcTotal]);
 
   async function publish(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!w.address) return w.openSignIn();
     const bounty: NewBounty = {
-      title, category, prizes, days, allowAgents,
+      title, category, prizes, days, allowAgents, currency: fiat ? (currency as NewBounty["currency"]) : undefined,
       brief: {
         sponsorName,
         description,
@@ -59,7 +71,9 @@ export function PostForm() {
       },
     };
     try {
-      await w.prepare(setStep, total, payWith);
+      if (fiat && !fx) throw new Error("Waiting for Reflector's price. Try again in a moment.");
+      // A 2% cushion covers the price moving between this preview and the lock.
+      await w.prepare(setStep, fiat ? Math.ceil(usdcTotal * 102) / 100 : total, payWith);
       setStep("Waiting for your signature");
       const { id } = await w.post(bounty);
       setStep("Published");
@@ -102,14 +116,26 @@ export function PostForm() {
 
         <fieldset>
           <legend>Prize and timing</legend>
+          <label htmlFor="currency">Prize currency</label>
+          <select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            <option value="USDC">USDC</option>
+            {["ARS", "BRL", "MXN", "EUR", "GBP", "CAD", "CHF", "THB"].map((c) => <option key={c} value={c}>{c}, priced by Reflector</option>)}
+          </select>
+          {fiat && (
+            <p className="muted small">
+              {fx ? <>1 {currency} = {fx.usdPerUnit.toPrecision(3)} USD on Reflector&apos;s feed right now. </> : "Reading Reflector's price… "}
+              The contract reads the same feed when you publish and locks the USDC equivalent.
+            </p>
+          )}
+
           <span className="label">Prize places</span>
           <div className="places">
             {prizes.map((p, i) => (
               <div className="place" key={i}>
                 <span>{RANK[i]}</span>
-                <input type="number" min={1} max={1000} step={1} required aria-label={`${RANK[i]} place in USDC`} value={Number.isFinite(p) ? p : ""}
+                <input type="number" min={1} max={fiat ? 10_000_000 : 1000} step={1} required aria-label={`${RANK[i]} place in ${currency}`} value={Number.isFinite(p) ? p : ""}
                   onChange={(e) => setPrizes((ps) => ps.map((x, j) => (j === i ? e.target.valueAsNumber : x)))} />
-                <span className="muted">USDC</span>
+                <span className="muted">{currency}</span>
                 {prizes.length > 1 && (
                   <button type="button" className="link-btn" onClick={() => setPrizes((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove ${RANK[i]} place`}>Remove</button>
                 )}
@@ -146,11 +172,12 @@ export function PostForm() {
         <div className="prize-card">
           <p className="muted small">You are locking</p>
           <div className="prize-card-top">
-            <span className="prize-big">{total.toLocaleString("en-US")}</span>
+            <span className="prize-big">{usdcTotal.toLocaleString("en-US")}</span>
             <span className="prize-unit">USDC</span>
           </div>
+          {fiat && <p className="muted small">{total.toLocaleString("en-US")} {currency} at Reflector&apos;s price</p>}
           <ol className="ranks">
-            {prizes.map((p, i) => <li key={i}><span>{RANK[i]} place</span><b>{Number.isFinite(p) ? p : 0} USDC</b></li>)}
+            {prizes.map((p, i) => <li key={i}><span>{RANK[i]} place</span><b>{Number.isFinite(p) ? p.toLocaleString("en-US") : 0} {currency}</b></li>)}
           </ol>
           <dl className="facts">
             <div><dt>Entries close</dt><dd>{closes}</dd></div>
@@ -166,12 +193,12 @@ export function PostForm() {
           {payWith === "xlm" && (
             <p className="muted small">
               {quote ? <>About <b>{quote.xlm.toFixed(2)} XLM</b> right now. </> : "Getting a DEX price… "}
-              The Stellar DEX converts it to exactly {total.toLocaleString("en-US")} USDC in one path payment, then the prize is locked.
+              The Stellar DEX converts it to {usdcTotal.toLocaleString("en-US")} USDC in one path payment, then the prize is locked.
             </p>
           )}
           <div className="actions">
             <button className="btn btn-gold btn-block" disabled={!!step}>
-              <LockIcon /> {w.address ? `Lock ${total.toLocaleString("en-US")} USDC and publish` : "Sign in to publish"}
+              <LockIcon /> {w.address ? `Lock ${fiat ? "about " : ""}${usdcTotal.toLocaleString("en-US")} USDC and publish` : "Sign in to publish"}
             </button>
             {step && <p className="status" role="status"><span className="spinner" aria-hidden /> {step}…</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
