@@ -795,3 +795,6 @@ details[open] > summary::after { transform: rotate(180deg); }
 .status-list p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
 @media (max-width: 480px) { .status-list li { grid-template-columns: auto 1fr; } .status-list li > .small { grid-column: 2; } }
 .chart { max-width: 760px; }
+.pr-tag { margin: 6px 0 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
+.pr-merged { background: #e7f5ec; color: #1f7a45; }
+.pr-open { background: #eef3ff; color: #2f55c9; }

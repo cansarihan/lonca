@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
 import { LiveUpdates } from "@/components/LiveUpdates";
+import { isPullUrl, pullInfo } from "@/lib/server/github";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { BountyActions } from "@/components/BountyActions";
@@ -41,6 +42,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   const open = d.status === Status.Open;
   const phase = !open ? "closed" : now < d.deadline ? "entries" : now < d.judgeEnd ? "judging" : "settle";
   const isBug = d.kind === Kind.Bug;
+  // GitHub pull requests that entries link to, so a sponsor sees "merged" without leaving.
+  const pulls = new Map((await Promise.all(d.entries.filter((e) => isPullUrl(e.meta?.link)).map(async (e) => [e.address, await pullInfo(e.meta!.link!)] as const))));
   // Entries stay hidden while the bounty is open, so nobody can copy someone else's work.
   const sealedUntilClose = !isBug && Date.now() / 1000 < d.deadline;
   const entries = [...d.entries].sort((a, b) => Number(a.submission.at) - Number(b.submission.at));
@@ -120,6 +123,10 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                         {!isBug && !sealedUntilClose && e.meta?.link && (
                           <a className="entry-link" href={e.meta.link} target="_blank" rel="noreferrer nofollow ugc">{e.meta.link.replace(/^https?:\/\//, "")}</a>
                         )}
+                        {!isBug && !sealedUntilClose && pulls.get(e.address) && (() => {
+                          const pr = pulls.get(e.address)!;
+                          return <p className={`pr-tag pr-${pr.state}`}><GitHubIcon /> {pr.repo}#{pr.number} by @{pr.author} · {pr.state === "merged" ? "merged" : pr.state === "open" ? "open" : "closed without merging"}</p>;
+                        })()}
                         {!isBug && !sealedUntilClose && e.meta?.note && <p className="entry-note">{e.meta.note}</p>}
                       </div>
                       <div className="entry-state">
@@ -195,5 +202,13 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
         </div>
       </main>
     </>
+  );
+}
+
+function GitHubIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden fill="currentColor">
+      <path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z" />
+    </svg>
   );
 }
