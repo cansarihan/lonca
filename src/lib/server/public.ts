@@ -9,7 +9,7 @@ export function publicBounty(b: Entry, origin: string) {
     url: `${origin}/b/${b.id}`,
     title: b.title,
     category: KIND_SLUG[b.kind],
-    sponsor: { name: b.sponsorName, address: b.sponsor, verified: Boolean(b.verified) },
+    sponsor: { name: b.sponsorName, address: b.sponsor, verified: b.verified !== undefined, domain: b.domain ?? null },
     prize_usdc: b.total,
     places_usdc: b.prizes,
     escrow: b.escrow,

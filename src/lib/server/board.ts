@@ -1,4 +1,5 @@
 /** Everything the bounty board shows, read from the contract and its events. */
+import { verifiedSponsor } from "./sep1";
 import { Address, BASE_FEE, Contract as StellarContract, rpc, scValToNative, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, USDC_SAC, type Bounty, type LoncaClient, type Submission, type Win } from "./lonca";
 import { store, type BountyMeta, type SubmissionMeta } from "./store";
@@ -23,11 +24,14 @@ export type Entry = {
   submissions: number;
   agentSubmissions: number;
   entrants: { address: string; agent: boolean }[];
-  /** Logo for sponsors Lonca has verified by address; a name alone proves nothing. */
+  /** Logo for a verified sponsor; a name alone proves nothing. */
   verified?: string;
+  /** Domain that vouches for the sponsor account through SEP-1 (stellar.toml). */
+  domain?: string;
   meta?: BountyMeta;
 };
 
+/** Lonca's own seed sponsors, from before SEP-1 verification existed. */
 const VERIFIED: Record<string, string> = {
   GCGOA4WFP3G3IEXPOHNL6J37U6KVIW77M4T4QMLE2Y2L3IQQ5SUENLF7: "/sponsors/lonca.svg",
   GCBVXZXGPRF3HBD3UAFMONUEF5ESG57GQ6EDO2I7DRREUC4LLH7UIUUT: "/sponsors/payper.svg",
@@ -60,6 +64,7 @@ export async function loadEntry(id: number): Promise<Entry> {
     b.submitters.map((s) => view<Submission | undefined>("submission", { id: BigInt(id), submitter: s })),
   );
   const prizes = b.prizes.map(fromUnits);
+  const sep1 = await verifiedSponsor(b.sponsor);
   return {
     id,
     title: b.title,
@@ -77,7 +82,8 @@ export async function loadEntry(id: number): Promise<Entry> {
     submissions: subs.length,
     agentSubmissions: subs.filter((s) => s?.agent).length,
     entrants: b.submitters.map((address, i) => ({ address, agent: Boolean(subs[i]?.agent) })),
-    verified: VERIFIED[b.sponsor],
+    verified: VERIFIED[b.sponsor] ?? (sep1 ? sep1.logo ?? "" : undefined),
+    domain: sep1?.domain,
     meta,
   };
 }

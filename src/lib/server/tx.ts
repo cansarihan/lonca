@@ -19,6 +19,7 @@ import { isOnboarding, submitOnboarding } from "./account";
 import { feeBumpAndSubmit } from "./platform";
 import { memo } from "./memo";
 import { quoteXlmForUsdc } from "./dex";
+import { isPublicDomain } from "./sep1";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean }
@@ -27,7 +28,8 @@ export type Action =
   | { kind: "settle"; id: number }
   | { kind: "create"; bounty: NewBounty }
   | { kind: "trust" }
-  | { kind: "swap"; usdc: number };
+  | { kind: "swap"; usdc: number }
+  | { kind: "domain"; domain: string };
 
 export type BountyBrief = { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
 export type NewBounty = {
@@ -107,6 +109,18 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
     const acct = await horizon().loadAccount(source);
     const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
       .addOperation(Operation.changeTrust({ asset: USDC }))
+      .setTimeout(300)
+      .build();
+    return { xdr: tx.toXDR() };
+  }
+
+  if (a.kind === "domain") {
+    // SEP-1: the account names its domain; the domain's stellar.toml names the account back.
+    const domain = String(a.domain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!isPublicDomain(domain) || domain.length > 32) throw new TxError("Enter a public domain name, like payper.live (32 characters at most).");
+    const acct = await horizon().loadAccount(source);
+    const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
+      .addOperation(Operation.setOptions({ homeDomain: domain }))
       .setTimeout(300)
       .build();
     return { xdr: tx.toXDR() };
@@ -219,6 +233,12 @@ export async function send(signedXdr: string): Promise<Sent> {
   if (op.type === "changeTrust") {
     const line = (op as Operation.ChangeTrust).line;
     if (!("code" in line) || line.code !== USDC.code || line.issuer !== USDC.issuer) throw new TxError("Only the USDC trustline is sponsored.");
+  } else if (op.type === "setOptions") {
+    // Only setting the home domain; no signer, threshold or flag changes ride on Lonca's fee.
+    const o = op as Operation.SetOptions;
+    const extra = [o.inflationDest, o.clearFlags, o.setFlags, o.masterWeight, o.lowThreshold, o.medThreshold, o.highThreshold, o.signer].some((v) => v !== undefined);
+    if (extra || !o.homeDomain || !isPublicDomain(o.homeDomain)) throw new TxError("Only setting a home domain is sponsored.");
+    method = "domain";
   } else if (op.type === "pathPaymentStrictReceive") {
     // XLM to USDC into the sender's own account, to fund a prize. Nothing else.
     const p = op as Operation.PathPaymentStrictReceive;
