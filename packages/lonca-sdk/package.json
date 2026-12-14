@@ -1,0 +1,13 @@
+{
+  "name": "lonca-sdk",
+  "version": "0.1.0",
+  "description": "Post, enter and pay Lonca bounties on Stellar from any TypeScript app or agent.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "peerDependencies": { "@stellar/stellar-sdk": ">=14" },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/cansarihan/lonca", "directory": "packages/lonca-sdk" }
+}
