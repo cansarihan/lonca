@@ -798,3 +798,29 @@ details[open] > summary::after { transform: rotate(180deg); }
 .pr-tag { margin: 6px 0 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
 .pr-merged { background: #e7f5ec; color: #1f7a45; }
 .pr-open { background: #eef3ff; color: #2f55c9; }
+
+/* Events */
+.event-hero { padding: 28px 0 8px; }
+.event-hero h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.04; letter-spacing: -0.03em; margin: 10px 0 8px; }
+.event-org { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 14px; color: var(--muted); }
+.event-org a { color: var(--ink); font-weight: 700; }
+.event-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 22px 0 0; }
+.event-stats div { padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.event-stats dt { font-size: 12.5px; color: var(--muted); }
+.event-stats dd { margin: 4px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.event-stats dd span { font-size: 13px; color: var(--muted); }
+.event-stats .small-dd { font-size: 20px; }
+.event-desc { margin: 0; max-width: 68ch; font-size: 16px; line-height: 1.65; white-space: pre-line; }
+.event-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.event-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.event-list a { display: grid; gap: 2px; }
+.event-list strong { color: var(--ink); font-size: 16px; }
+.event-list b { white-space: nowrap; font-size: 14px; color: var(--amber); }
+.event-form { display: grid; gap: 8px; max-width: 640px; }
+.event-form label { font-weight: 700; font-size: 14px; margin-top: 6px; }
+.slug-row { display: flex; align-items: center; gap: 6px; }
+.slug-row input { flex: 1; min-width: 0; }
+.pick { display: flex !important; gap: 10px; align-items: flex-start; font-weight: 400 !important; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pick input { margin-top: 4px; }
+@media (max-width: 480px) { .event-list li { flex-direction: column; align-items: flex-start; } }
+.event-hero { margin-bottom: 18px; }

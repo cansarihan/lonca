@@ -77,7 +77,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
         <section className="app-head">
           <div>
             <h1>Bounties</h1>
-            <p className="muted">Every prize below is already in escrow. Pick one, do the work, get paid by the contract.</p>
+            <p className="muted">Every prize below is already in escrow. Pick one, do the work, get paid by the contract. Running a hackathon? <Link className="inline-link" href="/events">Group bounties into an event</Link>.</p>
           </div>
           <dl className="app-stats">
             <div><dt>Locked now</dt><dd>{usd(t.locked)} <span>USDC</span></dd></div>

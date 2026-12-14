@@ -20,6 +20,11 @@ export type BountyMeta = {
   unlisted?: boolean;
 };
 
+export type LoncaEvent = {
+  slug: string; name: string; tagline: string; description: string; url?: string;
+  organizer: string; bounties: number[]; created: string;
+};
+
 export type SubmissionMeta = {
   link?: string;
   note?: string;
@@ -47,6 +52,8 @@ type Db = {
   profiles?: Record<string, Profile>;
   /** Shared-account transactions waiting for co-signers. */
   pending?: Record<string, Pending>;
+  /** Event pages that group bounties, by slug. */
+  events?: Record<string, LoncaEvent>;
   /** AI reviews, one per bounty on the current contract. */
   reviews?: Record<string, Review>;
 };
@@ -107,6 +114,18 @@ export const store = {
     const db = await load();
     db.reviews ??= {};
     db.reviews[bKey(contractId(), id)] = review;
+    await save(db);
+  },
+  async event(slug: string) {
+    return (await load()).events?.[slug];
+  },
+  async events() {
+    return Object.values((await load()).events ?? {});
+  },
+  async setEvent(e: LoncaEvent) {
+    const db = await load();
+    db.events ??= {};
+    db.events[e.slug] = e;
     await save(db);
   },
   async pending(id: string) {
