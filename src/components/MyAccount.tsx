@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useWallet } from "./wallet";
 
@@ -83,6 +83,7 @@ export function MyAccount() {
 
         <aside className="detail-side">
           <CashOut balance={w.account?.usdc ?? 0} />
+          <Withdraw balance={w.account?.usdc ?? 0} />
           <AddFunds address={w.address} />
           <VerifyOrg address={w.address} />
         </aside>
@@ -214,5 +215,55 @@ ORG_LOGO="https://${shown}/logo.png"`}</pre>
         </>
       )}
     </section>
+  );
+}
+
+/** Send USDC out: to another wallet, or to an exchange deposit address, which almost always needs a memo. */
+function Withdraw({ balance }: { balance: number }) {
+  const w = useWallet();
+  const [to, setTo] = useState("");
+  const [memo, setMemo] = useState("");
+  const [amount, setAmount] = useState("");
+  const [exchange, setExchange] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: ReactNode } | null>(null);
+  const muxed = to.trim().startsWith("M");
+  const needsMemo = exchange && !muxed && !memo.trim();
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (needsMemo) return setMsg({ ok: false, text: "Exchanges match deposits by memo. Copy the memo (or tag) from the exchange's deposit page, or untick the box if this is a personal wallet." });
+    setBusy(true); setMsg(null);
+    try {
+      const hash = await w.run({ kind: "withdraw", to: to.trim(), amount: Number(amount), memo: memo.trim() || undefined });
+      setMsg({ ok: true, text: <>Sent {amount} USDC. <a href={`https://stellar.expert/explorer/testnet/tx/${hash}`} target="_blank" rel="noreferrer">See the transaction</a>.</> });
+      setAmount("");
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't send." });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <form className="prize-card cashout withdraw" onSubmit={send}>
+      <h2>Withdraw USDC</h2>
+      <p className="muted small">To another Stellar wallet or an exchange. Lonca pays the network fee.</p>
+      <label htmlFor="wd-to">Destination address</label>
+      <input id="wd-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="G… or M…" spellCheck={false} autoComplete="off" className="mono" />
+      <label className="check"><input type="checkbox" checked={exchange} onChange={(e) => setExchange(e.target.checked)} /> This is an exchange deposit address</label>
+      {!muxed && (
+        <>
+          <label htmlFor="wd-memo">Memo {exchange ? <span className="req">required by exchanges</span> : <span className="muted">optional</span>}</label>
+          <input id="wd-memo" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="e.g. 104839221" autoComplete="off" aria-invalid={needsMemo && !!to} />
+        </>
+      )}
+      {muxed && <p className="muted small">An M-address carries its own sub-account, so no memo is needed.</p>}
+      <label htmlFor="wd-amt">Amount</label>
+      <div className="amount">
+        <input id="wd-amt" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0.00" />
+        <button type="button" className="btn btn-line btn-sm" onClick={() => setAmount(String(balance))}>Max</button>
+      </div>
+      <button className="btn btn-gold btn-block" disabled={busy || !to || !(Number(amount) > 0)}>{busy ? "Sending…" : `Send ${amount || "0"} USDC`}</button>
+      {msg && <p className={msg.ok ? "form-ok" : "form-error"} role="status">{msg.text}</p>}
+    </form>
   );
 }
