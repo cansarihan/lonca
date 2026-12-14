@@ -31,6 +31,8 @@ export type NewBounty = {
   brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
   /** Prizes are in this currency; the contract converts them at Reflector's price. */
   currency?: "ARS" | "BRL" | "MXN" | "EUR" | "GBP" | "CAD" | "CHF" | "THB";
+  /** Reachable by link only; left off the board. */
+  unlisted?: boolean;
 };
 
 type Account = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
@@ -71,7 +73,7 @@ export function useWallet() {
   return w;
 }
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
+export async function api<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, body === undefined ? undefined : {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });

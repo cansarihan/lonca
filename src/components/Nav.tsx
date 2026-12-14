@@ -16,6 +16,7 @@ export function Nav({ landing = false }: { landing?: boolean }) {
           {landing && <Link href="/#how">How it works</Link>}
           <Link href="/agents">Agents</Link>
           <Link href="/leaderboard">Leaderboard</Link>
+          <Link href="/judge">Judge mode</Link>
           <a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a>
         </div>
         {landing ? (
