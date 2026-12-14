@@ -94,7 +94,7 @@ for (const b of SEEDS) {
   const { result: id } = await call<bigint>(kp, "create_bounty", {
     sponsor: kp.publicKey(), kind: b.kind, title: b.title,
     brief: sha(JSON.stringify(meta)), prizes: b.prizes.map(usdc),
-    deadline: BigInt(now() + b.days * DAY), allow_agents: b.agents,
+    deadline: BigInt(now() + b.days * DAY), allow_agents: b.agents, currency: undefined,
   });
   await store.setBounty(contractId(), id, meta);
   console.log(`#${id} ${b.title}`);
@@ -104,7 +104,7 @@ for (const b of SEEDS) {
     await friendbot(h.publicKey());
     await trustAndBuyUsdc(h, "1");
     const link = s.link === "sealed" ? undefined : s.link + h.publicKey().slice(0, 8).toLowerCase();
-    await call(h, "submit", { id, submitter: h.publicKey(), hash: sha(link ?? h.publicKey()), agent: Boolean(s.agentName) });
+    await call(h, "submit", { id, submitter: h.publicKey(), hash: sha(link ?? h.publicKey()), agent: Boolean(s.agentName), team: [] });
     await store.setSubmission(contractId(), id, h.publicKey(), { link, agentName: s.agentName });
     console.log(`   ${s.agentName ? `agent ${s.agentName}` : "human"} submitted`);
   }

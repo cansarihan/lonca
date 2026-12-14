@@ -22,7 +22,8 @@ import { quoteXlmForUsdc } from "./dex";
 import { isPublicDomain } from "./sep1";
 
 export type Action =
-  | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean }
+  | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: Share[] }
+  | { kind: "dispute"; id: number }
   | { kind: "award"; id: number; winners: string[] }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
@@ -34,7 +35,12 @@ export type Action =
 export type BountyBrief = { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean; brief: BountyBrief;
+  /** Prizes are in this currency; the contract converts them at Reflector's price. */
+  currency?: (typeof FIAT)[number];
 };
+/** Reflector testnet forex feeds a prize can be set in. */
+export const FIAT = ["ARS", "BRL", "MXN", "EUR", "GBP", "CAD", "CHF", "THB"] as const;
+export type Share = { to: string; bps: number };
 const CATEGORIES = ["content", "design", "code", "bug"] as const;
 
 /** What the chain commits to for a bounty's brief. */
@@ -53,6 +59,7 @@ export function cleanBounty(n: NewBounty): NewBounty {
     prizes: (n.prizes ?? []).map(Number),
     days: Number(n.days),
     allowAgents: Boolean(n.allowAgents),
+    currency: n.currency || undefined,
     brief: {
       sponsorName: t(n.brief?.sponsorName, 40),
       sponsorUrl: t(n.brief?.sponsorUrl, 200) || undefined,
@@ -66,14 +73,27 @@ export function cleanBounty(n: NewBounty): NewBounty {
   if (out.brief.description.length < 20) throw new TxError("Describe the task in a sentence or two.");
   if (!CATEGORIES.includes(out.category)) throw new TxError("Pick a category.");
   if (out.prizes.length < 1 || out.prizes.length > 5) throw new TxError("Between one and five prize places.");
-  if (out.prizes.some((p) => !Number.isFinite(p) || p < 1 || p > 1000)) throw new TxError("Each place pays between 1 and 1,000 USDC.");
+  if (out.currency && !FIAT.includes(out.currency)) throw new TxError("That currency has no Reflector feed.");
+  if (!out.currency && out.prizes.some((p) => !Number.isFinite(p) || p < 1 || p > 1000)) throw new TxError("Each place pays between 1 and 1,000 USDC.");
+  if (out.currency && out.prizes.some((p) => !Number.isFinite(p) || p <= 0 || p > 10_000_000)) throw new TxError("Each place needs a positive amount.");
   // 10 minutes is for live demos on testnet; real bounties run for days.
   if (![10, 3 * 1440, 7 * 1440, 14 * 1440, 30 * 1440].includes(Math.round(out.days * 1440))) throw new TxError("Pick how long entries stay open.");
   if (out.brief.sponsorUrl) checkUrl(out.brief.sponsorUrl);
   return out;
 }
 
-const METHODS = new Set(["submit", "award", "reject", "settle", "create_bounty"]);
+const METHODS = new Set(["submit", "award", "reject", "settle", "create_bounty", "dispute"]);
+
+/** A team split: up to five members, whole percent shares adding to 100. Empty means solo. */
+function cleanTeam(team?: Share[]): Share[] {
+  if (!team?.length) return [];
+  if (team.length > 5) throw new TxError("A team has five members at most.");
+  const out = team.map((m) => ({ to: String(m.to), bps: Math.round(Number(m.bps)) }));
+  if (!out.every((m) => isAccount(m.to) && m.bps > 0)) throw new TxError("Each member needs a Stellar address and a share.");
+  if (out.reduce((a, m) => a + m.bps, 0) !== 10_000) throw new TxError("Team shares must add up to 100%.");
+  if (new Set(out.map((m) => m.to)).size !== out.length) throw new TxError("Each member can appear once.");
+  return out;
+}
 
 export class TxError extends Error {}
 
@@ -149,9 +169,12 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
         if (!a.link && !a.note) throw new TxError("Add a link to your work, or the work itself.");
         if (a.link) checkUrl(a.link);
         if ((a.note ?? "").length > 8000) throw new TxError("The text is too long (8,000 characters at most).");
-        assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: Boolean(a.agent) });
+        assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: Boolean(a.agent), team: cleanTeam(a.team) });
         break;
       }
+      case "dispute":
+        assembled = await c.dispute({ id, submitter: source });
+        break;
       case "award":
         if (!a.winners.length || !a.winners.every(isAccount)) throw new TxError("Pick at least one winner.");
         assembled = await c.award({ id, winners: a.winners });
@@ -173,6 +196,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
           prizes: b.prizes.map((p) => BigInt(Math.round(p * 1e7))),
           deadline: BigInt(Math.floor(Date.now() / 1000) + Math.round(b.days * 86_400)),
           allow_agents: b.allowAgents,
+          currency: b.currency,
         });
         break;
       }
@@ -197,6 +221,14 @@ const ERRORS: Record<number, string> = {
   10: "Too early: the deadline or the judging window hasn't passed yet.",
   11: "Each winner must be a different, valid entry.",
   12: "This bounty has already paid out.",
+  13: "Reflector has no price for that currency right now.",
+  14: "Reflector's price is too old to lock a prize at. Try again in a few minutes.",
+  15: "Only a rejected entry can appeal.",
+  16: "This entry has already appealed.",
+  17: "An appeal is waiting for the arbiter, so winners can't be picked yet.",
+  18: "There's no open appeal for this entry.",
+  19: "Team shares must add up to 100%, with each member once.",
+  20: "Winner badges can't be transferred.",
 };
 
 /** Turn a simulation failure into a sentence. Contract errors arrive as `Error(Contract, #n)`. */

@@ -40,6 +40,7 @@ const { result: id, hash } = await call<bigint>(sponsor, "create_bounty", {
   prizes: [usdc(3), usdc(2), usdc(1)],
   deadline: BigInt(deadline),
   allow_agents: true,
+  currency: undefined,
 });
 const b = await read<{ escrow: string }>("bounty", { id });
 console.log(`  bounty #${id}  escrow ${b.escrow}  tx ${hash.slice(0, 10)}…`);
@@ -47,7 +48,7 @@ console.log(`  escrow holds ${await escrowBalance(b.escrow)} USDC, sponsor has $
 
 step("Two people and one AI agent submit. Each posts a 1 USDC bond");
 for (const [k, text, isAgent] of [[ayse, "https://x.com/ayse/status/1", false], [mateo, "https://x.com/mateo/status/2", false], [agent, "https://gist.github.com/agent/3", true]] as const) {
-  await call(k, "submit", { id, submitter: k.publicKey(), hash: sha(text), agent: isAgent });
+  await call(k, "submit", { id, submitter: k.publicKey(), hash: sha(text), agent: isAgent, team: [] });
   const s = await read<{ at: bigint; ledger: number }>("submission", { id, submitter: k.publicKey() });
   console.log(`  ${isAgent ? "agent" : "human"} ${short(k)} landed at ledger ${s.ledger}`);
 }

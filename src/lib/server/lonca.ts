@@ -28,8 +28,18 @@ export type Bounty = {
   allow_agents: boolean;
   status: Status;
   submitters: string[];
+  /** True when the prize was set in a local currency; read the quote with `quote(id)`. */
+  fiat: boolean;
+  disputes: number;
+  escrow_disputed: boolean;
+  held: bigint;
 };
-export type Submission = { hash: Buffer; at: bigint; ledger: number; agent: boolean; rejected: boolean };
+export type FiatQuote = { currency: string; local: bigint[]; price: bigint; decimals: number; at: bigint };
+export type Share = { to: string; bps: number };
+export type Submission = {
+  hash: Buffer; at: bigint; ledger: number; agent: boolean; rejected: boolean;
+  disputed: boolean; appealed: boolean; team: Share[];
+};
 export type Win = { bounty: bigint; rank: number; amount: bigint };
 
 export function contractId(): string {

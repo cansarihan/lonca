@@ -1,7 +1,7 @@
 /** Everything the bounty board shows, read from the contract and its events. */
 import { verifiedSponsor } from "./sep1";
 import { Address, BASE_FEE, Contract as StellarContract, rpc, scValToNative, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, USDC_SAC, type Bounty, type LoncaClient, type Submission, type Win } from "./lonca";
+import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, USDC_SAC, type Bounty, type FiatQuote, type LoncaClient, type Submission, type Win } from "./lonca";
 import { store, type BountyMeta, type SubmissionMeta } from "./store";
 
 /** Trustless Work keeps 0.3% of every release. */
@@ -28,13 +28,17 @@ export type Entry = {
   verified?: string;
   /** Domain that vouches for the sponsor account through SEP-1 (stellar.toml). */
   domain?: string;
+  /** The prize as set in a local currency, and when Reflector priced it. */
+  quote?: { currency: string; local: number[]; at: number };
+  /** Appeals waiting for the arbiter, and whether the escrow shows a dispute. */
+  disputes: number;
+  escrowDisputed: boolean;
   meta?: BountyMeta;
 };
 
-/** Lonca's own seed sponsors, from before SEP-1 verification existed. */
+/** Sponsors verified by hand. Everyone else, Lonca included, verifies through SEP-1. */
 const VERIFIED: Record<string, string> = {
-  GCGOA4WFP3G3IEXPOHNL6J37U6KVIW77M4T4QMLE2Y2L3IQQ5SUENLF7: "/sponsors/lonca.svg",
-  GCBVXZXGPRF3HBD3UAFMONUEF5ESG57GQ6EDO2I7DRREUC4LLH7UIUUT: "/sponsors/payper.svg",
+  GDQLYY4NXB2AYAQP3W3ME2EPPOUQEHJJWHJI2PJ3ZHILLOQVLUWLIJ3Z: "/sponsors/payper.svg",
 };
 
 export type Activity = {
@@ -64,7 +68,10 @@ export async function loadEntry(id: number): Promise<Entry> {
     b.submitters.map((s) => view<Submission | undefined>("submission", { id: BigInt(id), submitter: s })),
   );
   const prizes = b.prizes.map(fromUnits);
-  const sep1 = await verifiedSponsor(b.sponsor);
+  const [sep1, q] = await Promise.all([
+    verifiedSponsor(b.sponsor),
+    b.fiat ? view<FiatQuote | undefined>("quote", { id: BigInt(id) }) : Promise.resolve(undefined),
+  ]);
   return {
     id,
     title: b.title,
@@ -84,6 +91,9 @@ export async function loadEntry(id: number): Promise<Entry> {
     entrants: b.submitters.map((address, i) => ({ address, agent: Boolean(subs[i]?.agent) })),
     verified: VERIFIED[b.sponsor] ?? (sep1 ? sep1.logo ?? "" : undefined),
     domain: sep1?.domain,
+    quote: q ? { currency: String(q.currency), local: q.local.map(fromUnits), at: Number(q.at) } : undefined,
+    disputes: Number(b.disputes ?? 0),
+    escrowDisputed: Boolean(b.escrow_disputed),
     meta,
   };
 }

@@ -9,6 +9,7 @@ import { BASE_FEE, contract, Operation, TransactionBuilder } from "@stellar/stel
 process.loadEnvFile(".env.local");
 const { platform, soroban, submitAndWait } = await import("../src/lib/server/platform");
 const { NETWORK, RPC_URL, TW_ESCROW_WASM, TW_FEE_ADDRESS, USDC_SAC, USDC_UNIT } = await import("../src/lib/server/lonca");
+const { REFLECTOR_FX } = await import("../src/lib/server/reflector");
 
 const demo = process.argv.includes("--demo");
 const wasm = readFileSync("contracts/lonca/target/wasm32v1-none/release/lonca.wasm");
@@ -34,6 +35,10 @@ const config = {
   treasury: kp.publicKey(),
   bond: USDC_UNIT,
   judge_window: BigInt(demo ? 120 : 7 * 86_400),
+  // Lonca's platform key rules on appeals on testnet; a production deploy names a neutral arbiter.
+  arbiter: process.env.ARBITER_ACCOUNT ?? kp.publicKey(),
+  oracle: REFLECTOR_FX,
+  max_price_age: 1800n,
 };
 const tx = await contract.Client.deploy({ config }, {
   wasmHash, networkPassphrase: NETWORK, rpcUrl: RPC_URL,
