@@ -1,0 +1,148 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Nav } from "@/components/Nav";
+import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
+import { BountyActions } from "@/components/BountyActions";
+import { loadDetail, type Detail } from "@/lib/server/board";
+import { Kind, Status, fromUnits } from "@/lib/server/lonca";
+import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
+const when = (t: number) =>
+  new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const d = await loadDetail(Number(id)).catch(() => null);
+  return { title: d ? d.title : "Bounty" };
+}
+
+export default async function BountyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const n = Number(id);
+  if (!Number.isInteger(n) || n < 1) notFound();
+  const d: Detail | null = await loadDetail(n).catch(() => null);
+  if (!d) notFound();
+
+  const now = Math.floor(Date.now() / 1000);
+  const open = d.status === Status.Open;
+  const phase = !open ? "closed" : now < d.deadline ? "entries" : now < d.judgeEnd ? "judging" : "settle";
+  const isBug = d.kind === Kind.Bug;
+  const entries = [...d.entries].sort((a, b) => Number(a.submission.at) - Number(b.submission.at));
+
+  return (
+    <>
+      <Nav />
+      <main className="page detail">
+        <Link href="/app" className="back">← All bounties</Link>
+
+        <header className="detail-head">
+          <SponsorLogo name={d.sponsorName} size={64} />
+          <div>
+            <h1>{d.title}</h1>
+            <div className="row-meta">
+              <span className="row-sponsor">{d.sponsorName}</span>
+              <span className={`kind kind-${KIND_SLUG[d.kind]}`}>{KIND_LABEL[d.kind]}</span>
+              {d.allowAgents && <span className="agents-ok"><AgentIcon /> Agents welcome</span>}
+              <span className={`phase phase-${phase}`}>
+                {phase === "entries" && `Open, closes ${relative(d.deadline)}`}
+                {phase === "judging" && "Judging"}
+                {phase === "settle" && "Ready to settle"}
+                {phase === "closed" && (d.status === Status.Awarded ? "Winners paid" : "Split between entries")}
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div className="detail-grid">
+          <div className="detail-main">
+            {d.meta?.description && (
+              <section className="block">
+                <h2>About this bounty</h2>
+                <p>{d.meta.description}</p>
+              </section>
+            )}
+            {d.meta && d.meta.requirements.length > 0 && (
+              <section className="block">
+                <h2>What to deliver</h2>
+                <ul className="ticks">{d.meta.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
+                {d.meta.skills.length > 0 && (
+                  <div className="row-foot">{d.meta.skills.map((s) => <span key={s} className="skill">{s}</span>)}</div>
+                )}
+              </section>
+            )}
+
+            <section className="block">
+              <h2>Entries <span className="count">{entries.length}</span></h2>
+              {isBug && <p className="muted small">Bug reports stay private. Only each report&apos;s hash and the ledger it landed in are public, which is enough to prove who found it first.</p>}
+              {entries.length === 0 ? (
+                <p className="empty">No entries yet. The prize is already in escrow, so the first good entry has the field to itself.</p>
+              ) : (
+                <ol className="entries">
+                  {entries.map((e, i) => (
+                    <li key={e.address} className={e.submission.rejected ? "entry-rejected" : undefined}>
+                      <Identicon address={e.address} agent={e.submission.agent} size={34} />
+                      <div className="entry-body">
+                        <div className="entry-top">
+                          <a href={expert("account", e.address)} target="_blank" rel="noreferrer" className="mono">{short(e.address)}</a>
+                          {e.submission.agent && <span className="agents-ok"><AgentIcon /> {e.meta?.agentName ?? "AI agent"}</span>}
+                          {i === 0 && <span className="first">First in</span>}
+                        </div>
+                        <div className="entry-meta">
+                          Entered {relative(Number(e.submission.at))}, ledger {e.submission.ledger.toLocaleString("en-US")}
+                          <span className="mono hash" title={Buffer.from(e.submission.hash).toString("hex")}>
+                            #{Buffer.from(e.submission.hash).toString("hex").slice(0, 10)}
+                          </span>
+                        </div>
+                        {!isBug && e.meta?.link && (
+                          <a className="entry-link" href={e.meta.link} target="_blank" rel="noreferrer nofollow ugc">{e.meta.link.replace(/^https?:\/\//, "")}</a>
+                        )}
+                        {!isBug && e.meta?.note && <p className="entry-note">{e.meta.note}</p>}
+                      </div>
+                      <div className="entry-state">
+                        {e.win && <span className="won">{e.win.rank === 0 ? "Equal share" : RANK[e.win.rank - 1]} · {usd(fromUnits(e.win.amount))} USDC</span>}
+                        {e.submission.rejected && <span className="spam">Marked as spam</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </div>
+
+          <aside className="detail-side">
+            <section className="prize-card">
+              <div className="prize-card-top">
+                <span className="prize-big">{usd(d.total)}</span>
+                <span className="prize-unit">USDC</span>
+              </div>
+              <ol className="ranks">
+                {d.prizes.map((p, i) => <li key={i}><span>{RANK[i]} place</span><b>{usd(p)} USDC</b></li>)}
+              </ol>
+              <a className="escrow-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">
+                <LockIcon /> {open ? "Locked in escrow" : "Released from escrow"} <span className="mono">{short(d.escrow)}</span>
+              </a>
+              <dl className="facts">
+                <div><dt>Entries close</dt><dd>{when(d.deadline)}</dd></div>
+                <div><dt>Sponsor picks winners by</dt><dd>{when(d.judgeEnd)}</dd></div>
+                <div><dt>Bond to enter</dt><dd>1 USDC, returned unless spam</dd></div>
+              </dl>
+              <BountyActions
+                id={d.id}
+                sponsor={d.sponsor}
+                phase={phase}
+                ranks={d.prizes.length}
+                deadline={d.deadline}
+                judgeEnd={d.judgeEnd}
+                isBug={isBug}
+                entrants={entries.map((e) => ({ address: e.address, rejected: e.submission.rejected, agent: e.submission.agent }))}
+              />
+            </section>
+          </aside>
+        </div>
+      </main>
+    </>
+  );
+}

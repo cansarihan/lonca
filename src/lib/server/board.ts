@@ -1,6 +1,6 @@
 /** Everything the bounty board shows, read from the contract and its events. */
 import { rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { contractId, fromUnits, Kind, lonca, RPC_URL, Status, type Bounty, type LoncaClient, type Submission } from "./lonca";
+import { contractId, fromUnits, Kind, lonca, RPC_URL, Status, type Bounty, type LoncaClient, type Submission, type Win } from "./lonca";
 import { store, type BountyMeta, type SubmissionMeta } from "./store";
 
 /** Trustless Work keeps 0.3% of every release. */
@@ -81,7 +81,7 @@ export async function loadBoard(): Promise<Entry[]> {
 }
 
 export type Detail = Entry & {
-  entries: { address: string; submission: Submission; meta?: SubmissionMeta }[];
+  entries: { address: string; submission: Submission; meta?: SubmissionMeta; win?: Win }[];
 };
 
 export async function loadDetail(id: number): Promise<Detail> {
@@ -92,6 +92,7 @@ export async function loadDetail(id: number): Promise<Detail> {
       address,
       submission: (await view<Submission>("submission", { id: BigInt(id), submitter: address }))!,
       meta: await store.submission(contractId(), id, address),
+      win: ((await view<Win[]>("wins", { of: address })) ?? []).find((w) => Number(w.bounty) === id),
     })),
   );
   return { ...e, entries };
