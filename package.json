@@ -14,7 +14,8 @@
     "build:contract": "stellar contract build --manifest-path contracts/lonca/Cargo.toml",
     "test:contract": "cargo test --manifest-path contracts/lonca/Cargo.toml",
     "deploy": "tsx scripts/deploy.ts",
-    "e2e": "tsx scripts/e2e.ts"
+    "e2e": "tsx scripts/e2e.ts",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@cavos/kit": "^0.6.2",
