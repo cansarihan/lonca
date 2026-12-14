@@ -58,6 +58,8 @@ type Db = {
   profiles?: Record<string, Profile>;
   /** Shared-account transactions waiting for co-signers. */
   pending?: Record<string, Pending>;
+  /** GitHub logins proven by a gist, by Stellar address. One login, one address. */
+  github?: Record<string, string>;
   /** Questions under a bounty and the sponsor's answers, by bounty. */
   questions?: Record<string, Question[]>;
   /** Community votes after entries close: voter -> entrant, by bounty. */
@@ -126,6 +128,19 @@ export const store = {
     const db = await load();
     db.reviews ??= {};
     db.reviews[bKey(contractId(), id)] = review;
+    await save(db);
+  },
+  async github(address: string) {
+    return (await load()).github?.[address];
+  },
+  async githubOwner(login: string) {
+    const all = (await load()).github ?? {};
+    return Object.keys(all).find((a) => all[a].toLowerCase() === login.toLowerCase());
+  },
+  async setGithub(address: string, login: string) {
+    const db = await load();
+    db.github ??= {};
+    db.github[address] = login;
     await save(db);
   },
   async questions(id: number) {

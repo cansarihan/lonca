@@ -90,6 +90,7 @@ export function MyAccount() {
           <SharedControl />
           <AddFunds address={w.address} />
           <VerifyOrg address={w.address} />
+          <VerifyGitHub address={w.address} />
         </aside>
       </div>
     </>
@@ -298,6 +299,53 @@ function ForYou({ address }: { address: string }) {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** GitHub check for the faucet: a public gist with this address. One GitHub account, one Lonca address. */
+function VerifyGitHub({ address }: { address: string }) {
+  const [login, setLogin] = useState<string | null | undefined>(undefined);
+  const [gist, setGist] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    fetch(`/api/account?address=${address}`).then((r) => r.json()).then((j) => setLogin(j.github ?? null)).catch(() => setLogin(null));
+  }, [address]);
+  async function check(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try {
+      const r = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address, step: "github", gist }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setLogin(j.login);
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); }
+  }
+  if (login === undefined) return null;
+  return (
+    <section className="prize-card verify-org">
+      <h2>Verify with GitHub</h2>
+      {login ? (
+        <p>Verified as <a className="inline-link" href={`https://github.com/${login}`} target="_blank" rel="noreferrer">@{login}</a>. Test USDC for posting is no longer capped by your network.</p>
+      ) : (
+        <>
+          <p className="muted small">Test USDC is limited per network so nobody farms it with many accounts. Prove one GitHub account owns this address and the cap no longer applies to you.</p>
+          <ol className="small gh-steps">
+            <li>Create a public gist at <a className="inline-link" href="https://gist.github.com" target="_blank" rel="noreferrer">gist.github.com</a> containing your address:
+              <button type="button" className="copy-line mono" onClick={() => { void navigator.clipboard.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied" : address}</button>
+            </li>
+            <li>Paste the gist&apos;s link below. Your GitHub account must be at least 30 days old.</li>
+          </ol>
+          <form onSubmit={check} className="verify-form">
+            <label htmlFor="gh-gist">Gist link</label>
+            <input id="gh-gist" placeholder="https://gist.github.com/you/…" value={gist} onChange={(e) => setGist(e.target.value)} required />
+            <button className="btn btn-line btn-sm" disabled={busy}>{busy ? "Checking…" : "Verify"}</button>
+          </form>
+          {error && <p className="form-error" role="alert">{error}</p>}
+        </>
       )}
     </section>
   );
