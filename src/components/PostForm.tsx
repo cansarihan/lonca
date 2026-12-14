@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet, type NewBounty } from "./wallet";
 import { AgentIcon, LockIcon } from "./bits";
@@ -27,6 +27,8 @@ export function PostForm() {
   const [prizes, setPrizes] = useState<number[]>([10, 5]);
   const [days, setDays] = useState(7);
   const [allowAgents, setAllowAgents] = useState(true);
+  const [payWith, setPayWith] = useState<"usdc" | "xlm">("usdc");
+  const [quote, setQuote] = useState<{ xlm: number } | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +36,14 @@ export function PostForm() {
   const closes = days < 1
     ? new Date(Date.now() + days * 86_400_000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     : new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+  useEffect(() => {
+    if (payWith !== "xlm" || !(total > 0)) return setQuote(null);
+    const t = setTimeout(() => {
+      fetch(`/api/quote?usdc=${total}`).then((r) => r.json()).then((j) => setQuote(j.xlm ? j : null)).catch(() => setQuote(null));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [payWith, total]);
 
   async function publish(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +59,7 @@ export function PostForm() {
       },
     };
     try {
-      await w.prepare(setStep, total);
+      await w.prepare(setStep, total, payWith);
       setStep("Waiting for your signature");
       const { id } = await w.post(bounty);
       setStep("Published");
@@ -148,13 +158,24 @@ export function PostForm() {
             <div><dt>If you don&apos;t</dt><dd>Anyone can split the prize between valid entries</dd></div>
             <div><dt>Places nobody wins</dt><dd>Come back to you</dd></div>
           </dl>
+          <span className="label">Pay with</span>
+          <div className="seg" role="radiogroup" aria-label="Pay with">
+            <button type="button" role="radio" aria-checked={payWith === "usdc"} className={payWith === "usdc" ? "seg-on" : undefined} onClick={() => setPayWith("usdc")}>USDC</button>
+            <button type="button" role="radio" aria-checked={payWith === "xlm"} className={payWith === "xlm" ? "seg-on" : undefined} onClick={() => setPayWith("xlm")}>XLM</button>
+          </div>
+          {payWith === "xlm" && (
+            <p className="muted small">
+              {quote ? <>About <b>{quote.xlm.toFixed(2)} XLM</b> right now. </> : "Getting a DEX price… "}
+              The Stellar DEX converts it to exactly {total.toLocaleString("en-US")} USDC in one path payment, then the prize is locked.
+            </p>
+          )}
           <div className="actions">
             <button className="btn btn-gold btn-block" disabled={!!step}>
               <LockIcon /> {w.address ? `Lock ${total.toLocaleString("en-US")} USDC and publish` : "Sign in to publish"}
             </button>
             {step && <p className="status" role="status"><span className="spinner" aria-hidden /> {step}…</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
-            <p className="muted small">Testnet: if your account is short, it gets 30 test USDC once. Trustless Work keeps 0.3% of what is paid out.</p>
+            <p className="muted small">Testnet: if your account is short, it gets 30 test USDC (or 200 test XLM) once. Trustless Work keeps 0.3% of what is paid out.</p>
           </div>
         </div>
       </aside>

@@ -27,7 +27,7 @@ export type NewBounty = {
   brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
 };
 
-type Account = { exists: boolean; trusts: boolean; usdc: number };
+type Account = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
 
 type Wallet = {
   address: string | null;
@@ -42,7 +42,7 @@ type Wallet = {
   startTestnetKey: () => void;
   signOut: () => void;
   /** Make sure the account exists, trusts USDC and has test USDC: for a bond, or `sponsor` USDC to fund a prize. */
-  prepare: (step?: (s: string) => void, sponsor?: number) => Promise<void>;
+  prepare: (step?: (s: string) => void, sponsor?: number, payWith?: "usdc" | "xlm") => Promise<void>;
   /** Build, sign and send a Lonca call. Returns the transaction hash. */
   run: (action: Action) => Promise<string>;
   /** Lock the prize and publish a bounty. Returns its id. */
@@ -134,7 +134,7 @@ function Inner({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [via, freighter, burner, cavos]);
 
-  const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number) => {
+  const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number, payWith: "usdc" | "xlm" = "usdc") => {
     if (!address) throw new Error("Sign in first.");
     let a = await api<Account>(`/api/account?address=${address}`);
     if (via === "cavos") {
@@ -148,7 +148,17 @@ function Inner({ children }: { children: ReactNode }) {
       if (xdr) await api("/api/tx/send", { xdr: await sign(xdr) });
     }
     a = await api<Account>(`/api/account?address=${address}`);
-    if (sponsor !== undefined && a.usdc < sponsor) {
+    if (sponsor !== undefined && payWith === "xlm" && a.usdc < sponsor) {
+      // Fund the prize in XLM: the Stellar DEX converts exactly the USDC still missing.
+      const missing = Math.ceil((sponsor - a.usdc) * 1e7) / 1e7;
+      const q = await api<{ xlm: number; sendMax: number }>(`/api/quote?usdc=${missing}`);
+      if (a.xlm < q.sendMax + 2 && via !== "cavos") { step("Sending you test XLM"); a = await api<Account>("/api/account", { address, step: "xlm" }); }
+      if (a.xlm < q.sendMax + 2) throw new Error(`Converting needs about ${q.xlm.toFixed(2)} XLM and this account holds ${a.xlm.toFixed(2)}.`);
+      step(`Converting ${q.xlm.toFixed(2)} XLM to ${missing} USDC on the Stellar DEX`);
+      const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "swap", usdc: missing } });
+      await api("/api/tx/send", { xdr: await sign(xdr) });
+      a = await api<Account>(`/api/account?address=${address}`);
+    } else if (sponsor !== undefined && a.usdc < sponsor) {
       step("Sending you test USDC for the prize");
       a = await api<Account>("/api/account", { address, step: "sponsor" });
       if (a.usdc < sponsor) throw new Error(`The prize is ${sponsor} USDC and this account holds ${a.usdc}. Test accounts get 30 USDC once.`);
