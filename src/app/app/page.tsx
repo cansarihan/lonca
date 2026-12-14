@@ -11,7 +11,8 @@ import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/forma
 export const dynamic = "force-dynamic";
 
 const CURRENCIES = ["ARS", "BRL", "MXN", "TRY", "CLP", "COP"];
-type Search = { kind?: string; agents?: string; cur?: string };
+type Search = { kind?: string; agents?: string; cur?: string; q?: string; sort?: string };
+const SORTS: Record<string, string> = { soon: "Closing soon", prize: "Biggest prize", new: "Newest", entries: "Fewest entries" };
 
 export default async function Board({ searchParams }: { searchParams: Promise<Search> }) {
   const q = await searchParams;
@@ -33,10 +34,19 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
   const kind = KIND_SLUG.indexOf(q.kind as (typeof KIND_SLUG)[number]);
   const agentsOnly = q.agents === "1";
   const open = board.filter((b) => b.status === Status.Open);
+  const needle = (q.q ?? "").trim().toLowerCase().slice(0, 80);
+  const sort = q.sort && SORTS[q.sort] ? q.sort : "soon";
+  const order: Record<string, (a: Entry, b: Entry) => number> = {
+    soon: (a, b) => a.deadline - b.deadline,
+    prize: (a, b) => b.total - a.total,
+    new: (a, b) => b.id - a.id,
+    entries: (a, b) => a.submissions - b.submissions,
+  };
   const visible = board
     .filter((b) => kind < 0 || b.kind === kind)
     .filter((b) => !agentsOnly || b.allowAgents)
-    .sort((a, b) => (a.status === Status.Open ? 0 : 1) - (b.status === Status.Open ? 0 : 1) || a.deadline - b.deadline);
+    .filter((b) => !needle || [b.title, b.sponsorName, b.meta?.description, ...(b.meta?.skills ?? [])].some((t) => t?.toLowerCase().includes(needle)))
+    .sort((a, b) => (a.status === Status.Open ? 0 : 1) - (b.status === Status.Open ? 0 : 1) || order[sort](a, b));
   const countOf = (k: number) => open.filter((b) => b.kind === k).length;
 
   const t = totals(board, activity);
@@ -45,7 +55,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
 
   const href = (patch: Partial<Search>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ kind: q.kind, agents: q.agents, cur: q.cur, ...patch })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ kind: q.kind, agents: q.agents, cur: q.cur, q: q.q, sort: q.sort, ...patch })) if (v) p.set(k, v);
     const s = p.toString();
     return s ? `/app?${s}#browse` : "/app#browse";
   };
@@ -94,9 +104,20 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
               </Link>
             </div>
 
+            <form className="board-tools" action="/app#browse" role="search">
+              {q.kind && <input type="hidden" name="kind" value={q.kind} />}
+              {q.agents && <input type="hidden" name="agents" value={q.agents} />}
+              {q.cur && <input type="hidden" name="cur" value={q.cur} />}
+              <input type="search" name="q" defaultValue={q.q} placeholder="Search bounties, sponsors or skills" aria-label="Search bounties" />
+              <select name="sort" defaultValue={sort} aria-label="Sort by">
+                {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <button className="btn btn-line btn-sm">Apply</button>
+            </form>
+
             {visible.length === 0 ? (
               <p className="empty">
-                Nothing in this category yet. <Link href="/new">Post the first one</Link>; the prize locks the moment you publish.
+                {needle ? <>Nothing matches &ldquo;{q.q}&rdquo;. <Link href={href({ q: undefined })}>Clear the search</Link>.</> : <>Nothing in this category yet.</>}{" "} <Link href="/new">Post the first one</Link>; the prize locks the moment you publish.
               </p>
             ) : (
               <ul className="rows">
