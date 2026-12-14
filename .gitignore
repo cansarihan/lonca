@@ -9,3 +9,4 @@ target
 data
 docs
 test_snapshots
+tsconfig.tsbuildinfo
