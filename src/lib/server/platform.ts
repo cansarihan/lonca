@@ -19,7 +19,7 @@ export async function submitAndWait(tx: Transaction | FeeBumpTransaction): Promi
   const server = soroban();
   const sent = await server.sendTransaction(tx);
   if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
-    throw new Error(`submit ${sent.status}: ${sent.errorResult?.result().switch().name ?? "unknown"}`);
+    throw new Error(`submit ${sent.status}: ${sent.errorResult?.toXDR("base64") ?? "unknown"}`);
   }
   for (let i = 0; i < 40; i++) {
     const r = await server.getTransaction(sent.hash);
