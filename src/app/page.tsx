@@ -3,7 +3,7 @@ import { Nav } from "@/components/Nav";
 import { Mark } from "@/components/Mark";
 import { AgentIcon } from "@/components/bits";
 import { BountyRow } from "@/components/BountyRow";
-import { loadActivity, loadBoard, totals, type Activity } from "@/lib/server/board";
+import { loadActivity, loadBoard, loadEvents, totals, type Activity } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { loadRates } from "@/lib/server/rates";
 import { contractId, Status } from "@/lib/server/lonca";
@@ -14,12 +14,13 @@ export const dynamic = "force-dynamic";
 const PAYOUT = ["ARS", "BRL", "MXN", "COP", "TRY", "IDR", "PHP", "VND"];
 
 export default async function Landing() {
-  const [board, activity, rates] = await Promise.all([
+  const [board, activity, rates, allEvents] = await Promise.all([
     memo("board", 20, loadBoard),
     memo("activity", 20, loadActivity).catch(() => [] as Activity[]),
     memo("rates", 600, loadRates).catch(() => null),
+    memo("events", 20, loadEvents).catch(() => [] as Activity[]),
   ]);
-  const t = totals(board, activity);
+  const t = totals(board, allEvents);
   const open = board.filter((b) => b.listed && b.status === Status.Open);
   const vault = [...open].sort((a, b) => b.total - a.total);
   const preview = [...open].sort((a, b) => a.deadline - b.deadline).slice(0, 3);

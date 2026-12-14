@@ -222,16 +222,18 @@ export async function loadEvents(): Promise<Activity[]> {
 }
 
 /** Headline numbers for what the board shows: listed bounties and their events. */
+/**
+ * Headline numbers. "Open" and "locked" count the public board; "paid" and "builders"
+ * count everything the contract has done, since a payout is a payout whether or not the
+ * bounty was listed. `events` must be the full archive, not a recent slice.
+ */
 export function totals(all: Entry[], events: Activity[]) {
-  const board = all.filter((b) => b.listed);
-  const ids = new Set(board.map((b) => b.id));
-  const activity = events.filter((a) => ids.has(a.id));
-  const open = board.filter((b) => b.status === Status.Open);
+  const open = all.filter((b) => b.listed && b.status === Status.Open);
   return {
     locked: open.reduce((s, b) => s + b.total, 0),
     open: open.length,
-    paid: activity.filter((a) => a.kind === "paid").reduce((s, a) => s + (a.amount ?? 0), 0),
-    builders: new Set(activity.filter((a) => a.kind === "submitted").map((a) => a.who)).size,
+    paid: events.filter((a) => a.kind === "paid").reduce((s, a) => s + (a.amount ?? 0), 0),
+    builders: new Set(events.filter((a) => a.kind === "submitted").map((a) => a.who)).size,
   };
 }
 
