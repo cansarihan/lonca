@@ -17,7 +17,9 @@
     "e2e": "tsx scripts/e2e.ts",
     "seed": "tsx scripts/seed.ts",
     "test:api": "tsx scripts/api-flow.ts",
-    "agent": "tsx scripts/agent.ts"
+    "agent": "tsx scripts/agent.ts",
+    "arbiter": "tsx scripts/arbiter.ts",
+    "v2-flow": "tsx scripts/v2-flow.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
