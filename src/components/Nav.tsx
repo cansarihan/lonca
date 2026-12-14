@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Mark, Wordmark } from "./Mark";
 
-export function Nav() {
+/** Floating pill nav. On the landing page the call to action opens the app; inside it, it posts a bounty. */
+export function Nav({ landing = false }: { landing?: boolean }) {
   return (
     <header className="nav-wrap">
       <nav className="nav" aria-label="Main">
@@ -10,11 +11,19 @@ export function Nav() {
           <Wordmark height={19} />
         </Link>
         <div className="nav-links">
-          <Link href="/#browse">Bounties</Link>
+          <Link href="/app">Bounties</Link>
+          {landing && <Link href="/#how">How it works</Link>}
           <Link href="/agents">Agents</Link>
           <a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a>
         </div>
-        <Link href="/new" className="btn btn-gold btn-sm">Post a bounty</Link>
+        {landing ? (
+          <Link href="/app" className="btn btn-ink btn-sm">Open the app</Link>
+        ) : (
+          <>
+            <Link href="/new" className="btn btn-line btn-sm">Post a bounty</Link>
+            <Link href="/signin" className="btn btn-gold btn-sm">Sign in</Link>
+          </>
+        )}
       </nav>
     </header>
   );
