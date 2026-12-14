@@ -9,3 +9,8 @@ export function memo<T>(key: string, ttl: number, load: () => Promise<T>): Promi
   value.catch(() => cache.delete(key));
   return value;
 }
+
+/** Drop cached values whose key starts with any of `prefixes`, after a write changes them. */
+export function forget(...prefixes: string[]) {
+  for (const key of cache.keys()) if (prefixes.some((p) => key.startsWith(p))) cache.delete(key);
+}
