@@ -90,7 +90,7 @@ async function callTool(name: string, args: Json): Promise<unknown> {
       const board = await memo("board", 20, loadBoard);
       const agentsOnly = args.agents_only !== false;
       return board
-        .filter((b) => b.status === Status.Open && b.deadline > now)
+        .filter((b) => b.listed && b.status === Status.Open && b.deadline > now)
         .filter((b) => !agentsOnly || b.allowAgents)
         .filter((b) => !args.kind || KIND_SLUG[b.kind] === args.kind)
         .map(summary);

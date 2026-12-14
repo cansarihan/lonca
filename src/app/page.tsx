@@ -20,7 +20,7 @@ export default async function Landing() {
     memo("rates", 600, loadRates).catch(() => null),
   ]);
   const t = totals(board, activity);
-  const open = board.filter((b) => b.status === Status.Open);
+  const open = board.filter((b) => b.listed && b.status === Status.Open);
   const vault = [...open].sort((a, b) => b.total - a.total);
   const preview = [...open].sort((a, b) => a.deadline - b.deadline).slice(0, 3);
   const rows = PAYOUT.map((c) => rates?.rows.find((r) => r.currency === c)).filter((r) => r && (r.oracle || r.payout)).slice(0, 6);

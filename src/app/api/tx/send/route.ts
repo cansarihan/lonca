@@ -24,8 +24,8 @@ export async function POST(req: Request) {
     if (sent.method === "create_bounty" && body.bounty && sent.returned !== undefined) {
       // Keep the brief only if it is what the chain committed to.
       id = Number(sent.returned);
-      const brief = cleanBounty(body.bounty).brief;
-      if (Buffer.from(sent.args[3] as Buffer).equals(briefHash(brief))) await store.setBounty(contractId(), id, brief);
+      const { brief, unlisted } = cleanBounty(body.bounty);
+      if (Buffer.from(sent.args[3] as Buffer).equals(briefHash(brief))) await store.setBounty(contractId(), id, { ...brief, unlisted });
     }
     if (sent.method !== "trust") forget("board", "activity", "detail");
     return NextResponse.json({ hash: sent.hash, id });

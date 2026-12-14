@@ -37,6 +37,8 @@ export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean; brief: BountyBrief;
   /** Prizes are in this currency; the contract converts them at Reflector's price. */
   currency?: (typeof FIAT)[number];
+  /** Leave it off the board; the bounty page still works by link. */
+  unlisted?: boolean;
 };
 /** Reflector testnet forex feeds a prize can be set in. */
 export const FIAT = ["ARS", "BRL", "MXN", "EUR", "GBP", "CAD", "CHF", "THB"] as const;
@@ -60,6 +62,7 @@ export function cleanBounty(n: NewBounty): NewBounty {
     days: Number(n.days),
     allowAgents: Boolean(n.allowAgents),
     currency: n.currency || undefined,
+    unlisted: n.unlisted === true || undefined,
     brief: {
       sponsorName: t(n.brief?.sponsorName, 40),
       sponsorUrl: t(n.brief?.sponsorUrl, 200) || undefined,

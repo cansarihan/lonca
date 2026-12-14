@@ -142,7 +142,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
               )}
               <div className="escrow-box">
               <a className="escrow-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">
-                <LockIcon /> {!open ? "Released from escrow" : d.escrowDisputed ? "Locked in escrow, 1st prize disputed" : "Locked in escrow"} <span className="mono">{short(d.escrow)}</span>
+                <LockIcon /> {open ? "Locked in escrow" : "Released from escrow"} <span className="mono">{short(d.escrow)}</span>
               </a>
               {held !== null && (
                 <p className="held">

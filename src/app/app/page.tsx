@@ -34,7 +34,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
 
   const kind = KIND_SLUG.indexOf(q.kind as (typeof KIND_SLUG)[number]);
   const agentsOnly = q.agents === "1";
-  const open = board.filter((b) => b.status === Status.Open);
+  const open = board.filter((b) => b.listed && b.status === Status.Open);
   const needle = (q.q ?? "").trim().toLowerCase().slice(0, 80);
   const sort = q.sort && SORTS[q.sort] ? q.sort : "soon";
   const order: Record<string, (a: Entry, b: Entry) => number> = {
@@ -44,6 +44,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     entries: (a, b) => a.submissions - b.submissions,
   };
   const visible = board
+    .filter((b) => b.listed)
     .filter((b) => kind < 0 || b.kind === kind)
     .filter((b) => !agentsOnly || b.allowAgents)
     .filter((b) => !needle || [b.title, b.sponsorName, b.meta?.description, ...(b.meta?.skills ?? [])].some((t) => t?.toLowerCase().includes(needle)))

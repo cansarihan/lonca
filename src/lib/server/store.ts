@@ -11,6 +11,8 @@ export type BountyMeta = {
   description: string;
   requirements: string[];
   skills: string[];
+  /** Reachable by link but left off the board and the public lists. */
+  unlisted?: boolean;
 };
 
 export type SubmissionMeta = {

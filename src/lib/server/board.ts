@@ -9,6 +9,8 @@ export const TW_FEE = 0.003;
 
 export type Entry = {
   id: number;
+  /** On the board and in the public lists: it has a stored brief and wasn't posted unlisted. */
+  listed: boolean;
   title: string;
   kind: Kind;
   sponsor: string;
@@ -32,7 +34,6 @@ export type Entry = {
   quote?: { currency: string; local: number[]; at: number };
   /** Appeals waiting for the arbiter, and whether the escrow shows a dispute. */
   disputes: number;
-  escrowDisputed: boolean;
   meta?: BountyMeta;
 };
 
@@ -93,8 +94,8 @@ export async function loadEntry(id: number): Promise<Entry> {
     domain: sep1?.domain,
     quote: q ? { currency: String(q.currency), local: q.local.map(fromUnits), at: Number(q.at) } : undefined,
     disputes: Number(b.disputes ?? 0),
-    escrowDisputed: Boolean(b.escrow_disputed),
     meta,
+    listed: Boolean(meta && !meta.unlisted),
   };
 }
 
