@@ -11,7 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import {
-  Address, Asset, BASE_FEE, FeeBumpTransaction, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
+  Address, Asset, BASE_FEE, FeeBumpTransaction, Memo, MuxedAccount, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK, RPC_URL, contractId, type LoncaClient } from "./lonca";
 import { USDC, horizon } from "./testnet";
@@ -30,7 +30,9 @@ export type Action =
   | { kind: "create"; bounty: NewBounty }
   | { kind: "trust" }
   | { kind: "swap"; usdc: number }
-  | { kind: "domain"; domain: string };
+  | { kind: "domain"; domain: string }
+  /** USDC out to any account, an exchange deposit address (with its memo) or a muxed M-address. */
+  | { kind: "withdraw"; to: string; amount: number; memo?: string };
 
 export type BountyBrief = { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
 export type NewBounty = {
@@ -144,6 +146,34 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
     const acct = await horizon().loadAccount(source);
     const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
       .addOperation(Operation.setOptions({ homeDomain: domain }))
+      .setTimeout(300)
+      .build();
+    return { xdr: tx.toXDR() };
+  }
+
+  if (a.kind === "withdraw") {
+    const to = String(a.to ?? "").trim();
+    const amount = Number(a.amount);
+    const memo = String(a.memo ?? "").trim();
+    const muxed = StrKey.isValidMed25519PublicKey(to);
+    if (!muxed && !isAccount(to)) throw new TxError("That isn't a Stellar address. It starts with G (or M for a sub-account).");
+    if (to === source) throw new TxError("That's your own address.");
+    if (!(amount > 0) || amount > 100_000 || Math.round(amount * 1e7) !== amount * 1e7) throw new TxError("Enter an amount in USDC.");
+    if (muxed && memo) throw new TxError("An M-address already says which sub-account it is; leave the memo empty.");
+    if (memo && !/^\d{1,19}$/.test(memo) && Buffer.byteLength(memo) > 28) throw new TxError("A memo is a number or at most 28 characters of text.");
+    const base = muxed ? MuxedAccount.fromAddress(to, "0").baseAccount().accountId() : to;
+    const dest = await horizon().loadAccount(base).catch(() => null);
+    if (!dest) throw new TxError("That account doesn't exist on testnet yet.");
+    const trusts = dest.balances.some((b) => "asset_code" in b && b.asset_code === USDC.code && b.asset_issuer === USDC.getIssuer());
+    if (!trusts && base !== USDC.getIssuer()) throw new TxError("That account can't receive USDC: it has no USDC trustline.");
+    const acct = await horizon().loadAccount(source);
+    const have = Number(acct.balances.find((b) => "asset_code" in b && b.asset_code === USDC.code && b.asset_issuer === USDC.getIssuer())?.balance ?? 0);
+    if (amount > have) throw new TxError(`You have ${have} USDC.`);
+    const tx = new TransactionBuilder(acct, {
+      fee: BASE_FEE, networkPassphrase: NETWORK,
+      memo: memo ? (/^\d{1,19}$/.test(memo) && BigInt(memo) < 2n ** 64n ? Memo.id(memo) : Memo.text(memo)) : Memo.none(),
+    })
+      .addOperation(Operation.payment({ destination: to, asset: USDC, amount: amount.toFixed(7) }))
       .setTimeout(300)
       .build();
     return { xdr: tx.toXDR() };
@@ -282,6 +312,11 @@ export async function send(signedXdr: string): Promise<Sent> {
       throw new TxError("Only XLM to USDC into your own account is sponsored.");
     }
     method = "swap";
+  } else if (op.type === "payment") {
+    // A USDC withdrawal the sender signed. Lonca pays its fee so a 0 XLM account can still cash out.
+    const p = op as Operation.Payment;
+    if (!p.asset.equals(USDC) || Number(p.amount) > 100_000) throw new TxError("Only USDC withdrawals are sponsored.");
+    method = "withdraw";
   } else if (op.type === "invokeHostFunction") {
     const fn = (op as Operation.InvokeHostFunction).func;
     if (fn.type !== "hostFunctionTypeInvokeContract") throw new TxError("Not a contract call.");
