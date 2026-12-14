@@ -1,0 +1,166 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useWallet } from "./wallet";
+import { Identicon } from "./bits";
+
+type Mine = {
+  wins: { id: number; title: string; rank: number; amount: number }[];
+  entries: { id: number; title: string; status: number; deadline: number; rejected: boolean }[];
+  posted: { id: number; title: string; status: number; total: number; submissions: number }[];
+};
+type Preview = {
+  country: string; provider: string; currency: string; beneficiary: string | null; bank: string | null;
+  rate: number | null; reference: number | null; local: number | null;
+};
+
+const RANK = ["Equal share", "1st", "2nd", "3rd", "4th", "5th"];
+const SAMPLE_PIX = "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D";
+const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { maximumFractionDigits: d });
+
+export function MyAccount() {
+  const w = useWallet();
+  const [mine, setMine] = useState<Mine | null>(null);
+
+  useEffect(() => {
+    if (!w.address) return setMine(null);
+    fetch(`/api/me?address=${w.address}`).then((r) => r.json()).then(setMine).catch(() => setMine(null));
+  }, [w.address]);
+
+  if (!w.address) {
+    return (
+      <section className="me-empty">
+        <h1>Your account</h1>
+        <p className="lede">Sign in to see what you&apos;ve won, the bounties you&apos;ve entered and posted, and to cash out.</p>
+        <button className="btn btn-gold" onClick={w.openSignIn}>Sign in</button>
+      </section>
+    );
+  }
+
+  const earned = mine?.wins.reduce((a, x) => a + x.amount, 0) ?? 0;
+
+  return (
+    <>
+      <header className="me-head">
+        <Identicon address={w.address} size={56} />
+        <div>
+          <h1>Your account</h1>
+          <a className="mono muted" href={`https://stellar.expert/explorer/testnet/account/${w.address}`} target="_blank" rel="noreferrer">{w.address}</a>
+        </div>
+      </header>
+
+      <dl className="app-stats me-stats">
+        <div><dt>Balance</dt><dd>{fmt(w.account?.usdc ?? 0)} <span>USDC</span></dd></div>
+        <div><dt>Won on Lonca</dt><dd>{fmt(earned)} <span>USDC</span></dd></div>
+        <div><dt>Entries</dt><dd>{mine?.entries.length ?? "–"}</dd></div>
+        <div><dt>Bounties posted</dt><dd>{mine?.posted.length ?? "–"}</dd></div>
+      </dl>
+
+      <div className="detail-grid">
+        <div className="detail-main">
+          <section className="block">
+            <h2>Wins</h2>
+            {mine?.wins.length ? (
+              <ul className="me-list">
+                {mine.wins.map((x) => (
+                  <li key={`${x.id}-${x.rank}`}><Link href={`/b/${x.id}`}>{x.title}</Link><span className="won">{RANK[x.rank]} · {fmt(x.amount, 3)} USDC</span></li>
+                ))}
+              </ul>
+            ) : <p className="muted">No wins yet. Every one you get is recorded by the contract against this address.</p>}
+          </section>
+
+          <section className="block">
+            <h2>Entries</h2>
+            {mine?.entries.length ? (
+              <ul className="me-list">
+                {mine.entries.map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/b/${x.id}`}>{x.title}</Link>
+                    <span className="muted">{x.rejected ? "Marked as spam" : x.status !== 0 ? "Paid out" : x.deadline * 1000 > Date.now() ? "Open" : "Judging"}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted">You haven&apos;t entered anything yet. <Link href="/app" className="inline-link">Find a bounty</Link>.</p>}
+          </section>
+
+          <section className="block">
+            <h2>Bounties you posted</h2>
+            {mine?.posted.length ? (
+              <ul className="me-list">
+                {mine.posted.map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/b/${x.id}`}>{x.title}</Link>
+                    <span className="muted">{fmt(x.total)} USDC · {x.submissions} {x.submissions === 1 ? "entry" : "entries"}{x.status !== 0 ? " · paid out" : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted">None yet. <Link href="/new" className="inline-link">Post a bounty</Link>; the prize locks when you publish.</p>}
+          </section>
+        </div>
+
+        <aside className="detail-side">
+          <CashOut balance={w.account?.usdc ?? 0} />
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function CashOut({ balance }: { balance: number }) {
+  const [amount, setAmount] = useState<number>(10);
+  const [touched, setTouched] = useState(false);
+  // Start from the balance once it loads, unless the person already typed an amount.
+  useEffect(() => { if (!touched && balance >= 1) setAmount(Math.floor(balance)); }, [balance, touched]);
+  const [qr, setQr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+
+  async function check(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null); setPreview(null);
+    try {
+      const r = await fetch("/api/cashout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ qr, amount }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setPreview(j);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="prize-card cashout" onSubmit={check}>
+      <h2>Cash out to a local QR</h2>
+      <p className="muted small">Paste the text of a shop or bank payment QR (PIX, QRIS, PromptPay and others). Gaian reads it and prices your USDC in that currency.</p>
+      <label htmlFor="amt">Amount</label>
+      <div className="amount">
+        <input id="amt" type="number" min={1} step="any" value={Number.isFinite(amount) ? amount : ""} onChange={(e) => { setTouched(true); setAmount(e.target.valueAsNumber); }} />
+        <span>USDC</span>
+      </div>
+      <label htmlFor="qr">Payment QR text</label>
+      <textarea id="qr" rows={3} value={qr} onChange={(e) => setQr(e.target.value)} placeholder="000201…" className="mono" />
+      <button type="button" className="link-btn" onClick={() => setQr(SAMPLE_PIX)}>Use a sample PIX code</button>
+      <button className="btn btn-ink btn-block" disabled={busy || qr.length < 20}>{busy ? "Reading the QR…" : "Preview payout"}</button>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {preview && (
+        <div className="payout">
+          <div className="payout-amount">
+            {preview.local != null ? <>{fmt(preview.local)} <span>{preview.currency}</span></> : <span>No Gaian rate for {preview.currency}</span>}
+          </div>
+          <dl className="facts">
+            <div><dt>Pays to</dt><dd>{preview.beneficiary ?? "The QR's account"} · {preview.provider?.toUpperCase()} · {preview.country}</dd></div>
+            {preview.rate && <div><dt>Gaian payout rate</dt><dd>1 USDC = {fmt(preview.rate, 4)} {preview.currency}</dd></div>}
+            {preview.rate && preview.reference && (
+              <div><dt>Against Reflector&apos;s on-chain rate</dt><dd>{fmt(((preview.reference - preview.rate) / preview.reference) * 100, 2)}% spread</dd></div>
+            )}
+          </dl>
+          <button className="btn btn-gold btn-block" type="button" disabled>Send payout</button>
+          <p className="muted small">Sending needs a Gaian-verified (KYC) account and mainnet USDC. This testnet build stops at the quote.</p>
+        </div>
+      )}
+    </form>
+  );
+}
