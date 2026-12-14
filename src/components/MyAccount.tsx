@@ -40,6 +40,8 @@ export function MyAccount() {
         <div><dt>Bounties posted</dt><dd>{mine?.posted.length ?? "–"}</dd></div>
       </dl>
 
+      <ForYou address={w.address} />
+
       <div className="detail-grid">
         <div className="detail-main">
           <section className="block" id="wins">
@@ -267,5 +269,36 @@ function Withdraw({ balance }: { balance: number }) {
       <button className="btn btn-gold btn-block" disabled={busy || !to || !(Number(amount) > 0)}>{busy ? "Sending…" : `Send ${amount || "0"} USDC`}</button>
       {msg && <p className={msg.ok ? "form-ok" : "form-error"} role="status">{msg.text}</p>}
     </form>
+  );
+}
+
+type Match = { id: number; title: string; sponsor: string; total: number; deadline: number; matched: string[] };
+
+/** Open bounties that fit the skills on this profile. */
+function ForYou({ address }: { address: string }) {
+  const [data, setData] = useState<{ skills: string[]; bounties: Match[] } | null>(null);
+  useEffect(() => {
+    fetch(`/api/for-you?address=${address}`).then((r) => r.json()).then(setData).catch(() => setData(null));
+  }, [address]);
+  if (!data) return null;
+  return (
+    <section className="block for-you">
+      <h2>Bounties for you</h2>
+      {data.skills.length === 0 ? (
+        <p className="muted">Add your skills to <Link className="inline-link" href="/me/profile">your profile</Link> and Lonca lists the open bounties that ask for them.</p>
+      ) : data.bounties.length === 0 ? (
+        <p className="muted">No open bounty asks for {data.skills.join(", ")} right now. <Link className="inline-link" href="/app">Browse all bounties</Link>.</p>
+      ) : (
+        <ul className="for-you-list">
+          {data.bounties.map((b) => (
+            <li key={b.id}>
+              <Link href={`/b/${b.id}`}><strong>{b.title}</strong></Link>
+              <span className="muted small">{b.sponsor} · matches {b.matched.length ? b.matched.join(", ") : "your skills"}</span>
+              <b>{b.total} USDC</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
