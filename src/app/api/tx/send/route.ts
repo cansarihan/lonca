@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { entryHash, send, TxError } from "@/lib/server/tx";
+import { briefHash, cleanBounty, entryHash, send, TxError, type NewBounty } from "@/lib/server/tx";
 import { contractId } from "@/lib/server/lonca";
 import { store } from "@/lib/server/store";
 import { forget } from "@/lib/server/memo";
 
-type Body = { xdr?: string; entry?: { link?: string; note?: string; agentName?: string } };
+type Body = { xdr?: string; entry?: { link?: string; note?: string; agentName?: string }; bounty?: NewBounty };
 
 /** Pay the fee for a signed Lonca transaction and submit it. */
 export async function POST(req: Request) {
@@ -20,8 +20,15 @@ export async function POST(req: Request) {
         await store.setSubmission(contractId(), id, submitter, { link, note, agentName: agentName?.slice(0, 40) });
       }
     }
+    let id: number | undefined;
+    if (sent.method === "create_bounty" && body.bounty && sent.returned !== undefined) {
+      // Keep the brief only if it is what the chain committed to.
+      id = Number(sent.returned);
+      const brief = cleanBounty(body.bounty).brief;
+      if (Buffer.from(sent.args[3] as Buffer).equals(briefHash(brief))) await store.setBounty(contractId(), id, brief);
+    }
     if (sent.method !== "trust") forget("board", "activity", "detail");
-    return NextResponse.json({ hash: sent.hash });
+    return NextResponse.json({ hash: sent.hash, id });
   } catch (e) {
     const msg = e instanceof TxError ? e.message : "The network refused this transaction.";
     if (!(e instanceof TxError)) console.error(e);

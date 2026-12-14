@@ -11,7 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import {
-  Address, BASE_FEE, FeeBumpTransaction, Operation, StrKey, Transaction, TransactionBuilder, contract, scValToNative, xdr,
+  Address, BASE_FEE, FeeBumpTransaction, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK, RPC_URL, contractId, type LoncaClient } from "./lonca";
 import { USDC, horizon } from "./testnet";
@@ -23,9 +23,51 @@ export type Action =
   | { kind: "award"; id: number; winners: string[] }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
+  | { kind: "create"; bounty: NewBounty }
   | { kind: "trust" };
 
-const METHODS = new Set(["submit", "award", "reject", "settle"]);
+export type BountyBrief = { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
+export type NewBounty = {
+  title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean; brief: BountyBrief;
+};
+const CATEGORIES = ["content", "design", "code", "bug"] as const;
+
+/** What the chain commits to for a bounty's brief. */
+export function briefHash(b: BountyBrief) {
+  return createHash("sha256").update(JSON.stringify({
+    sponsorName: b.sponsorName, sponsorUrl: b.sponsorUrl, description: b.description, requirements: b.requirements, skills: b.skills,
+  })).digest();
+}
+
+/** Trim and bound a new bounty; throws a sentence when something is off. */
+export function cleanBounty(n: NewBounty): NewBounty {
+  const t = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
+  const out: NewBounty = {
+    title: t(n.title, 90),
+    category: n.category,
+    prizes: (n.prizes ?? []).map(Number),
+    days: Number(n.days),
+    allowAgents: Boolean(n.allowAgents),
+    brief: {
+      sponsorName: t(n.brief?.sponsorName, 40),
+      sponsorUrl: t(n.brief?.sponsorUrl, 200) || undefined,
+      description: t(n.brief?.description, 2000),
+      requirements: (n.brief?.requirements ?? []).map((r) => t(r, 200)).filter(Boolean).slice(0, 8),
+      skills: (n.brief?.skills ?? []).map((r) => t(r, 24)).filter(Boolean).slice(0, 6),
+    },
+  };
+  if (out.title.length < 8) throw new TxError("Give the bounty a title of at least 8 characters.");
+  if (!out.brief.sponsorName) throw new TxError("Say who is sponsoring it.");
+  if (out.brief.description.length < 20) throw new TxError("Describe the task in a sentence or two.");
+  if (!CATEGORIES.includes(out.category)) throw new TxError("Pick a category.");
+  if (out.prizes.length < 1 || out.prizes.length > 5) throw new TxError("Between one and five prize places.");
+  if (out.prizes.some((p) => !Number.isFinite(p) || p < 1 || p > 1000)) throw new TxError("Each place pays between 1 and 1,000 USDC.");
+  if (![3, 7, 14, 30].includes(out.days)) throw new TxError("Pick how long entries stay open.");
+  if (out.brief.sponsorUrl) checkUrl(out.brief.sponsorUrl);
+  return out;
+}
+
+const METHODS = new Set(["submit", "award", "reject", "settle", "create_bounty"]);
 
 export class TxError extends Error {}
 
@@ -67,7 +109,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
   }
 
   const c = await clientFor(source);
-  const id = BigInt(a.id);
+  const id = "id" in a ? BigInt(a.id) : 0n;
   let assembled: contract.AssembledTransaction<unknown>;
   try {
     switch (a.kind) {
@@ -90,6 +132,19 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
       case "settle":
         assembled = await c.settle({ id });
         break;
+      case "create": {
+        const b = cleanBounty(a.bounty);
+        assembled = await c.create_bounty({
+          sponsor: source,
+          kind: CATEGORIES.indexOf(b.category),
+          title: b.title,
+          brief: briefHash(b.brief),
+          prizes: b.prizes.map((p) => BigInt(Math.round(p * 1e7))),
+          deadline: BigInt(Math.floor(Date.now() / 1000) + b.days * 86_400),
+          allow_agents: b.allowAgents,
+        });
+        break;
+      }
     }
   } catch (e) {
     throw new TxError(explain(e));
@@ -125,7 +180,7 @@ export function explain(e: unknown): string {
   return "The network refused this transaction.";
 }
 
-export type Sent = { hash: string; method: string; args: unknown[] };
+export type Sent = { hash: string; method: string; args: unknown[]; returned?: unknown };
 
 /** Check the signed transaction is one we pay for, fee-bump it and submit. */
 export async function send(signedXdr: string): Promise<Sent> {
@@ -153,7 +208,13 @@ export async function send(signedXdr: string): Promise<Sent> {
   }
 
   try {
-    return { hash: await feeBumpAndSubmit(signedXdr), method, args };
+    const hash = await feeBumpAndSubmit(signedXdr);
+    let returned: unknown;
+    if (method === "create_bounty") {
+      const r = await new rpc.Server(RPC_URL).getTransaction(hash);
+      if (r.status === "SUCCESS" && r.returnValue) returned = scValToNative(r.returnValue);
+    }
+    return { hash, method, args, returned };
   } catch (e) {
     throw new TxError(explain(e));
   }
