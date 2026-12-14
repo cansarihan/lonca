@@ -1,3 +1,4 @@
+import { SortSelect } from "@/components/SortSelect";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { AgentIcon, Entrants } from "@/components/bits";
@@ -109,10 +110,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
               {q.agents && <input type="hidden" name="agents" value={q.agents} />}
               {q.cur && <input type="hidden" name="cur" value={q.cur} />}
               <input type="search" name="q" defaultValue={q.q} placeholder="Search bounties, sponsors or skills" aria-label="Search bounties" />
-              <select name="sort" defaultValue={sort} aria-label="Sort by">
-                {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              <button className="btn btn-line btn-sm">Apply</button>
+              <SortSelect value={sort} options={SORTS} />
             </form>
 
             {visible.length === 0 ? (
