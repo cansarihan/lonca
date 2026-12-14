@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit",
     "setup": "tsx scripts/setup.ts",
     "probe:receiver": "tsx scripts/receiver-probe.ts",
-    "rates": "tsx scripts/oracle-probe.ts"
+    "rates": "tsx scripts/oracle-probe.ts",
+    "build:contract": "stellar contract build --manifest-path contracts/lonca/Cargo.toml",
+    "test:contract": "cargo test --manifest-path contracts/lonca/Cargo.toml",
+    "deploy": "tsx scripts/deploy.ts",
+    "e2e": "tsx scripts/e2e.ts"
   },
   "dependencies": {
     "@cavos/kit": "^0.6.2",
