@@ -1,0 +1,29 @@
+{
+  "name": "lonca",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "setup": "tsx scripts/setup.ts",
+    "probe:receiver": "tsx scripts/receiver-probe.ts",
+    "rates": "tsx scripts/oracle-probe.ts"
+  },
+  "dependencies": {
+    "@cavos/kit": "^0.6.2",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "next": "^15.5.29",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}
