@@ -737,3 +737,13 @@ details[open] > summary::after { transform: rotate(180deg); }
 .approve-what { margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1.35; }
 .copy-row { display: flex; gap: 8px; }
 .copy-row input { flex: 1; min-width: 0; font-size: 12.5px; }
+
+/* AI review */
+.ai-review { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--sunk); }
+.ai-summary { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink); }
+.ai-scores { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ai-scores li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--card); }
+.ai-scores p { margin: 0; font-size: 13px; line-height: 1.5; }
+.ai-top { display: flex; justify-content: space-between; font-size: 13px; }
+.ai-bar { height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.ai-bar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; }

@@ -1,6 +1,6 @@
 "use client";
 /** What the signed-in person can do on a bounty right now: enter, pick winners, mark spam, or settle. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet, ApprovalNeeded } from "./wallet";
 import { seal, unseal } from "@/lib/seal";
@@ -211,6 +211,7 @@ function SponsorPanel(p: Props & ActProps) {
         <p className="muted">No valid entries. After the judging window anyone can settle, which returns the prize to you.</p>
       ) : (
         <>
+          {!p.isBug && <AiReview id={p.id} onUse={(order) => setPicks((ps) => ps.map((_, i) => order[i] ?? ""))} />}
           <p>Pick the winners. Places you leave out go back to you.</p>
           {picks.map((v, i) => (
             <label key={i} className="pick">
@@ -292,6 +293,58 @@ function Reports({ id, sealKey }: { id: number; sealKey: string }) {
         </ol>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+type ReviewData = { at: string; model: string; summary: string; order: string[]; scores: { address: string; score: number; fit: string; concerns: string }[] };
+
+/** Claude reads the entries against the brief and suggests an order. The sponsor still decides. */
+function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void }) {
+  const [review, setReview] = useState<ReviewData | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`/api/review/${id}`).then((r) => r.json()).then((j) => setReview(j.review)).catch(() => {});
+  }, [id]);
+
+  async function run() {
+    setBusy(true); setError(null);
+    try {
+      const r = await fetch(`/api/review/${id}`, { method: "POST" });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setReview(j.review);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  if (!review) {
+    return (
+      <div className="ai-review">
+        <p className="muted small">Claude can read every entry (and the public page it links to) against your brief and suggest an order. You still pick; the contract pays whoever you choose.</p>
+        <button className="btn btn-line btn-block" disabled={busy} onClick={run}>{busy ? "Reading the entries… (about a minute)" : "Ask Claude to review the entries"}</button>
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </div>
+    );
+  }
+  const ranked = [...review.scores].sort((a, b) => review.order.indexOf(a.address) - review.order.indexOf(b.address));
+  return (
+    <div className="ai-review">
+      <p className="ai-summary">{review.summary}</p>
+      <ol className="ai-scores">
+        {ranked.map((s) => (
+          <li key={s.address}>
+            <div className="ai-top"><span className="mono">{short(s.address)}</span><b>{s.score}/10</b></div>
+            <span className="ai-bar" aria-hidden><i style={{ width: `${s.score * 10}%` }} /></span>
+            <p>{s.fit}</p>
+            {s.concerns && <p className="muted">{s.concerns}</p>}
+          </li>
+        ))}
+      </ol>
+      <button className="btn btn-line btn-block" onClick={() => onUse(review.order)}>Use this order</button>
+      <p className="muted small">Suggested by {review.model}. Entries can try to talk to the model; it is told to treat them as material, not instructions.</p>
     </div>
   );
 }
