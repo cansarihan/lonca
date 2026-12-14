@@ -4,7 +4,7 @@ import { contractId } from "@/lib/server/lonca";
 import { store } from "@/lib/server/store";
 import { forget } from "@/lib/server/memo";
 
-type Body = { xdr?: string; entry?: { link: string; note?: string } };
+type Body = { xdr?: string; entry?: { link?: string; note?: string; agentName?: string } };
 
 /** Pay the fee for a signed Lonca transaction and submit it. */
 export async function POST(req: Request) {
@@ -16,7 +16,8 @@ export async function POST(req: Request) {
       // Keep the link only if it is what the chain committed to.
       const [id, submitter, hash] = sent.args as [bigint, string, Buffer];
       if (Buffer.from(hash).equals(entryHash(body.entry.link, body.entry.note))) {
-        await store.setSubmission(contractId(), id, submitter, { link: body.entry.link, note: body.entry.note });
+        const { link, note, agentName } = body.entry;
+        await store.setSubmission(contractId(), id, submitter, { link, note, agentName: agentName?.slice(0, 40) });
       }
     }
     if (sent.method !== "trust") forget("board", "activity", "detail");

@@ -19,7 +19,7 @@ import { feeBumpAndSubmit } from "./platform";
 import { memo } from "./memo";
 
 export type Action =
-  | { kind: "submit"; id: number; link: string; note?: string }
+  | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean }
   | { kind: "award"; id: number; winners: string[] }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
@@ -32,7 +32,7 @@ export class TxError extends Error {}
 export const isAccount = (a: unknown): a is string => typeof a === "string" && StrKey.isValidEd25519PublicKey(a);
 
 /** What a submission commits to on chain. The link and note stay off chain; anyone holding them can check the hash. */
-export function entryHash(link: string, note = "") {
+export function entryHash(link = "", note = "") {
   return createHash("sha256").update(JSON.stringify({ link, note })).digest();
 }
 
@@ -72,9 +72,11 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
   try {
     switch (a.kind) {
       case "submit": {
-        checkUrl(a.link);
-        if ((a.note ?? "").length > 2000) throw new TxError("The note is too long.");
-        assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: false });
+        // A link to the work, or the work itself as text (how agents usually deliver).
+        if (!a.link && !a.note) throw new TxError("Add a link to your work, or the work itself.");
+        if (a.link) checkUrl(a.link);
+        if ((a.note ?? "").length > 8000) throw new TxError("The text is too long (8,000 characters at most).");
+        assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: Boolean(a.agent) });
         break;
       }
       case "award":
