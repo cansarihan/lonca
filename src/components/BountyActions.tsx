@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet } from "./wallet";
+import { seal, unseal } from "@/lib/seal";
 
 type Phase = "entries" | "judging" | "settle" | "closed";
 type Entrant = { address: string; rejected: boolean; agent: boolean; disputed: boolean; appealed: boolean };
 type Props = {
   id: number; sponsor: string; phase: Phase; ranks: number;
   deadline: number; judgeEnd: number; isBug: boolean; entrants: Entrant[]; disputes: number;
+  /** Bug bounties: reports are sealed to this key in the browser. */
+  sealKey?: string;
 };
 
 const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
@@ -103,7 +106,7 @@ export function BountyActions(p: Props) {
 
   if (p.phase === "judging") return <div className="actions"><p className="muted">Entries are closed. The sponsor is picking winners.</p>{result}</div>;
 
-  return <EnterForm id={p.id} isBug={p.isBug} act={act} busy={busy} result={result} />;
+  return <EnterForm id={p.id} isBug={p.isBug} sealKey={p.sealKey} act={act} busy={busy} result={result} />;
 }
 
 type ActProps = {
@@ -112,13 +115,14 @@ type ActProps = {
   result: React.ReactNode;
 };
 
-function EnterForm({ id, isBug, act, busy, result }: { id: number; isBug: boolean } & ActProps) {
+function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBug: boolean; sealKey?: string } & ActProps) {
   const w = useWallet();
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
   const [step, setStep] = useState<string | null>(null);
   const [team, setTeam] = useState<{ to: string; pct: number }[]>([]);
   const teamTotal = team.reduce((a, m) => a + (Number.isFinite(m.pct) ? m.pct : 0), 0);
+  const sealed = isBug && Boolean(sealKey);
   const teamOk = team.length === 0 || (Math.round(teamTotal) === 100 && team.every((m) => /^G[A-Z2-7]{55}$/.test(m.to.trim())));
 
   async function submit(e: React.FormEvent) {
@@ -128,6 +132,11 @@ function EnterForm({ id, isBug, act, busy, result }: { id: number; isBug: boolea
       setStep("Waiting for your signature");
       try {
         const shares = team.map((m) => ({ to: m.to.trim(), bps: Math.round(m.pct * 100) }));
+        if (sealed) {
+          // Encrypted here, before it leaves the browser. The chain commits to the ciphertext.
+          const box = await seal(JSON.stringify({ report: note.trim(), link: link.trim() || undefined }), sealKey!);
+          return await w.run({ kind: "submit", id, note: box, team: shares.length ? shares : undefined });
+        }
         return await w.run({ kind: "submit", id, link: link.trim(), note: note.trim() || undefined, team: shares.length ? shares : undefined });
       } finally {
         setStep(null);
@@ -137,10 +146,23 @@ function EnterForm({ id, isBug, act, busy, result }: { id: number; isBug: boolea
 
   return (
     <form className="actions enter" onSubmit={submit}>
-      <label htmlFor="link">{isBug ? "Link to your private report" : "Link to your work"}</label>
-      <input id="link" type="url" required placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
-      <label htmlFor="note">Note for the sponsor <span className="muted">(optional)</span></label>
-      <textarea id="note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+      {sealed ? (
+        <>
+          <label htmlFor="note">Your report</label>
+          <textarea id="note" rows={7} required minLength={20} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="What breaks, how to reproduce it on testnet, and what an attacker gains." />
+          <label htmlFor="link">Link to a proof of concept <span className="muted">(optional, sealed too)</span></label>
+          <input id="link" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
+          <p className="sealed-note">Sealed in your browser to the sponsor&apos;s key. Lonca stores only ciphertext; the chain keeps its hash and the time it landed, which proves you found it first.</p>
+        </>
+      ) : (
+        <>
+          <label htmlFor="link">{isBug ? "Link to your private report" : "Link to your work"}</label>
+          <input id="link" type="url" required placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
+          <label htmlFor="note">Note for the sponsor <span className="muted">(optional)</span></label>
+          <textarea id="note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+        </>
+      )}
       <details className="team" open={team.length > 0}>
         <summary>Entering as a team</summary>
         <p className="muted small">List everyone, yourself included, with their share. If you win, the contract splits the prize by these shares in the same payment.</p>
@@ -162,8 +184,8 @@ function EnterForm({ id, isBug, act, busy, result }: { id: number; isBug: boolea
         )}
         {team.length > 0 && <p className={`small${teamOk ? " muted" : " form-error"}`}>Shares add up to {Math.round(teamTotal)}%{teamOk ? "." : "; they need to add up to 100%, with a valid address for each member."}</p>}
       </details>
-      <button className="btn btn-gold btn-block" disabled={!!busy || !link || !teamOk}>Enter with a 1 USDC bond</button>
-      <p className="muted small">Your link is stored with Lonca; the chain keeps its hash and the time it landed. New accounts get test USDC for the bond.</p>
+      <button className="btn btn-gold btn-block" disabled={!!busy || (sealed ? note.trim().length < 20 : !link) || !teamOk}>{sealed ? "Seal and enter with a 1 USDC bond" : "Enter with a 1 USDC bond"}</button>
+      {!sealed && <p className="muted small">Your link is stored with Lonca; the chain keeps its hash and the time it landed. New accounts get test USDC for the bond.</p>}
       {step && <p className="status" role="status"><span className="spinner" aria-hidden /> {step}…</p>}
       {!step && result}
     </form>
@@ -178,6 +200,7 @@ function SponsorPanel(p: Props & ActProps) {
 
   return (
     <div className="actions">
+      {p.isBug && p.sealKey && <Reports id={p.id} sealKey={p.sealKey} />}
       {p.disputes > 0 && (
         <p className="notice">{p.disputes === 1 ? "An entry you marked as spam has appealed." : `${p.disputes} entries you marked as spam have appealed.`} The arbiter rules first; you can pick winners after that.</p>
       )}
@@ -217,6 +240,57 @@ function SponsorPanel(p: Props & ActProps) {
         </details>
       )}
       {p.result}
+    </div>
+  );
+}
+
+type Opened = { address: string; at: number; report?: string; link?: string; error?: string };
+
+/** The sponsor opens sealed reports with a key their wallet re-derives. Nothing leaves the browser decrypted. */
+function Reports({ id, sealKey }: { id: number; sealKey: string }) {
+  const w = useWallet();
+  const [open, setOpen] = useState<Opened[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function read() {
+    setBusy(true); setError(null);
+    try {
+      const key = await w.sealKey();
+      if (key.publicKey !== sealKey) throw new Error("This wallet's key doesn't match the one the bounty was posted with. Sign in with the wallet that posted it.");
+      const { reports } = await (await fetch(`/api/bounties/${id}/reports`)).json() as { reports: { address: string; at: number; sealed: string }[] };
+      setOpen(await Promise.all(reports.map(async (r) => {
+        try {
+          const body = JSON.parse(await unseal(r.sealed, key.secret)) as { report?: string; link?: string };
+          return { address: r.address, at: r.at, report: body.report, link: body.link };
+        } catch {
+          return { address: r.address, at: r.at, error: "Couldn't open this one: it wasn't sealed to your key, or it was changed." };
+        }
+      })));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="reports">
+      {open === null ? (
+        <>
+          <p>Reports are sealed to your key. Sign once to open them here; they are decrypted in this browser only.</p>
+          <button className="btn btn-ink btn-block" disabled={busy} onClick={read}>{busy ? "Opening…" : "Open the reports"}</button>
+        </>
+      ) : open.length === 0 ? <p className="muted">No reports yet.</p> : (
+        <ol className="report-list">
+          {open.map((r) => (
+            <li key={r.address}>
+              <div className="report-top"><span className="mono">{short(r.address)}</span><span className="muted small">{new Date(r.at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
+              {r.error ? <p className="form-error">{r.error}</p> : <p className="report-body">{r.report}</p>}
+              {r.link && <a className="inline-link" href={r.link} target="_blank" rel="noreferrer nofollow">{r.link}</a>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   );
 }

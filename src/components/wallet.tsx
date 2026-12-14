@@ -13,6 +13,7 @@ import { CavosProvider, useCavos } from "@cavos/kit/react";
 import { requestAccess, signTransaction } from "@stellar/freighter-api";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createPasskey, passkeySupported, unlockPasskey } from "@/lib/passkey";
+import { sealKeyFrom, sealKeyTx } from "@/lib/seal";
 
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
@@ -32,7 +33,7 @@ export type Action =
 
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
-  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
+  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[]; sealKey?: string };
   /** Prizes are in this currency; the contract converts them at Reflector's price. */
   currency?: "ARS" | "BRL" | "MXN" | "EUR" | "GBP" | "CAD" | "CHF" | "THB";
   /** Reachable by link only; left off the board. */
@@ -64,6 +65,8 @@ type Wallet = {
   refresh: () => Promise<void>;
   /** The signed-in person's saved profile, once loaded. */
   profile: MyProfile | null;
+  /** The key bug reports are sealed to: derived from one signature over a fixed, never-submitted transaction. */
+  sealKey: () => Promise<{ secret: Uint8Array; publicKey: string }>;
   /** Sign and save a profile change. `avatar`: a data URL, null to remove, undefined to keep. */
   saveProfile: (p: ProfileDraft) => Promise<void>;
 };
@@ -273,7 +276,11 @@ function Inner({ children }: { children: ReactNode }) {
       if (cavos.isAuthenticated) cavos.logout();
     },
     prepare, run, post, refresh, profile, saveProfile,
-  }), [address, via, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile]);
+    sealKey: async () => {
+      if (!address) throw new Error("Sign in first.");
+      return sealKeyFrom(await sign(sealKeyTx(address)));
+    },
+  }), [address, via, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign]);
 
   return (
     <Ctx.Provider value={value}>

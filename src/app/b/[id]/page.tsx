@@ -91,7 +91,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
 
             <section className="block">
               <h2>Entries <span className="count">{entries.length}</span></h2>
-              {isBug && <p className="muted small">Bug reports stay private. Only each report&apos;s hash and the ledger it landed in are public, which is enough to prove who found it first.</p>}
+              {isBug && <p className="muted small">{d.meta?.sealKey ? "Reports are sealed in the reporter's browser to the sponsor's key, so only the sponsor can read them; Lonca stores ciphertext." : "Bug reports stay private."} Each report&apos;s hash and the ledger it landed in are public, which is enough to prove who found it first.</p>}
               {entries.length === 0 ? (
                 <p className="empty">No entries yet. The prize is already in escrow, so the first good entry has the field to itself.</p>
               ) : (
@@ -170,6 +170,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 deadline={d.deadline}
                 judgeEnd={d.judgeEnd}
                 isBug={isBug}
+                sealKey={d.meta?.sealKey}
                 disputes={d.disputes}
                 entrants={entries.map((e) => ({
                   address: e.address, rejected: e.submission.rejected, agent: e.submission.agent,

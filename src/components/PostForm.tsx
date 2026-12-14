@@ -8,7 +8,7 @@ const CATEGORIES: { value: NewBounty["category"]; label: string; hint: string }[
   { value: "content", label: "Content", hint: "Threads, articles, videos, translations" },
   { value: "design", label: "Design", hint: "Illustration, UI, brand assets" },
   { value: "code", label: "Code", hint: "Features, fixes, integrations" },
-  { value: "bug", label: "Bug bounty", hint: "Reports stay private; only a hash is public" },
+  { value: "bug", label: "Bug bounty", hint: "Reports are sealed to your key; only you can read them" },
 ];
 const DURATIONS: { days: number; label: string }[] = [
   { days: 10 / 1440, label: "10 min (demo)" }, { days: 3, label: "3 days" }, { days: 7, label: "7 days" }, { days: 14, label: "14 days" }, { days: 30, label: "30 days" },
@@ -114,6 +114,11 @@ export function PostForm() {
       if (fiat && !fx) throw new Error("Waiting for Reflector's price. Try again in a moment.");
       // A 2% cushion covers the price moving between this preview and the lock.
       await w.prepare(setStep, fiat ? Math.ceil(usdcTotal * 102) / 100 : total, payWith);
+      if (category === "bug") {
+        // Reports are sealed to a key only this wallet can re-derive; it goes on chain with the brief.
+        setStep("Sign once to create the key reports are sealed to");
+        bounty.brief.sealKey = (await w.sealKey()).publicKey;
+      }
       setStep("Waiting for your signature");
       const { id } = await w.post(bounty);
       setStep("Published");

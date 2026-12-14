@@ -719,3 +719,11 @@ details[open] > summary::after { transform: rotate(180deg); }
 .choice-split { cursor: default; }
 .choice-split:hover { border-color: var(--line); background: none; }
 .choice-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Sealed bug reports */
+.sealed-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sunk); font-size: 13px; color: var(--muted); line-height: 1.5; }
+.reports { display: grid; gap: 10px; padding-bottom: 16px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.report-list li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); display: grid; gap: 6px; }
+.report-top { display: flex; justify-content: space-between; gap: 8px; }
+.report-body { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.55; }
