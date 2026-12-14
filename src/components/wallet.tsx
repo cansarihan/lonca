@@ -2,7 +2,8 @@
 /**
  * One wallet surface for the app. People sign in with email or Google through
  * Cavos (a self-custodial Stellar account, no seed phrase), connect Freighter, or
- * try it instantly with a testnet key kept in this browser.
+ * try it instantly with a testnet key kept in this browser, or use a passkey
+ * (Face ID, Touch ID, Windows Hello) whose PRF output is the account's key.
  * Either way the server builds the transaction, the wallet signs it, and the
  * platform pays the network fee.
  */
@@ -11,11 +12,14 @@ import { Identicon } from "./bits";
 import { CavosProvider, useCavos } from "@cavos/kit/react";
 import { requestAccess, signTransaction } from "@stellar/freighter-api";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
+import { createPasskey, passkeySupported, unlockPasskey } from "@/lib/passkey";
 
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
 const FREIGHTER_KEY = "lonca:freighter";
 const BURNER_KEY = "lonca:testnet-key";
+/** The passkey's credential id and the address it unlocks. Not the key: that is derived on demand. */
+const PASSKEY = "lonca:passkey";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: { to: string; bps: number }[] }
@@ -39,7 +43,7 @@ type Account = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
 
 type Wallet = {
   address: string | null;
-  via: "cavos" | "freighter" | "burner" | null;
+  via: "cavos" | "freighter" | "burner" | "passkey" | null;
   account: Account | null;
   signInOpen: boolean;
   openSignIn: () => void;
@@ -48,6 +52,8 @@ type Wallet = {
   signInWithCavos: () => void;
   /** A fresh testnet key kept in this browser, for trying Lonca without any account. */
   startTestnetKey: () => void;
+  /** Create a passkey (or use one made before) and sign in with the account it derives. */
+  signInWithPasskey: (fresh: boolean) => Promise<void>;
   signOut: () => void;
   /** Make sure the account exists, trusts USDC and has test USDC: for a bond, or `sponsor` USDC to fund a prize. */
   prepare: (step?: (s: string) => void, sponsor?: number, payWith?: "usdc" | "xlm") => Promise<void>;
@@ -104,6 +110,9 @@ function Inner({ children }: { children: ReactNode }) {
   const cavos = useCavos();
   const [freighter, setFreighter] = useState<string | null>(null);
   const [burner, setBurner] = useState<Keypair | null>(null);
+  const [passkey, setPasskey] = useState<{ id: string; address: string } | null>(null);
+  // The derived key lives in memory only; after a reload the first signature asks for the passkey again.
+  const passkeyKp = useRef<Keypair | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [signInOpen, setSignInOpen] = useState(false);
 
@@ -111,11 +120,12 @@ function Inner({ children }: { children: ReactNode }) {
     setFreighter(localStorage.getItem(FREIGHTER_KEY));
     const s = localStorage.getItem(BURNER_KEY);
     if (s) { try { setBurner(Keypair.fromSecret(s)); } catch { localStorage.removeItem(BURNER_KEY); } }
+    try { const pk = JSON.parse(localStorage.getItem(PASSKEY) ?? "null"); if (pk?.id && pk?.address) setPasskey(pk); } catch {}
   }, []);
 
   const cavosAddress = cavos.isAuthenticated && cavos.wallet?.chain === "stellar" ? cavos.address : null;
-  const address = cavosAddress ?? freighter ?? burner?.publicKey() ?? null;
-  const via = cavosAddress ? "cavos" : freighter ? "freighter" : burner ? "burner" : null;
+  const address = cavosAddress ?? freighter ?? passkey?.address ?? burner?.publicKey() ?? null;
+  const via = cavosAddress ? "cavos" : freighter ? "freighter" : passkey ? "passkey" : burner ? "burner" : null;
 
   const refresh = useCallback(async () => {
     if (!address) return setAccount(null);
@@ -145,6 +155,16 @@ function Inner({ children }: { children: ReactNode }) {
       if (r.error) throw new Error(r.error.message ?? "Freighter didn't sign.");
       return r.signedTxXdr;
     }
+    if (via === "passkey" && passkey) {
+      if (!passkeyKp.current) {
+        const { kp } = await unlockPasskey(passkey.id);
+        if (kp.publicKey() !== passkey.address) throw new Error("That passkey belongs to a different account.");
+        passkeyKp.current = kp;
+      }
+      const tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
+      tx.sign(passkeyKp.current);
+      return tx.toXDR();
+    }
     if (via === "burner" && burner) {
       const tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
       tx.sign(burner);
@@ -152,7 +172,7 @@ function Inner({ children }: { children: ReactNode }) {
     }
     throw new Error("Sign in first.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via, freighter, burner, cavos]);
+  }, [via, freighter, burner, passkey, cavos]);
 
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number, payWith: "usdc" | "xlm" = "usdc") => {
     if (!address) throw new Error("Sign in first.");
@@ -234,11 +254,22 @@ function Inner({ children }: { children: ReactNode }) {
       setBurner(kp);
       setSignInOpen(false);
     },
+    signInWithPasskey: async (fresh: boolean) => {
+      const { kp, id } = fresh ? await createPasskey() : await unlockPasskey();
+      passkeyKp.current = kp;
+      const pk = { id, address: kp.publicKey() };
+      localStorage.setItem(PASSKEY, JSON.stringify(pk));
+      setPasskey(pk);
+      setSignInOpen(false);
+    },
     signOut: () => {
       localStorage.removeItem(FREIGHTER_KEY);
       localStorage.removeItem(BURNER_KEY);
+      localStorage.removeItem(PASSKEY);
+      passkeyKp.current = null;
       setFreighter(null);
       setBurner(null);
+      setPasskey(null);
       if (cavos.isAuthenticated) cavos.logout();
     },
     prepare, run, post, refresh, profile, saveProfile,
@@ -273,6 +304,16 @@ function SignInDialog() {
           <strong>Freighter</strong>
           <span>Use the browser wallet you already have, set to Testnet.</span>
         </button>
+        {passkeySupported() && (
+          <div className="choice choice-split">
+            <strong>Passkey</strong>
+            <span>Face ID, Touch ID or Windows Hello. The passkey derives your Stellar key on this device; nothing is stored.</span>
+            <div className="choice-actions">
+              <button className="btn btn-ink btn-sm" onClick={() => w.signInWithPasskey(true).catch((e) => setError(e.message))}>Create a passkey</button>
+              <button className="btn btn-line btn-sm" onClick={() => w.signInWithPasskey(false).catch((e) => setError(e.message))}>I have one</button>
+            </div>
+          </div>
+        )}
         <button className="choice choice-quiet" onClick={w.startTestnetKey}>
           <strong>Try it instantly</strong>
           <span>A testnet key kept in this browser. Good for a quick look; it is gone when you sign out.</span>
@@ -295,7 +336,7 @@ export function WalletButton() {
   const hide = () => { timer.current = setTimeout(() => setOpen(false), 180); };
   const short = `${w.address.slice(0, 4)}…${w.address.slice(-4)}`;
   const name = w.profile?.name;
-  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : "Testnet key in this browser";
+  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : w.via === "passkey" ? "Passkey" : "Testnet key in this browser";
   const copy = () => { navigator.clipboard.writeText(w.address!); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
     <div className="acct" onMouseEnter={show} onMouseLeave={hide} onFocus={show}
