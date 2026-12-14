@@ -114,7 +114,10 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                       </div>
                       <div className="entry-state">
                         {e.win && <span className="won">{e.win.rank === 0 ? "Equal share" : RANK[e.win.rank - 1]} · {usd(fromUnits(e.win.amount))} USDC</span>}
+                        {e.submission.team?.length > 0 && <span className="team-tag" title={e.submission.team.map((m) => `${short(m.to)} ${m.bps / 100}%`).join(", ")}>Team of {e.submission.team.length}</span>}
                         {e.submission.rejected && <span className="spam">Marked as spam</span>}
+                        {e.submission.disputed && <span className="appeal">Appeal open</span>}
+                        {!e.submission.rejected && e.submission.appealed && <span className="appeal-won">Spam mark overturned</span>}
                       </div>
                     </li>
                   ))}
@@ -130,16 +133,23 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 <span className="prize-unit">USDC</span>
               </div>
               <ol className="ranks">
-                {d.prizes.map((p, i) => <li key={i}><span>{RANK[i]} place</span><b>{usd(p)} USDC</b></li>)}
+                {d.prizes.map((p, i) => (
+                  <li key={i}><span>{RANK[i]} place</span><b>{d.quote ? `${usd(d.quote.local[i])} ${d.quote.currency} · ` : ""}{usd(p)} USDC</b></li>
+                ))}
               </ol>
+              {d.quote && (
+                <p className="held">Set in {d.quote.currency}. The contract read Reflector&apos;s on-chain price ({when(d.quote.at)}) and locked the USDC equivalent.</p>
+              )}
+              <div className="escrow-box">
               <a className="escrow-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">
-                <LockIcon /> {open ? "Locked in escrow" : "Released from escrow"} <span className="mono">{short(d.escrow)}</span>
+                <LockIcon /> {!open ? "Released from escrow" : d.escrowDisputed ? "Locked in escrow, 1st prize disputed" : "Locked in escrow"} <span className="mono">{short(d.escrow)}</span>
               </a>
               {held !== null && (
                 <p className="held">
                   Escrow holds <b>{usd(held)} USDC</b> right now, read from the USDC contract{open && held + 0.0001 < d.total ? ". That is less than the prize." : "."}
                 </p>
               )}
+              </div>
               <dl className="facts">
                 <div><dt>Entries close</dt><dd>{when(d.deadline)}</dd></div>
                 <div><dt>Sponsor picks winners by</dt><dd>{when(d.judgeEnd)}</dd></div>
@@ -153,7 +163,11 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 deadline={d.deadline}
                 judgeEnd={d.judgeEnd}
                 isBug={isBug}
-                entrants={entries.map((e) => ({ address: e.address, rejected: e.submission.rejected, agent: e.submission.agent }))}
+                disputes={d.disputes}
+                entrants={entries.map((e) => ({
+                  address: e.address, rejected: e.submission.rejected, agent: e.submission.agent,
+                  disputed: Boolean(e.submission.disputed), appealed: Boolean(e.submission.appealed),
+                }))}
               />
             </section>
             <details className="embed">

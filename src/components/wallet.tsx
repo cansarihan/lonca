@@ -17,15 +17,18 @@ const FREIGHTER_KEY = "lonca:freighter";
 const BURNER_KEY = "lonca:testnet-key";
 
 export type Action =
-  | { kind: "submit"; id: number; link: string; note?: string }
+  | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: { to: string; bps: number }[] }
   | { kind: "award"; id: number; winners: string[] }
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
-  | { kind: "domain"; domain: string };
+  | { kind: "domain"; domain: string }
+  | { kind: "dispute"; id: number };
 
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
   brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
+  /** Prizes are in this currency; the contract converts them at Reflector's price. */
+  currency?: "ARS" | "BRL" | "MXN" | "EUR" | "GBP" | "CAD" | "CHF" | "THB";
 };
 
 type Account = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
