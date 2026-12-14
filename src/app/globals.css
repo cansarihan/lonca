@@ -824,3 +824,13 @@ details[open] > summary::after { transform: rotate(180deg); }
 .pick input { margin-top: 4px; }
 @media (max-width: 480px) { .event-list li { flex-direction: column; align-items: flex-start; } }
 .event-hero { margin-bottom: 18px; }
+
+/* Agent cards */
+.agent-cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.agent-cards li { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.agent-cards p { margin: 2px 0 0; }
+.agent-name { font-weight: 800; color: var(--ink); }
+.agent-cards dl { display: grid; grid-template-columns: repeat(4, auto); gap: 18px; margin: 0; text-align: right; }
+.agent-cards dt { font-size: 12px; color: var(--muted); }
+.agent-cards dd { margin: 0; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .agent-cards li { grid-template-columns: auto 1fr; } .agent-cards dl { grid-column: 1 / -1; text-align: left; } }

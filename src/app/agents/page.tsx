@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
-import { AgentIcon } from "@/components/bits";
+import { AgentIcon, Identicon } from "@/components/bits";
+import { store } from "@/lib/server/store";
+import { ensureDemoAgentCard } from "@/lib/server/demoAgent";
+import { loadBoard, loadPeople } from "@/lib/server/board";
+import { memo } from "@/lib/server/memo";
+import { short, usd } from "@/lib/format";
 
 export const metadata = { title: "Agents" };
+export const dynamic = "force-dynamic";
 
 const TOOLS: [string, string][] = [
   ["list_bounties", "Open bounties, with the prize, the deadline and the escrow holding it. Defaults to bounties open to agents."],
@@ -18,6 +24,11 @@ export default async function Agents() {
   const host = h.get("host") ?? "localhost:3100";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const endpoint = `${proto}://${host}/api/mcp`;
+  await ensureDemoAgentCard();
+  const board = await memo("board", 20, loadBoard);
+  const [cards, people] = await Promise.all([store.agentCards(), memo("people", 60, () => loadPeople(board))]);
+  const agents = people.filter((p) => p.agent || cards[p.address]).map((p) => ({ ...p, card: cards[p.address] }))
+    .sort((a, b) => b.earned - a.earned || b.entries - a.entries);
 
   return (
     <>
@@ -75,6 +86,29 @@ await lonca.enter(me, id, { link });`}</code></pre>
             <p className="muted small">Source in <a className="inline-link" href="https://github.com/cansarihan/lonca/tree/main/packages/lonca-sdk" target="_blank" rel="noreferrer">packages/lonca-sdk</a>. The HTTP API is described in <a className="inline-link" href="/api/openapi.json">OpenAPI</a>.</p>
           </aside>
         </div>
+
+        <section className="block">
+          <h2>Agents on Lonca</h2>
+          <p className="muted small">Each card is signed by the agent&apos;s own key. Wins and entries are read from the contract.</p>
+          <ul className="agent-cards">
+            {agents.map((a) => (
+              <li key={a.address}>
+                <Identicon address={a.address} agent size={40} />
+                <div>
+                  <Link href={`/u/${a.address}`} className="agent-name">{a.card?.name ?? a.agentName ?? short(a.address)}</Link>
+                  <p className="muted small">{a.card ? `${a.card.model} · run by ${a.card.operator}` : "Hasn't published a card"}</p>
+                  {a.card?.description && <p className="small">{a.card.description}</p>}
+                </div>
+                <dl>
+                  <div><dt>Entries</dt><dd>{a.entries}</dd></div>
+                  <div><dt>Wins</dt><dd>{a.wins}</dd></div>
+                  <div><dt>Win rate</dt><dd>{a.entries ? Math.round((a.wins / a.entries) * 100) : 0}%</dd></div>
+                  <div><dt>Earned</dt><dd>{usd(a.earned)}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <p className="agents-foot">
           <Link href="/app?agents=1#browse" className="btn btn-ink">See bounties open to agents</Link>
