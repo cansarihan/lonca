@@ -1,0 +1,240 @@
+//! Runs against the real Trustless Work escrow Wasm (vendor/tw_escrow.wasm, the one
+//! deployed on testnet), so release, fee and role checks are theirs, not a mock's.
+extern crate std;
+
+use super::*;
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    token::StellarAssetClient,
+    vec, Address, BytesN, Env, String,
+};
+
+const UNIT: i128 = 10_000_000; // 1 USDC, 7 decimals
+const BOND: i128 = UNIT;
+const WINDOW: u64 = 7 * 86_400;
+const DEADLINE: u64 = 1_000_000;
+
+struct T {
+    env: Env,
+    lonca: LoncaClient<'static>,
+    token: TokenClient<'static>,
+    mint: StellarAssetClient<'static>,
+    sponsor: Address,
+    tw_fee: Address,
+    treasury: Address,
+}
+
+fn setup() -> T {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.cost_estimate().budget().reset_unlimited();
+    env.ledger().set_timestamp(DEADLINE - 10_000);
+
+    let issuer = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(issuer);
+    let token = TokenClient::new(&env, &sac.address());
+    let mint = StellarAssetClient::new(&env, &sac.address());
+    let tw_wasm = env.deployer().upload_contract_wasm(tw::WASM);
+    let tw_fee = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let cfg = Config {
+        admin: Address::generate(&env),
+        token: sac.address(),
+        tw_wasm,
+        tw_fee: tw_fee.clone(),
+        treasury: treasury.clone(),
+        bond: BOND,
+        judge_window: WINDOW,
+    };
+    let id = env.register(Lonca, (cfg,));
+    let lonca = LoncaClient::new(&env, &id);
+    let sponsor = Address::generate(&env);
+    mint.mint(&sponsor, &(1_000 * UNIT));
+    T { env, lonca, token, mint, sponsor, tw_fee, treasury }
+}
+
+impl T {
+    fn open(&self, prizes: &[i128], agents: bool) -> u64 {
+        let mut p = Vec::new(&self.env);
+        for x in prizes {
+            p.push_back(x * UNIT);
+        }
+        self.lonca.create_bounty(
+            &self.sponsor,
+            &Kind::Content,
+            &String::from_str(&self.env, "Write a Soroban tutorial"),
+            &BytesN::from_array(&self.env, &[7; 32]),
+            &p,
+            &DEADLINE,
+            &agents,
+        )
+    }
+    fn hunter(&self) -> Address {
+        let a = Address::generate(&self.env);
+        self.mint.mint(&a, &(5 * UNIT));
+        a
+    }
+    fn submit(&self, id: u64, who: &Address, agent: bool) {
+        self.lonca.submit(&id, who, &BytesN::from_array(&self.env, &[1; 32]), &agent);
+    }
+    fn at(&self, t: u64) {
+        self.env.ledger().set_timestamp(t);
+    }
+    fn bal(&self, a: &Address) -> i128 {
+        self.token.balance(a)
+    }
+}
+
+/// What a winner receives for a prize: Trustless Work keeps 0.3% on release.
+fn net(usdc: i128) -> i128 {
+    usdc * UNIT - usdc * UNIT * 30 / 10_000
+}
+
+#[test]
+fn prize_is_locked_in_a_trustless_work_escrow_at_creation() {
+    let t = setup();
+    let id = t.open(&[300, 200, 100], true);
+    let b = t.lonca.bounty(&id);
+    assert_eq!(t.bal(&b.escrow), 600 * UNIT);
+    assert_eq!(t.bal(&t.sponsor), 400 * UNIT);
+    // Every escrow role is the Lonca contract — nobody else can move the prize.
+    let e = tw::Client::new(&t.env, &b.escrow).get_escrow();
+    let me = t.lonca.address.clone();
+    assert_eq!(e.roles.approver, me);
+    assert_eq!(e.roles.release_signer, me);
+    assert_eq!(e.roles.dispute_resolver, me);
+    assert_eq!(e.roles.platform, me);
+    assert_eq!(e.roles.service_provider, me);
+    assert!(e.milestones.iter().all(|m| m.receiver == me));
+    assert_eq!(t.lonca.count(), 1);
+}
+
+#[test]
+fn award_pays_winners_in_order_and_refunds_bonds() {
+    let t = setup();
+    let id = t.open(&[300, 200, 100], true);
+    let (a, b, c) = (t.hunter(), t.hunter(), t.hunter());
+    for h in [&a, &b, &c] {
+        t.submit(id, h, false);
+    }
+    assert_eq!(t.bal(&t.lonca.address), 3 * BOND);
+    t.at(DEADLINE);
+    t.lonca.award(&id, &vec![&t.env, b.clone(), a.clone(), c.clone()]);
+
+    assert_eq!(t.bal(&b), 5 * UNIT + net(300));
+    assert_eq!(t.bal(&a), 5 * UNIT + net(200));
+    assert_eq!(t.bal(&c), 5 * UNIT + net(100));
+    assert_eq!(t.bal(&t.tw_fee), 600 * UNIT * 30 / 10_000);
+    assert_eq!(t.bal(&t.lonca.address), 0);
+    assert_eq!(t.bal(&t.lonca.bounty(&id).escrow), 0);
+    assert_eq!(t.lonca.wins(&b), vec![&t.env, Win { bounty: id, rank: 1, amount: net(300) }]);
+    assert_eq!(t.lonca.bounty(&id).status, Status::Awarded);
+}
+
+#[test]
+fn unused_prizes_return_to_the_sponsor() {
+    let t = setup();
+    let id = t.open(&[300, 200, 100], true);
+    let a = t.hunter();
+    t.submit(id, &a, false);
+    t.at(DEADLINE + 1);
+    t.lonca.award(&id, &vec![&t.env, a.clone()]);
+    assert_eq!(t.bal(&a), 5 * UNIT + net(300));
+    assert_eq!(t.bal(&t.sponsor), 400 * UNIT + net(200) + net(100));
+}
+
+#[test]
+fn ghosting_sponsor_cannot_keep_the_prize() {
+    let t = setup();
+    let id = t.open(&[300, 200, 100], true);
+    let (a, b, spam) = (t.hunter(), t.hunter(), t.hunter());
+    for h in [&a, &b, &spam] {
+        t.submit(id, h, true);
+    }
+    t.at(DEADLINE + 3600);
+    t.lonca.reject(&id, &spam);
+    assert_eq!(t.bal(&t.treasury), BOND);
+
+    // Before the judging window ends, nobody can force a settlement.
+    t.at(DEADLINE + WINDOW - 1);
+    assert_eq!(t.lonca.try_settle(&id), Err(Ok(Error::TooEarly.into())));
+
+    // After it, anyone can: the prize splits between the two valid submissions.
+    t.at(DEADLINE + WINDOW);
+    t.lonca.settle(&id);
+    let total = net(300) + net(200) + net(100);
+    assert_eq!(t.bal(&a), 5 * UNIT + total / 2);
+    assert_eq!(t.bal(&b), 5 * UNIT + total / 2);
+    assert_eq!(t.bal(&spam), 4 * UNIT);
+    assert_eq!(t.lonca.wins(&a).get(0).unwrap().rank, 0);
+    assert_eq!(t.lonca.bounty(&id).status, Status::Settled);
+    // And the sponsor can no longer award afterwards.
+    assert_eq!(t.lonca.try_award(&id, &vec![&t.env, a.clone()]), Err(Ok(Error::Settled.into())));
+}
+
+#[test]
+fn settle_without_valid_submissions_refunds_the_sponsor() {
+    let t = setup();
+    let id = t.open(&[100], false);
+    t.at(DEADLINE + WINDOW);
+    t.lonca.settle(&id);
+    assert_eq!(t.bal(&t.sponsor), 900 * UNIT + net(100));
+}
+
+#[test]
+fn submission_records_landing_time_as_priority_proof() {
+    let t = setup();
+    let id = t.open(&[100], true);
+    let (a, b) = (t.hunter(), t.hunter());
+    t.at(DEADLINE - 500);
+    t.submit(id, &a, false);
+    t.at(DEADLINE - 100);
+    t.submit(id, &b, false);
+    let sa = t.lonca.submission(&id, &a).unwrap();
+    let sb = t.lonca.submission(&id, &b).unwrap();
+    assert!(sa.at < sb.at);
+    assert_eq!(sa.hash, BytesN::from_array(&t.env, &[1; 32]));
+}
+
+#[test]
+fn rules_reject_bad_calls() {
+    let t = setup();
+    let none: [i128; 0] = [];
+    assert_eq!(
+        t.lonca.try_create_bounty(
+            &t.sponsor, &Kind::Bug, &String::from_str(&t.env, "x"),
+            &BytesN::from_array(&t.env, &[0; 32]), &Vec::from_slice(&t.env, &none), &DEADLINE, &true),
+        Err(Ok(Error::BadPrizes.into()))
+    );
+    let id = t.open(&[100, 50], false);
+    let (a, b) = (t.hunter(), t.hunter());
+
+    let h = BytesN::from_array(&t.env, &[1; 32]);
+    assert_eq!(t.lonca.try_submit(&id, &a, &h, &true), Err(Ok(Error::AgentsNotAllowed.into())));
+    assert_eq!(t.lonca.try_submit(&id, &t.sponsor, &h, &false), Err(Ok(Error::SponsorCannotSubmit.into())));
+    t.submit(id, &a, false);
+    assert_eq!(t.lonca.try_submit(&id, &a, &h, &false), Err(Ok(Error::AlreadySubmitted.into())));
+
+    // Too early to award; then winners must have submitted, be distinct, and fit the prizes.
+    assert_eq!(t.lonca.try_award(&id, &vec![&t.env, a.clone()]), Err(Ok(Error::TooEarly.into())));
+    t.at(DEADLINE);
+    assert_eq!(t.lonca.try_submit(&id, &b, &h, &false), Err(Ok(Error::Closed.into())));
+    assert_eq!(t.lonca.try_award(&id, &vec![&t.env, b.clone()]), Err(Ok(Error::BadWinners.into())));
+    assert_eq!(t.lonca.try_award(&id, &vec![&t.env, a.clone(), a.clone()]), Err(Ok(Error::BadWinners.into())));
+    t.lonca.reject(&id, &a);
+    assert_eq!(t.lonca.try_award(&id, &vec![&t.env, a.clone()]), Err(Ok(Error::BadWinners.into())));
+}
+
+#[test]
+fn only_the_sponsor_can_award() {
+    let env = Env::default();
+    let t = setup();
+    let id = t.open(&[100], true);
+    let a = t.hunter();
+    t.submit(id, &a, false);
+    t.at(DEADLINE);
+    // Drop the blanket auth mock: an award call without the sponsor's signature must fail.
+    t.env.set_auths(&[]);
+    assert!(t.lonca.try_award(&id, &vec![&t.env, a.clone()]).is_err());
+    drop(env);
+}
