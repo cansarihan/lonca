@@ -11,7 +11,7 @@ export function BountyRow({ b, local }: { b: Entry; local: { rate: number; cur: 
   const soon = !ended && b.deadline - now < 2 * 86_400;
   return (
     <li className={`row${closed ? " row-closed" : ""}`}>
-      <SponsorLogo name={b.sponsorName} />
+      <SponsorLogo name={b.sponsorName} logo={b.verified} />
       <div className="row-body">
         <Link href={`/b/${b.id}`} className="row-title">{b.title}</Link>
         <div className="row-meta">

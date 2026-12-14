@@ -1,6 +1,6 @@
 /** Everything the bounty board shows, read from the contract and its events. */
-import { rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { contractId, fromUnits, Kind, lonca, RPC_URL, Status, type Bounty, type LoncaClient, type Submission, type Win } from "./lonca";
+import { Address, BASE_FEE, Contract as StellarContract, rpc, scValToNative, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, USDC_SAC, type Bounty, type LoncaClient, type Submission, type Win } from "./lonca";
 import { store, type BountyMeta, type SubmissionMeta } from "./store";
 
 /** Trustless Work keeps 0.3% of every release. */
@@ -23,7 +23,14 @@ export type Entry = {
   submissions: number;
   agentSubmissions: number;
   entrants: { address: string; agent: boolean }[];
+  /** Logo for sponsors Lonca has verified by address; a name alone proves nothing. */
+  verified?: string;
   meta?: BountyMeta;
+};
+
+const VERIFIED: Record<string, string> = {
+  GCGOA4WFP3G3IEXPOHNL6J37U6KVIW77M4T4QMLE2Y2L3IQQ5SUENLF7: "/sponsors/lonca.svg",
+  GCBVXZXGPRF3HBD3UAFMONUEF5ESG57GQ6EDO2I7DRREUC4LLH7UIUUT: "/sponsors/payper.svg",
 };
 
 export type Activity = {
@@ -70,6 +77,7 @@ export async function loadEntry(id: number): Promise<Entry> {
     submissions: subs.length,
     agentSubmissions: subs.filter((s) => s?.agent).length,
     entrants: b.submitters.map((address, i) => ({ address, agent: Boolean(subs[i]?.agent) })),
+    verified: VERIFIED[b.sponsor],
     meta,
   };
 }
@@ -151,4 +159,74 @@ export function totals(board: Entry[], activity: Activity[]) {
     paid: activity.filter((a) => a.kind === "paid").reduce((s, a) => s + (a.amount ?? 0), 0),
     builders: new Set(activity.filter((a) => a.kind === "submitted").map((a) => a.who)).size,
   };
+}
+
+export type Mine = {
+  wins: { id: number; title: string; rank: number; amount: number }[];
+  entries: { id: number; title: string; status: Status; deadline: number; rejected: boolean }[];
+  posted: { id: number; title: string; status: Status; total: number; submissions: number }[];
+};
+
+/** Everything an address has done on Lonca: what it won, entered and posted. */
+export async function loadMine(address: string, board: Entry[]): Promise<Mine> {
+  const titles = new Map(board.map((b) => [b.id, b.title]));
+  const wins = ((await view<Win[]>("wins", { of: address })) ?? []).map((w) => ({
+    id: Number(w.bounty), title: titles.get(Number(w.bounty)) ?? `#${w.bounty}`, rank: w.rank, amount: fromUnits(w.amount),
+  }));
+  const entered = board.filter((b) => b.entrants.some((e) => e.address === address));
+  const entries = await Promise.all(entered.map(async (b) => ({
+    id: b.id, title: b.title, status: b.status, deadline: b.deadline,
+    rejected: Boolean((await view<Submission>("submission", { id: BigInt(b.id), submitter: address }))?.rejected),
+  })));
+  const posted = board.filter((b) => b.sponsor === address).map((b) => ({ id: b.id, title: b.title, status: b.status, total: b.total, submissions: b.submissions }));
+  return { wins, entries, posted };
+}
+
+/** USDC the escrow holds right now, read from the token contract, not from Lonca's records. */
+export async function escrowBalance(escrow: string): Promise<number | null> {
+  const server = new rpc.Server(RPC_URL);
+  const source = await server.getAccount(PROBE_ACCOUNT).catch(() => null);
+  if (!source) return null;
+  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK })
+    .addOperation(new StellarContract(USDC_SAC).call("balance", new Address(escrow).toScVal()))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return null;
+  return fromUnits(scValToNative(sim.result.retval) as bigint);
+}
+const PROBE_ACCOUNT = "GCGOA4WFP3G3IEXPOHNL6J37U6KVIW77M4T4QMLE2Y2L3IQQ5SUENLF7";
+
+export type Person = {
+  address: string; agent: boolean; agentName?: string; sponsorName?: string;
+  earned: number; wins: number; entries: number; posted: number; funded: number;
+};
+
+/** Everyone who has entered or posted, with what the contract says they won. */
+export async function loadPeople(board: Entry[]): Promise<Person[]> {
+  const cid = contractId();
+  const people = new Map<string, Person>();
+  const get = (address: string) => {
+    let p = people.get(address);
+    if (!p) people.set(address, (p = { address, agent: false, earned: 0, wins: 0, entries: 0, posted: 0, funded: 0 }));
+    return p;
+  };
+  for (const b of board) {
+    const s = get(b.sponsor);
+    s.posted++; s.funded += b.total; s.sponsorName ??= b.meta?.sponsorName;
+    for (const e of b.entrants) {
+      const p = get(e.address);
+      p.entries++;
+      if (e.agent) {
+        p.agent = true;
+        p.agentName ??= (await store.submission(cid, b.id, e.address))?.agentName;
+      }
+    }
+  }
+  await Promise.all([...people.values()].map(async (p) => {
+    const wins = (await view<Win[]>("wins", { of: p.address })) ?? [];
+    p.wins = wins.length;
+    p.earned = wins.reduce((a, w) => a + fromUnits(w.amount), 0);
+  }));
+  return [...people.values()];
 }

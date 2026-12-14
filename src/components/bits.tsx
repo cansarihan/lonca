@@ -33,9 +33,9 @@ export function Entrants({ list, max = 5 }: { list: { address: string; agent: bo
   );
 }
 
-export function SponsorLogo({ name, size = 52 }: { name: string; size?: number }) {
-  const known: Record<string, string> = { Lonca: "/sponsors/lonca.svg", payper: "/sponsors/payper.svg" };
-  if (known[name]) return <img className="avatar" src={known[name]} alt="" width={size} height={size} />;
+/** A sponsor's logo only when Lonca verified the address; otherwise their initial. */
+export function SponsorLogo({ name, logo, size = 52 }: { name: string; logo?: string; size?: number }) {
+  if (logo) return <img className="avatar" src={logo} alt="" width={size} height={size} />;
   return (
     <span className="avatar avatar-initial" style={{ width: size, height: size }} aria-hidden>
       {name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase()}
