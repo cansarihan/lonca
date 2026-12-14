@@ -19,7 +19,8 @@
     "test:api": "tsx scripts/api-flow.ts",
     "agent": "tsx scripts/agent.ts",
     "arbiter": "tsx scripts/arbiter.ts",
-    "v2-flow": "tsx scripts/v2-flow.ts"
+    "v2-flow": "tsx scripts/v2-flow.ts",
+    "demo-round": "tsx scripts/demo-round.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
