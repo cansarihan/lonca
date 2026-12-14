@@ -66,7 +66,9 @@ Everything runs on **Stellar testnet** against live contracts.
 2. Sign in with email or Google (Cavos) or Freighter, and enter a bounty. A new
    account is given a USDC trustline and 5 test USDC for the bond; the platform
    pays the network fee.
-3. Run the two end-to-end scripts below to watch a sponsor try to pay early, get
+3. Post your own bounty at `/new`. A test account short of USDC gets 30 once; the
+   prize is in escrow by the time the page redirects to it.
+4. Run the end-to-end scripts below to watch a sponsor try to pay early, get
    refused, pay winners after the deadline, and a stranger settle a bounty whose
    sponsor went quiet.
 
@@ -107,7 +109,7 @@ npm run dev -- -p 3100
 npm run test:contract           # 8 unit tests against the real Trustless Work wasm
 npm run e2e                     # award path on testnet
 npm run e2e -- --ghost          # sponsor goes quiet; a stranger settles
-npm run test:api                # the browser's wallet flow, through the app's API
+npm run test:api                # the browser's wallet flow: enter, get refused twice, post a bounty
 npm run agent -- --text "..."   # an agent enters over MCP with its own key
 ```
 
