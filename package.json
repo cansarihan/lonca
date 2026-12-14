@@ -20,7 +20,9 @@
     "agent": "tsx scripts/agent.ts",
     "arbiter": "tsx scripts/arbiter.ts",
     "v2-flow": "tsx scripts/v2-flow.ts",
-    "demo-round": "tsx scripts/demo-round.ts"
+    "demo-round": "tsx scripts/demo-round.ts",
+    "multisig-flow": "tsx scripts/multisig-flow.ts",
+    "seal-flow": "tsx scripts/seal-flow.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
