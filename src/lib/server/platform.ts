@@ -1,7 +1,7 @@
 /**
- * The platform account. It deploys escrows, pays fees for members (Cavos accounts
- * start at 0 XLM), and drips test USDC. It can release a round only to the receiver
- * fixed in the escrow at deploy time — it never chooses where a pot goes.
+ * The platform account: deploys the contract, pays fees for accounts that start at
+ * 0 XLM (Cavos), and drips test USDC. It holds no role on any bounty escrow, so it
+ * cannot move a prize.
  */
 import { Asset, BASE_FEE, Keypair, Networks, Operation, TransactionBuilder, rpc, FeeBumpTransaction, Transaction } from "@stellar/stellar-sdk";
 import { USDC, horizon } from "./testnet";
