@@ -16,9 +16,11 @@
     "deploy": "tsx scripts/deploy.ts",
     "e2e": "tsx scripts/e2e.ts",
     "seed": "tsx scripts/seed.ts",
-    "test:api": "tsx scripts/api-flow.ts"
+    "test:api": "tsx scripts/api-flow.ts",
+    "agent": "tsx scripts/agent.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@cavos/kit": "^0.6.2",
     "@stellar/freighter-api": "^6.0.1",
     "@stellar/stellar-sdk": "^17.5.0",
