@@ -10,6 +10,7 @@ import { store } from "./store";
 import { forget } from "./memo";
 import { isOnboarding } from "./account";
 import { controlOf, isSetup, isShared, propose, signedBy } from "./multisig";
+import { claimAll } from "./keeper";
 
 export type Extra = { entry?: { link?: string; note?: string; agentName?: string }; bounty?: NewBounty };
 export type Outcome =
@@ -53,6 +54,13 @@ async function after(sent: { hash: string; method: string; args: unknown[]; retu
     id = Number(sent.returned);
     const { brief, unlisted } = cleanBounty(extra.bounty);
     if (Buffer.from(sent.args[3] as Buffer).equals(briefHash(brief))) await store.setBounty(contractId(), id, { ...brief, unlisted });
+  }
+  if (["award", "award_places", "settle"].includes(sent.method)) {
+    // The contract has recorded who is owed what; pay the winners before answering, the rest after.
+    const bountyId = Number(sent.args[0]);
+    forget("board", "activity", "detail");
+    await claimAll(bountyId, { winnersOnly: true });
+    void claimAll(bountyId).then(() => forget("board", "activity", "detail"));
   }
   if (sent.method !== "trust") forget("board", "activity", "detail");
   return { hash: sent.hash, id };

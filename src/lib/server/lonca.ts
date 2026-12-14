@@ -33,12 +33,16 @@ export type Bounty = {
   disputes: number;
   escrow_disputed: boolean;
   held: bigint;
+  /** After `settle`: each valid entry's equal share. */
+  share: bigint;
 };
 export type FiatQuote = { currency: string; local: bigint[]; price: bigint; decimals: number; at: bigint };
 export type Share = { to: string; bps: number };
 export type Submission = {
   hash: Buffer; at: bigint; ledger: number; agent: boolean; rejected: boolean;
   disputed: boolean; appealed: boolean; team: Share[];
+  /** Paid out by `claim`. `rank` (1-based, 0 for none) and `prize` are set by `award`. */
+  claimed: boolean; rank: number; prize: bigint;
 };
 export type Win = { bounty: bigint; rank: number; amount: bigint };
 
@@ -70,4 +74,13 @@ export async function call<T>(kp: Keypair, method: string, args: Record<string, 
   const tx = await c[method](args);
   const sent = await tx.signAndSend();
   return { result: sent.result as T, hash: sent.sendTransactionResponse?.hash ?? "" };
+}
+
+/** Pay every unpaid entry of a closed bounty, as Lonca's keeper does (anyone may call `claim`). */
+export async function claimEntries(kp: Keypair, id: bigint | number) {
+  const b = await read<Bounty>("bounty", { id: BigInt(id) });
+  for (const who of b.submitters) {
+    const s = await read<Submission | undefined>("submission", { id: BigInt(id), submitter: who });
+    if (s && !s.claimed) await call(kp, "claim", { id: BigInt(id), submitter: who });
+  }
 }

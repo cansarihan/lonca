@@ -126,6 +126,11 @@ export async function loadDetail(id: number): Promise<Detail> {
       win: ((await view<Win[]>("wins", { of: address })) ?? []).find((w) => Number(w.bounty) === id),
     })),
   );
+  // A place recorded by `award` shows as won even before its payout transaction lands.
+  for (const x of entries) {
+    if (!x.win && x.submission.prize > 0n) x.win = { bounty: BigInt(id), rank: x.submission.rank, amount: x.submission.prize };
+    if (!x.win && b.status === Status.Settled && !x.submission.rejected && b.share > 0n) x.win = { bounty: BigInt(id), rank: 0, amount: b.share };
+  }
   return { ...e, entries };
 }
 

@@ -13,7 +13,7 @@ process.loadEnvFile(".env.local");
 const ghost = process.argv.includes("--ghost");
 if (ghost) process.env.LONCA_CONTRACT_ID = process.env.LONCA_DEMO_CONTRACT_ID;
 const { friendbot, trustAndBuyUsdc, usdcBalance } = await import("../src/lib/server/testnet");
-const { call, read, usdc, fromUnits, Kind, contractId } = await import("../src/lib/server/lonca");
+const { call, read, usdc, fromUnits, Kind, contractId, claimEntries } = await import("../src/lib/server/lonca");
 
 const step = (s: string) => console.log(`\n▸ ${s}`);
 const sha = (s: string) => createHash("sha256").update(s).digest();
@@ -61,6 +61,8 @@ if (!ghost) {
   await sleepUntil(deadline + 8);
   step("After the deadline the sponsor awards: Mateo 1st, the agent 2nd, Ayşe 3rd");
   await call(sponsor, "award", { id, winners: [mateo.publicKey(), agent.publicKey(), ayse.publicKey()] });
+  step("Anyone pays out each entry (Lonca's keeper does this on its own)");
+  await claimEntries(sponsor, id);
 } else {
   const { judge_end } = await read<{ judge_end: bigint }>("bounty", { id });
   step(`The sponsor goes silent. Waiting for the judging window to close (${new Date(Number(judge_end) * 1000).toLocaleTimeString()})`);
@@ -69,6 +71,7 @@ if (!ghost) {
   const stranger = Keypair.random();
   await friendbot(stranger.publicKey());
   await call(stranger, "settle", { id });
+  await claimEntries(stranger, id);
 }
 
 for (const k of hunters) {

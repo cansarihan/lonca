@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { Keypair } from "@stellar/stellar-sdk";
 process.loadEnvFile(".env.local");
 const { friendbot, trustAndBuyUsdc, usdcBalance } = await import("../src/lib/server/testnet");
-const { call, read, fromUnits, usdc, Kind, contractId } = await import("../src/lib/server/lonca");
+const { call, read, fromUnits, usdc, Kind, contractId, claimEntries } = await import("../src/lib/server/lonca");
 const { platform } = await import("../src/lib/server/platform");
 const { escrowBalance } = await import("../src/lib/server/board");
 
@@ -55,6 +55,7 @@ await call(platform(), "resolve", { id, submitter: lucia.publicKey(), overturn: 
 step("Sponsor awards: Lucia 1st, the team 2nd");
 const before = await Promise.all([lead, mate, lucia].map((k) => usdcBalance(k.publicKey())));
 await call(sponsor, "award", { id, winners: [lucia.publicKey(), lead.publicKey()] });
+await claimEntries(sponsor, id);
 const after = await Promise.all([lead, mate, lucia].map((k) => usdcBalance(k.publicKey())));
 ["team lead (70%)", "teammate (30%)", "Lucia"].forEach((n, i) => console.log(`  ${n}: +${(after[i] - before[i]).toFixed(4)} USDC`));
 const badge = await read<bigint>("balance", { id: mate.publicKey() });
