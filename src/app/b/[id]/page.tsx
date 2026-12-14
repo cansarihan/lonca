@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
 import { BountyActions } from "@/components/BountyActions";
-import { loadDetail, type Detail } from "@/lib/server/board";
+import { escrowBalance, loadDetail, type Detail } from "@/lib/server/board";
+import { Countdown, Share } from "@/components/Live";
 import { Kind, Status, fromUnits } from "@/lib/server/lonca";
 import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
 
@@ -25,6 +27,10 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   if (!Number.isInteger(n) || n < 1) notFound();
   const d: Detail | null = await loadDetail(n).catch(() => null);
   if (!d) notFound();
+  const held = await escrowBalance(d.escrow).catch(() => null);
+  const h = await headers();
+  const host = h.get("host") ?? "localhost:3100";
+  const origin = `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
 
   const now = Math.floor(Date.now() / 1000);
   const open = d.status === Status.Open;
@@ -39,21 +45,22 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
         <Link href="/app" className="back">← All bounties</Link>
 
         <header className="detail-head">
-          <SponsorLogo name={d.sponsorName} size={64} />
+          <SponsorLogo name={d.sponsorName} logo={d.verified} size={64} />
           <div>
             <h1>{d.title}</h1>
             <div className="row-meta">
-              <span className="row-sponsor">{d.sponsorName}</span>
+              <span className="row-sponsor">{d.sponsorName}{d.verified && <span className="verified" title="Lonca verified this sponsor's address">✓</span>}</span>
               <span className={`kind kind-${KIND_SLUG[d.kind]}`}>{KIND_LABEL[d.kind]}</span>
               {d.allowAgents && <span className="agents-ok"><AgentIcon /> Agents welcome</span>}
               <span className={`phase phase-${phase}`}>
-                {phase === "entries" && `Open, closes ${relative(d.deadline)}`}
-                {phase === "judging" && "Judging"}
+                {phase === "entries" && <>Open, closes in <Countdown to={d.deadline} done="now" /></>}
+                {phase === "judging" && <>Judging, <Countdown to={d.judgeEnd} done="ending" /> left</>}
                 {phase === "settle" && "Ready to settle"}
                 {phase === "closed" && (d.status === Status.Awarded ? "Winners paid" : "Split between entries")}
               </span>
             </div>
           </div>
+          <Share title={d.title} total={usd(d.total)} />
         </header>
 
         <div className="detail-grid">
@@ -86,7 +93,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                       <Identicon address={e.address} agent={e.submission.agent} size={34} />
                       <div className="entry-body">
                         <div className="entry-top">
-                          <a href={expert("account", e.address)} target="_blank" rel="noreferrer" className="mono">{short(e.address)}</a>
+                          <Link href={`/u/${e.address}`} className="mono">{short(e.address)}</Link>
                           {e.submission.agent && <span className="agents-ok"><AgentIcon /> {e.meta?.agentName ?? "AI agent"}</span>}
                           {i === 0 && <span className="first">First in</span>}
                         </div>
@@ -124,6 +131,11 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
               <a className="escrow-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">
                 <LockIcon /> {open ? "Locked in escrow" : "Released from escrow"} <span className="mono">{short(d.escrow)}</span>
               </a>
+              {held !== null && (
+                <p className="held">
+                  Escrow holds <b>{usd(held)} USDC</b> right now, read from the USDC contract{open && held + 0.0001 < d.total ? ". That is less than the prize." : "."}
+                </p>
+              )}
               <dl className="facts">
                 <div><dt>Entries close</dt><dd>{when(d.deadline)}</dd></div>
                 <div><dt>Sponsor picks winners by</dt><dd>{when(d.judgeEnd)}</dd></div>
@@ -140,6 +152,13 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 entrants={entries.map((e) => ({ address: e.address, rejected: e.submission.rejected, agent: e.submission.agent }))}
               />
             </section>
+            <details className="embed">
+              <summary>Embed this bounty</summary>
+              <p className="muted small">A live badge for a README or an issue. It shows the locked prize and turns green when it pays out.</p>
+              <img src={`/api/badge/${d.id}`} alt={`lonca bounty: ${usd(d.total)} USDC`} height={20} />
+              <pre className="code"><code>{`[![lonca bounty](${origin}/api/badge/${d.id})](${origin}/b/${d.id})`}</code></pre>
+              <p className="muted small">JSON: <a className="inline-link" href={`/api/bounties/${d.id}`}>/api/bounties/{d.id}</a></p>
+            </details>
           </aside>
         </div>
       </main>

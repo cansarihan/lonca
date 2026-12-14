@@ -115,7 +115,7 @@ function EnterForm({ id, isBug, act, busy, result }: { id: number; isBug: boolea
       } finally {
         setStep(null);
       }
-    }, "You're in. Your entry is on chain.");
+    }, "Entry sent.");
   }
 
   return (
