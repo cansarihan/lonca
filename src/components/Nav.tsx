@@ -6,7 +6,7 @@ export function Nav() {
     <header className="nav-wrap">
       <nav className="nav" aria-label="Main">
         <Link href="/" className="brand" aria-label="Lonca home">
-          <Mark size={26} />
+          <Mark size={26} color="#E89A1F" />
           <Wordmark height={19} />
         </Link>
         <div className="nav-links">
