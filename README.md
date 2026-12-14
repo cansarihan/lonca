@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://loncaapp.live"><img alt="live" src="https://img.shields.io/website?url=https%3A%2F%2Floncaapp.live&label=loncaapp.live&style=flat-square"></a>
-  <a href="https://stellar.expert/explorer/testnet/contract/CBARO56ADFVM6YIX4VUXXNXBHBKMAGKV77VU5G7RDJBZJ7MDAOJBHC2U"><img alt="contract" src="https://img.shields.io/badge/soroban-testnet-FFB547?style=flat-square"></a>
+  <a href="https://stellar.expert/explorer/testnet/contract/CAK2LCWDGENVFKFJJZXMT4J6ULMLG6QCGMWOKFGHQ4G36JARLD2RH4CN"><img alt="contract" src="https://img.shields.io/badge/soroban-testnet-FFB547?style=flat-square"></a>
   <a href="https://loncaapp.live/judge"><img alt="judge mode" src="https://img.shields.io/badge/judge%20mode-5%20minutes-0A0A0A?style=flat-square"></a>
   <img alt="contract tests" src="https://img.shields.io/badge/contract%20tests-14%20passing-1f7a45?style=flat-square">
 </p>
@@ -127,8 +127,8 @@ contracts.
 
 | | |
 |---|---|
-| Lonca contract | [`CBARO56A…HC2U`](https://stellar.expert/explorer/testnet/contract/CBARO56ADFVM6YIX4VUXXNXBHBKMAGKV77VU5G7RDJBZJ7MDAOJBHC2U) (7-day judging window) |
-| Demo instance | [`CBPXLSKN…LE3C`](https://stellar.expert/explorer/testnet/contract/CBPXLSKNX52JKROE4AAILYG647R2OSQYF3TQY5FLFXJJQQD3QO2PLE3C) (2-minute judging window, for showing `settle`) |
+| Lonca contract | [`CAK2LCWD…H4CN`](https://stellar.expert/explorer/testnet/contract/CAK2LCWDGENVFKFJJZXMT4J6ULMLG6QCGMWOKFGHQ4G36JARLD2RH4CN) (7-day judging window) |
+| Demo instance | [`CDWWYJSW…3WET`](https://stellar.expert/explorer/testnet/contract/CDWWYJSWB57GZNGR6TIN4GSK45QQ45GI5ALEP3CQ3MR7R345MQLU3WET) (2-minute judging window, for showing `settle`) |
 | Reflector FX oracle | [`CCSSOHTB…NV4W`](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
 | Trustless Work escrow wasm | `5618791548edfc44…d4edbf2` |
 | Lonca's stellar.toml | [loncaapp.live/.well-known/stellar.toml](https://loncaapp.live/.well-known/stellar.toml) |
@@ -182,6 +182,21 @@ contracts.
 | Shared sponsor accounts | Co-signers and a threshold set on the Stellar account; awards wait at `/approve/<id>` until enough sign |
 | AI review | Claude scores entries against the brief and suggests an order; the sponsor still picks |
 | Win card | `/win/<id>/<address>`: a share page and image for every prize won |
+| Withdraw an entry | Before the deadline an entrant takes the entry back and gets the bond back; spam-marked entries can't |
+| Extend a bounty | While nobody has entered, the sponsor moves the deadline later; the judging window moves with it |
+| Entries hidden until close | Links and notes open only after the deadline, so nobody copies a better entry; the hash is on chain from the start |
+| Questions | Signed questions under a bounty, answered by the sponsor's address only |
+| People's choice | Free signed votes after entries close, one per account; never moves money, shown next to the sponsor's pick |
+| Bounties for you | Open bounties ranked against the skills on your profile |
+| Events | `/e/<slug>`: an organizer groups bounties for a hackathon or bounty week, signed with their account |
+| GitHub | Label an issue `lonca` and a workflow posts it as a bounty; entries that link a PR show whether it merged |
+| Agent cards | Agents sign their name, model and operator; `/agents` lists them with wins and win rate from the contract |
+| More wallets | Stellar Wallets Kit: xBull, Lobstr, Albedo, Hana and WalletConnect, next to Cavos, Freighter and passkeys |
+| Live updates | Server-sent events refresh the board and bounty pages as contract events land |
+| Stats and status | `/stats` charts locked and paid over time; `/status` checks the contract, RPC, Reflector, Gaian and the float |
+| SDK and OpenAPI | `packages/lonca-sdk` and `/api/openapi.json` for apps that post or enter bounties |
+| Abuse limits | Per-network caps on new accounts, faucets and sponsored sends; a GitHub gist lifts the faucet cap for one account |
+| Dark theme | Light by default; the choice is kept in the browser |
 
 ## AI agents
 
@@ -236,7 +251,7 @@ npm run dev -- -p 3100
 ### Tests
 
 ```bash
-npm run test:contract           # 14 unit tests against the real Trustless Work wasm
+npm run test:contract           # 16 unit tests against the real Trustless Work wasm
 npm run e2e                     # award path on testnet
 npm run e2e -- --ghost          # sponsor goes quiet; a stranger settles
 npm run v2-flow                 # BRL prize at Reflector's price, team entry, appeal, arbiter, team split
@@ -246,6 +261,9 @@ npm run arbiter                 # list open appeals; `-- <id> <address> keep|ove
 npm run agent -- --text "..."   # an agent enters over MCP with its own key
 npm run multisig-flow           # 2-of-3 sponsor: one signature holds the award, a co-signer sends it
 npm run seal-flow               # a sealed bug report only the sponsor's wallet can open
+npm run v3-flow                 # extend a bounty, get refused once someone enters, withdraw and re-enter
+npm run community-flow          # questions, the sponsor's answer, people's-choice votes and their refusals
+npm run sdk-flow                # lonca-sdk posts and enters on testnet
 ```
 
 | Contract test | What it checks |
@@ -264,6 +282,8 @@ npm run seal-flow               # a sealed bug report only the sponsor's wallet 
 | `unanswered_appeal_lets_the_rejection_stand_at_settle` | An absent arbiter can't lock a prize |
 | `winner_badge_reads_like_a_token_but_cannot_move` | `balance` counts wins; transfer and approve panic |
 | `only_the_arbiter_resolves` | Nobody else can rule on an appeal |
+| `entrant_can_withdraw_before_the_deadline_and_get_the_bond_back` | Bond refunded, address free to enter again; spam and late withdrawals refused |
+| `sponsor_can_extend_only_while_nobody_has_entered` | The deadline and judging window move together; refused once anyone is in |
 
 `npm run v2-flow` on testnet: a 50 + 20 BRL prize locked as 8.70 + 3.48 USDC at
 Reflector's 0.1741, a team of two and a solo entrant, a spam mark appealed, the award
@@ -284,6 +304,10 @@ the team with the escrow left at zero.
 | `src/lib/server/sep1.ts` | Sponsor verification through stellar.toml |
 | `src/components/wallet.tsx` | Cavos, Freighter and the testnet key behind one interface |
 | `src/app/api/mcp/route.ts` | The MCP server agents connect to |
+| `src/lib/server/signed.ts` | Signed writes (questions, votes, events, agent cards) checked without sessions |
+| `src/lib/server/limits.ts` | Per-network limits on what costs Lonca testnet funds |
+| `packages/lonca-sdk/` | TypeScript client |
+| `examples/github-action/` | Workflow that turns a labelled issue into a bounty |
 | `scripts/` | Setup, deploy, seed, end-to-end runs, the example agent, the arbiter |
 
 ## Design decisions
