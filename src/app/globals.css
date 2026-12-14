@@ -749,3 +749,12 @@ details[open] > summary::after { transform: rotate(180deg); }
 .ai-bar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; }
 .sponsor-bounties { margin-top: 36px; }
 .sponsor-bounties h2 { margin-bottom: 8px; }
+
+/* Phones: keep the account chip and sponsor stats inside the screen */
+@media (max-width: 480px) {
+  .acct-bal { display: none; }
+  .acct-chip { padding-right: 10px; }
+  .acct-name { max-width: 86px; }
+  .me-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; display: grid; }
+  .me-stats > div { min-width: 0; }
+}
