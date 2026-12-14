@@ -1,4 +1,6 @@
 /** Everything the bounty board shows, read from the contract and its events. */
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { verifiedSponsor } from "./sep1";
 import { Address, BASE_FEE, Contract as StellarContract, rpc, scValToNative, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, USDC_SAC, type Bounty, type FiatQuote, type LoncaClient, type Submission, type Win } from "./lonca";
@@ -141,35 +143,82 @@ function parseEvent(ev: rpc.Api.EventResponse): Activity | null {
   }
 }
 
-/** Contract events matching `topics`, oldest first. The RPC keeps about a week of history. */
-async function scanEvents(topics: string[][]): Promise<Activity[]> {
+/**
+ * Every Lonca event, oldest first, from a local archive that is topped up from the RPC.
+ * The RPC only keeps about a week, so without the archive a bounty's history would
+ * disappear while it is still being judged. Events are append-only facts from the chain;
+ * the archive only saves re-reading them.
+ */
+type Archive = { contract: string; ledger: number; events: (Activity & { key: string })[] };
+const ARCHIVE = () => path.join(process.cwd(), "data", `events-${contractId()}.json`);
+let syncing: Promise<Archive> | null = null;
+let lastSync = 0;
+
+async function readArchive(): Promise<Archive> {
+  try {
+    return JSON.parse(await fs.readFile(ARCHIVE(), "utf8")) as Archive;
+  } catch {
+    return { contract: contractId(), ledger: 0, events: [] };
+  }
+}
+
+async function sync(): Promise<Archive> {
+  const arch = await readArchive();
   const server = new rpc.Server(RPC_URL);
   const latest = (await server.getLatestLedger()).sequence;
-  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contractId()], topics }];
-  // The node scans a bounded ledger range per request, so walk the cursor forward.
-  const events: rpc.Api.EventResponse[] = [];
-  let page = await server.getEvents({ startLedger: Math.max(latest - 120_000, 1), filters, limit: 200 });
-  for (let i = 0; i < 40; i++) {
-    events.push(...page.events);
-    if (!page.cursor || page.latestLedger <= 0) break;
+  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contractId()], topics: [[sym("lonca"), "*", "*"]] }];
+  // The RPC refuses a start ledger older than its retention, so never ask for one.
+  const start = Math.max(arch.ledger + 1, latest - 110_000, 1);
+  const seen = new Set(arch.events.map((e) => e.key));
+  let page = await server.getEvents({ startLedger: start, filters, limit: 200 });
+  for (let i = 0; i < 60; i++) {
+    for (const ev of page.events) {
+      if (seen.has(ev.id)) continue;
+      const a = parseEvent(ev);
+      if (a) { arch.events.push({ ...a, key: ev.id }); seen.add(ev.id); }
+    }
+    // The node scans a bounded range per request and may return no events with a new
+    // cursor, so keep walking until the cursor stops moving.
+    if (!page.cursor) break;
     const next = await server.getEvents({ cursor: page.cursor, filters, limit: 200 });
     if (next.cursor === page.cursor && next.events.length === 0) break;
     page = next;
-    if (page.events.length === 0 && i > 0 && page.cursor === undefined) break;
   }
-  return events.map(parseEvent).filter((a): a is Activity => a !== null);
+  arch.ledger = Math.max(arch.ledger, page.latestLedger || latest);
+  arch.events.sort((x, y) => (x.ledger ?? 0) - (y.ledger ?? 0) || x.key.localeCompare(y.key));
+  await fs.mkdir(path.dirname(ARCHIVE()), { recursive: true });
+  await fs.writeFile(ARCHIVE() + ".tmp", JSON.stringify(arch));
+  await fs.rename(ARCHIVE() + ".tmp", ARCHIVE());
+  return arch;
+}
+
+/** The archive, synced at most every few seconds; falls back to what is on disk if the RPC is down. */
+async function events(): Promise<Activity[]> {
+  if (Date.now() - lastSync < 4000 && !syncing) return (await readArchive()).events;
+  syncing ??= sync().finally(() => { syncing = null; lastSync = Date.now(); });
+  try {
+    return (await syncing).events;
+  } catch (e) {
+    console.error("event sync failed", e);
+    return (await readArchive()).events;
+  }
 }
 
 const sym = (s: string) => xdr.ScVal.scvSymbol(s).toXDR("base64");
 
 /** Recent contract events across all bounties, newest first. */
 export async function loadActivity(limit = 40): Promise<Activity[]> {
-  return (await scanEvents([[sym("lonca"), "*", "*"]])).reverse().slice(0, limit);
+  return (await events()).slice(-limit).reverse();
 }
 
-/** Every event one bounty emitted in the last week, oldest first: the bounty's history on chain. */
+/** Every event one bounty emitted, oldest first: the bounty's history on chain. */
 export async function loadHistory(id: number): Promise<Activity[]> {
-  return scanEvents([[sym("lonca"), "*", xdr.ScVal.scvU64(xdr.Uint64.fromString(String(id))).toXDR("base64")]]);
+  return (await events()).filter((e) => e.id === id);
+}
+
+/** All events, oldest first, for stats. */
+export async function loadEvents(): Promise<Activity[]> {
+  return events();
 }
 
 /** Headline numbers for what the board shows: listed bounties and their events. */
