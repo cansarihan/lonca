@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Identicon } from "./bits";
 import { CavosProvider, useCavos } from "@cavos/kit/react";
 import { requestAccess, signTransaction } from "@stellar/freighter-api";
+import { connectKit, disconnectKit, kitWalletName, saved as savedKit, signWithKit } from "@/lib/walletsKit";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createPasskey, passkeySupported, unlockPasskey } from "@/lib/passkey";
 import { sealKeyFrom, sealKeyTx } from "@/lib/seal";
@@ -54,12 +55,16 @@ type Sent = { hash?: string; id?: number; pending?: string; have?: number; need?
 
 type Wallet = {
   address: string | null;
-  via: "cavos" | "freighter" | "burner" | "passkey" | null;
+  via: "cavos" | "freighter" | "kit" | "burner" | "passkey" | null;
   account: Account | null;
   signInOpen: boolean;
   openSignIn: () => void;
   closeSignIn: () => void;
   connectFreighter: () => Promise<void>;
+  /** xBull, Lobstr, Albedo, Hana and others through Stellar Wallets Kit. */
+  connectWallets: () => Promise<void>;
+  /** The wallet's display name, e.g. "Freighter" or "Xbull". */
+  walletName: string | null;
   signInWithCavos: () => void;
   /** A fresh testnet key kept in this browser, for trying Lonca without any account. */
   startTestnetKey: () => void;
@@ -124,6 +129,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 function Inner({ children }: { children: ReactNode }) {
   const cavos = useCavos();
   const [freighter, setFreighter] = useState<string | null>(null);
+  const [kitAddr, setKitAddr] = useState<string | null>(null);
   const [burner, setBurner] = useState<Keypair | null>(null);
   const [passkey, setPasskey] = useState<{ id: string; address: string } | null>(null);
   // The derived key lives in memory only; after a reload the first signature asks for the passkey again.
@@ -134,14 +140,15 @@ function Inner({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setFreighter(localStorage.getItem(FREIGHTER_KEY));
+    setKitAddr(savedKit()?.address ?? null);
     const s = localStorage.getItem(BURNER_KEY);
     if (s) { try { setBurner(Keypair.fromSecret(s)); } catch { localStorage.removeItem(BURNER_KEY); } }
     try { const pk = JSON.parse(localStorage.getItem(PASSKEY) ?? "null"); if (pk?.id && pk?.address) setPasskey(pk); } catch {}
   }, []);
 
   const cavosAddress = cavos.isAuthenticated && cavos.wallet?.chain === "stellar" ? cavos.address : null;
-  const address = cavosAddress ?? freighter ?? passkey?.address ?? burner?.publicKey() ?? null;
-  const via = cavosAddress ? "cavos" : freighter ? "freighter" : passkey ? "passkey" : burner ? "burner" : null;
+  const address = cavosAddress ?? freighter ?? kitAddr ?? passkey?.address ?? burner?.publicKey() ?? null;
+  const via = cavosAddress ? "cavos" : freighter ? "freighter" : kitAddr ? "kit" : passkey ? "passkey" : burner ? "burner" : null;
 
   const refresh = useCallback(async () => {
     if (!address) return setAccount(null);
@@ -171,6 +178,7 @@ function Inner({ children }: { children: ReactNode }) {
       if (r.error) throw new Error(r.error.message ?? "Freighter didn't sign.");
       return r.signedTxXdr;
     }
+    if (via === "kit" && kitAddr) return signWithKit(xdr, kitAddr, NETWORK_PASSPHRASE);
     if (via === "passkey" && passkey) {
       if (!passkeyKp.current) {
         const { kp } = await unlockPasskey(passkey.id);
@@ -188,7 +196,7 @@ function Inner({ children }: { children: ReactNode }) {
     }
     throw new Error("Sign in first.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via, freighter, burner, passkey, cavos]);
+  }, [via, freighter, kitAddr, burner, passkey, cavos]);
 
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number, payWith: "usdc" | "xlm" = "usdc") => {
     if (!address) throw new Error("Sign in first.");
@@ -265,6 +273,12 @@ function Inner({ children }: { children: ReactNode }) {
       setFreighter(r.address);
       setSignInOpen(false);
     },
+    connectWallets: async () => {
+      setSignInOpen(false);
+      const s = await connectKit();
+      setKitAddr(s.address);
+    },
+    walletName: via === "kit" ? kitWalletName() : null,
     signInWithCavos: () => { setSignInOpen(false); cavos.openModal(); },
     startTestnetKey: () => {
       const kp = Keypair.random();
@@ -286,6 +300,8 @@ function Inner({ children }: { children: ReactNode }) {
       localStorage.removeItem(PASSKEY);
       passkeyKp.current = null;
       setFreighter(null);
+      if (kitAddr) void disconnectKit();
+      setKitAddr(null);
       setBurner(null);
       setPasskey(null);
       if (cavos.isAuthenticated) cavos.logout();
@@ -296,7 +312,7 @@ function Inner({ children }: { children: ReactNode }) {
       if (!address) throw new Error("Sign in first.");
       return sealKeyFrom(await sign(sealKeyTx(address)));
     },
-  }), [address, via, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign]);
+  }), [address, via, kitAddr, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign]);
 
   return (
     <Ctx.Provider value={value}>
@@ -327,6 +343,10 @@ function SignInDialog() {
         <button className="choice" onClick={() => w.connectFreighter().catch((e) => setError(e.message))}>
           <strong>Freighter</strong>
           <span>Use the browser wallet you already have, set to Testnet.</span>
+        </button>
+        <button className="choice" onClick={() => w.connectWallets().catch((e) => setError(e?.message ?? "No wallet was connected."))}>
+          <strong>Other Stellar wallets</strong>
+          <span>xBull, Lobstr, Albedo, Hana, Rabet and other Stellar wallets.</span>
         </button>
         {passkeySupported() && (
           <div className="choice choice-split">
@@ -360,7 +380,7 @@ export function WalletButton() {
   const hide = () => { timer.current = setTimeout(() => setOpen(false), 180); };
   const short = `${w.address.slice(0, 4)}…${w.address.slice(-4)}`;
   const name = w.profile?.name;
-  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : w.via === "passkey" ? "Passkey" : "Testnet key in this browser";
+  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : w.via === "kit" ? (w.walletName ?? "Stellar wallet") : w.via === "passkey" ? "Passkey" : "Testnet key in this browser";
   const copy = () => { navigator.clipboard.writeText(w.address!); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
     <div className="acct" onMouseEnter={show} onMouseLeave={hide} onFocus={show}
