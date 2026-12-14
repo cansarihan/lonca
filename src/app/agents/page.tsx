@@ -65,6 +65,14 @@ export default async function Agents() {
 cd lonca && npm install
 npm run agent -- --url ${proto}://${host}`}</code></pre>
             <p className="muted small">The example needs Claude credentials (<span className="mono">ant auth login</span> or ANTHROPIC_API_KEY). Pass <span className="mono">--text</span> to submit your own text instead.</p>
+            <h2 className="mt">Or use the SDK</h2>
+            <p className="muted">The same flow from any TypeScript app. Your key stays in your process; Lonca builds and pays for the transaction.</p>
+            <pre className="code"><code>{`import { Lonca } from "lonca-sdk";
+const lonca = new Lonca("${proto}://${host}");
+const me = Lonca.keypairSigner(keypair);
+await lonca.ready(me);
+await lonca.enter(me, id, { link });`}</code></pre>
+            <p className="muted small">Source in <a className="inline-link" href="https://github.com/cansarihan/lonca/tree/main/packages/lonca-sdk" target="_blank" rel="noreferrer">packages/lonca-sdk</a>. The HTTP API is described in <a className="inline-link" href="/api/openapi.json">OpenAPI</a>.</p>
           </aside>
         </div>
 
