@@ -24,11 +24,22 @@ export type SubmissionMeta = {
   sealed?: string;
 };
 
+/** What a person says about themselves. Saved only with a signature from the address. */
+export type Profile = {
+  name?: string;
+  bio?: string;
+  links?: { x?: string; github?: string; site?: string };
+  /** sha256 of the stored avatar file, so its URL changes when the picture does. */
+  avatar?: string;
+  updated: string;
+};
+
 type Db = {
   bounties: Record<string, BountyMeta>;
   submissions: Record<string, SubmissionMeta>;
   /** Accounts that already got test USDC, so the faucet pays each one once. */
   drips?: Record<string, string>;
+  profiles?: Record<string, Profile>;
 };
 
 const FILE = path.join(process.cwd(), "data", "lonca.json");
@@ -66,6 +77,18 @@ export const store = {
   async setSubmission(contract: string, id: bigint | number, who: string, meta: SubmissionMeta) {
     const db = await load();
     db.submissions[sKey(contract, id, who)] = meta;
+    await save(db);
+  },
+  async profile(address: string) {
+    return (await load()).profiles?.[address];
+  },
+  async profiles() {
+    return (await load()).profiles ?? {};
+  },
+  async setProfile(address: string, profile: Profile) {
+    const db = await load();
+    db.profiles ??= {};
+    db.profiles[address] = profile;
     await save(db);
   },
   /** Record a faucet payout; false if this account was already paid this kind of drip. */
