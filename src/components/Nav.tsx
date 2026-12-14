@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mark, Wordmark } from "./Mark";
 import { WalletButton } from "./wallet";
+import { ThemeToggle } from "./ThemeToggle";
 
 /** Floating pill nav. On the landing page the call to action opens the app; inside it, it posts a bounty. */
 export function Nav({ landing = false }: { landing?: boolean }) {
@@ -20,6 +21,7 @@ export function Nav({ landing = false }: { landing?: boolean }) {
           <Link href="/judge">Judge mode</Link>
           <a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a>
         </div>
+        <ThemeToggle />
         {landing ? (
           <Link href="/app" className="btn btn-ink btn-sm">Open the app</Link>
         ) : (

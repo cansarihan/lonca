@@ -19,11 +19,15 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0A0A0A" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fafaf8" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Apply a stored dark-theme choice before the first paint, so the page never flashes light. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("lonca:theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}` }} />
+      </head>
       <body>
         <WalletProvider>{children}</WalletProvider>
       </body>
