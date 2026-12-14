@@ -1,0 +1,26 @@
+# Copy to .github/workflows/lonca-bounty.yml in your repository.
+# Label an issue "lonca" and this posts it as a Lonca bounty, with the prize locked
+# in escrow, then comments the link on the issue. Entrants link their pull request;
+# Lonca shows whether it was merged and by whom.
+#
+# Secrets: LONCA_SECRET, a testnet Stellar secret key for the sponsor account.
+# Prize: put a line like "Prize: 25" in the issue (USDC, split "Prize: 20, 10" for places).
+name: Lonca bounty
+on:
+  issues:
+    types: [labeled]
+permissions:
+  issues: write
+jobs:
+  post:
+    if: github.event.label.name == 'lonca'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save @stellar/stellar-sdk@14
+      - run: curl -fsSL https://raw.githubusercontent.com/cansarihan/lonca/main/examples/github-action/post-issue.mjs -o post-issue.mjs
+      - run: node post-issue.mjs
+        env:
+          LONCA_SECRET: ${{ secrets.LONCA_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
