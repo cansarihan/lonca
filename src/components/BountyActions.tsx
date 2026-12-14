@@ -1,12 +1,13 @@
 "use client";
 /** What the signed-in person can do on a bounty right now: enter, pick winners, mark spam, or settle. */
+import { placeName } from "@/lib/places";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet, ApprovalNeeded } from "./wallet";
 import { seal, unseal } from "@/lib/seal";
 
 type Phase = "entries" | "judging" | "settle" | "closed";
-type Entrant = { address: string; rejected: boolean; agent: boolean; disputed: boolean; appealed: boolean };
+type Entrant = { address: string; rejected: boolean; agent: boolean; disputed: boolean; appealed: boolean; unpaid: boolean };
 type Props = {
   id: number; sponsor: string; phase: Phase; ranks: number;
   deadline: number; judgeEnd: number; isBug: boolean; entrants: Entrant[]; disputes: number;
@@ -14,7 +15,6 @@ type Props = {
   sealKey?: string;
 };
 
-const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 export function BountyActions(p: Props) {
@@ -54,7 +54,23 @@ export function BountyActions(p: Props) {
     </>
   );
 
-  if (p.phase === "closed") return <div className="actions"><p className="muted">This bounty has paid out. Every payment is in the escrow&apos;s history.</p>{result}</div>;
+  if (p.phase === "closed") {
+    const unpaid = p.entrants.filter((e) => e.unpaid).length;
+    return (
+      <div className="actions">
+        {unpaid === 0
+          ? <p className="muted">This bounty has paid out. Every payment is in the escrow&apos;s history.</p>
+          : <p className="muted">Winners are chosen and the escrow is empty. Lonca is sending the payouts one entry at a time; {unpaid} {unpaid === 1 ? "is" : "are"} still on the way.</p>}
+        {mine?.unpaid && (
+          <button className="btn btn-gold btn-block" disabled={!!busy}
+            onClick={() => act("Collecting your payout", () => w.run({ kind: "claim", id: p.id, submitter: mine.address }), "Paid. Your bond and any prize are in your wallet.")}>
+            Collect my payout now
+          </button>
+        )}
+        {result}
+      </div>
+    );
+  }
 
   if (p.phase === "settle") {
     return (
@@ -202,8 +218,13 @@ function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBu
 function SponsorPanel(p: Props & ActProps) {
   const w = useWallet();
   const valid = p.entrants.filter((e) => !e.rejected);
-  const [picks, setPicks] = useState<string[]>(Array(Math.min(p.ranks, valid.length)).fill(""));
-  const ready = picks.length > 0 && picks.every(Boolean) && new Set(picks).size === picks.length;
+  // A bug bounty shows every severity and any can stay empty; other bounties fill places in order.
+  const [picks, setPicks] = useState<string[]>(Array(p.isBug ? p.ranks : Math.min(p.ranks, valid.length)).fill(""));
+  const chosen = picks.filter(Boolean);
+  const ready = chosen.length > 0 && (p.isBug || picks.every(Boolean)) && new Set(chosen).size === chosen.length;
+  const award = () => p.isBug
+    ? w.run({ kind: "award", id: p.id, winners: chosen, places: picks.flatMap((v, i) => (v ? [i] : [])) })
+    : w.run({ kind: "award", id: p.id, winners: picks });
 
   return (
     <div className="actions">
@@ -219,19 +240,19 @@ function SponsorPanel(p: Props & ActProps) {
       ) : (
         <>
           {!p.isBug && <AiReview id={p.id} onUse={(order) => setPicks((ps) => ps.map((_, i) => order[i] ?? ""))} />}
-          <p>Pick the winners. Places you leave out go back to you.</p>
+          <p>{p.isBug ? "Pick the best finding at each severity. Levels with no finding go back to you." : "Pick the winners. Places you leave out go back to you."}</p>
           {picks.map((v, i) => (
             <label key={i} className="pick">
-              <span>{RANK[i]}</span>
+              <span>{placeName(i, p.isBug)}</span>
               <select value={v} onChange={(e) => setPicks((ps) => ps.map((x, j) => (j === i ? e.target.value : x)))}>
-                <option value="">Choose an entry</option>
+                <option value="">{p.isBug ? "No finding at this level" : "Choose an entry"}</option>
                 {valid.map((e) => <option key={e.address} value={e.address}>{short(e.address)}{e.agent ? " (agent)" : ""}</option>)}
               </select>
             </label>
           ))}
-          {picks.length < p.ranks && <p className="muted small">Only {valid.length} valid {valid.length === 1 ? "entry" : "entries"}, so the remaining places return to you.</p>}
+          {!p.isBug && picks.length < p.ranks && <p className="muted small">Only {valid.length} valid {valid.length === 1 ? "entry" : "entries"}, so the remaining places return to you.</p>}
           <button className="btn btn-ink btn-block" disabled={!!p.busy || !ready || p.disputes > 0}
-            onClick={() => p.act("Paying winners", () => w.run({ kind: "award", id: p.id, winners: picks }), "Winners paid.")}>
+            onClick={() => p.act("Paying winners", award, "Winners paid.")}>
             Pay winners
           </button>
         </>

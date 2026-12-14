@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { claimAll } from "@/lib/server/keeper";
+import { placeName, winName } from "@/lib/places";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
@@ -18,7 +20,6 @@ import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/forma
 
 export const dynamic = "force-dynamic";
 
-const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
 const when = (t: number) =>
   new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 
@@ -45,6 +46,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   const now = Math.floor(Date.now() / 1000);
   const open = d.status === Status.Open;
   const phase = !open ? "closed" : now < d.deadline ? "entries" : now < d.judgeEnd ? "judging" : "settle";
+  // Payouts that a restart interrupted resume the next time anyone opens the bounty.
+  if (!open && d.entries.some((e) => !e.submission.claimed)) void claimAll(d.id);
   const isBug = d.kind === Kind.Bug;
   // People's choice: free signed votes once entries are visible. The leader needs at least 3 votes.
   const votingOpen = !isBug && Date.now() / 1000 >= d.deadline && d.entries.length > 1;
@@ -77,6 +80,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
               )}</span>
               <span className={`kind kind-${KIND_SLUG[d.kind]}`}>{KIND_LABEL[d.kind]}</span>
               {d.allowAgents && <span className="agents-ok"><AgentIcon /> Agents welcome</span>}
+              {d.meta?.buildersOnly && <span className="builder-badge" title="Entries only from accounts that proved a GitHub login">Verified builders only</span>}
               <span className={`phase phase-${phase}`}>
                 {phase === "entries" && <>Open, closes in <Countdown to={d.deadline} done="now" /></>}
                 {phase === "judging" && <>Judging, <Countdown to={d.judgeEnd} done="ending" /> left</>}
@@ -140,7 +144,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                         {!isBug && !sealedUntilClose && e.meta?.note && <p className="entry-note">{e.meta.note}</p>}
                       </div>
                       <div className="entry-state">
-                        {e.win && <span className="won">{e.win.rank === 0 ? "Equal share" : RANK[e.win.rank - 1]} · {usd(fromUnits(e.win.amount))} USDC</span>}
+                        {e.win && <span className="won">{winName(e.win.rank, isBug)} · {usd(fromUnits(e.win.amount))} USDC</span>}
                         {e.submission.team?.length > 0 && <span className="team-tag" title={e.submission.team.map((m) => `${short(m.to)} ${m.bps / 100}%`).join(", ")}>Team of {e.submission.team.length}</span>}
                         {votingOpen && !e.submission.rejected && <Vote bounty={d.id} entrant={e.address} votes={votes} />}
                         {peoplesChoice === e.address && <span className="peoples">People&apos;s choice</span>}
@@ -169,7 +173,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
               </div>
               <ol className="ranks">
                 {d.prizes.map((p, i) => (
-                  <li key={i}><span>{RANK[i]} place</span><b>{d.quote ? `${usd(d.quote.local[i])} ${d.quote.currency} · ` : ""}{usd(p)} USDC</b></li>
+                  <li key={i}><span>{placeName(i, isBug)}{isBug ? "" : " place"}</span><b>{d.quote ? `${usd(d.quote.local[i])} ${d.quote.currency} · ` : ""}{usd(p)} USDC</b></li>
                 ))}
               </ol>
               {d.quote && (
@@ -203,6 +207,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 entrants={entries.map((e) => ({
                   address: e.address, rejected: e.submission.rejected, agent: e.submission.agent,
                   disputed: Boolean(e.submission.disputed), appealed: Boolean(e.submission.appealed),
+                  unpaid: d.status !== Status.Open && !e.submission.claimed,
                 }))}
               />
             </section>
