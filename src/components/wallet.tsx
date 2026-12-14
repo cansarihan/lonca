@@ -20,7 +20,8 @@ export type Action =
   | { kind: "submit"; id: number; link: string; note?: string }
   | { kind: "award"; id: number; winners: string[] }
   | { kind: "reject"; id: number; submitter: string }
-  | { kind: "settle"; id: number };
+  | { kind: "settle"; id: number }
+  | { kind: "domain"; domain: string };
 
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;

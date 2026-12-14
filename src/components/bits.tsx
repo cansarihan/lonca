@@ -35,7 +35,7 @@ export function Entrants({ list, max = 5 }: { list: { address: string; agent: bo
 
 /** A sponsor's logo only when Lonca verified the address; otherwise their initial. */
 export function SponsorLogo({ name, logo, size = 52 }: { name: string; logo?: string; size?: number }) {
-  if (logo) return <img className="avatar" src={logo} alt="" width={size} height={size} />;
+  if (logo) return <img className="avatar" src={logo} alt="" width={size} height={size} referrerPolicy="no-referrer" />;
   return (
     <span className="avatar avatar-initial" style={{ width: size, height: size }} aria-hidden>
       {name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase()}

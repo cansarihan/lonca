@@ -492,7 +492,7 @@ fieldset label, .label { font-weight: 700; font-size: 14px; color: var(--ink); m
 .payout { margin-top: 8px; padding-top: 16px; border-top: 1px dashed var(--line); display: grid; gap: 12px; }
 .payout-amount { font-size: 34px; font-weight: 800; letter-spacing: -0.01em; }
 .payout-amount span { font-size: 16px; color: var(--muted); }
-.verified { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: var(--agent); color: #fff; font-size: 10px; font-weight: 800; vertical-align: 1px; }
+.verified { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 6px; border-radius: 999px; background: var(--agent); color: #fff; font-size: 10px; font-weight: 800; vertical-align: 1px; }
 .held { margin: -4px 0 4px; font-size: 13px; color: var(--muted); }
 .held b { color: var(--ink); }
 .share { display: flex; gap: 8px; margin-left: auto; align-self: start; }
@@ -530,3 +530,7 @@ fieldset label, .label { font-weight: 700; font-size: 14px; color: var(--ink); m
 .add-funds { margin-top: 18px; display: grid; gap: 10px; justify-items: start; }
 .add-funds h2 { font-size: 19px; }
 .add-funds img { border-radius: 12px; border: 1px solid var(--line); }
+
+.verify-org { margin-top: 18px; display: grid; gap: 10px; }
+.verify-org h2 { font-size: 19px; }
+.verify-org pre { margin: 0; }

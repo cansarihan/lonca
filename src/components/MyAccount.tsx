@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "./wallet";
 import { Identicon } from "./bits";
@@ -101,6 +101,7 @@ export function MyAccount() {
         <aside className="detail-side">
           <CashOut balance={w.account?.usdc ?? 0} />
           <AddFunds address={w.address} />
+          <VerifyOrg address={w.address} />
         </aside>
       </div>
     </>
@@ -178,6 +179,57 @@ function AddFunds({ address }: { address: string }) {
       <p className="muted small">Scan with Lobstr, Freighter mobile or any wallet that reads Stellar payment links (SEP-7). The USDC lands in this account.</p>
       <img src={`/api/qr?to=${address}`} alt="Payment QR for this account" width={180} height={180} />
       {uri && <a className="btn btn-line btn-sm" href={uri}>Open in a wallet on this device</a>}
+    </section>
+  );
+}
+
+/** SEP-1: set the account's home domain, publish stellar.toml there, and Lonca shows the domain on every bounty. */
+function VerifyOrg({ address }: { address: string }) {
+  const w = useWallet();
+  const [domain, setDomain] = useState("");
+  const [state, setState] = useState<{ ok: boolean; domain?: string; reason?: string; v?: { domain: string } } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const recheck = useCallback(() => fetch(`/api/verify?address=${address}`).then((r) => r.json()).then(setState).catch(() => {}), [address]);
+  useEffect(() => { void recheck(); }, [recheck]);
+  async function link(e: React.FormEvent) {
+    e.preventDefault(); setError(null);
+    try {
+      setBusy("Waiting for your signature");
+      await w.run({ kind: "domain", domain });
+      setBusy(null); await recheck();
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); setBusy(null); }
+  }
+  const shown = state?.domain ?? domain;
+  return (
+    <section className="prize-card verify-org">
+      <h2>Verify your organization</h2>
+      {state?.ok ? (
+        <p>Verified by <b>{state.v?.domain}</b>. Your bounties show the domain and your logo.</p>
+      ) : (
+        <>
+          <p className="muted small">Link a domain you control (SEP-1). Your bounties then show it with a check, so nobody can post in your name.</p>
+          <form onSubmit={link} className="verify-form">
+            <label htmlFor="org-domain">Domain</label>
+            <input id="org-domain" placeholder="payper.live" value={domain} onChange={(e) => setDomain(e.target.value)} required maxLength={32} />
+            <button className="btn btn-line btn-sm" disabled={!!busy}>{state?.domain ? "Change domain" : "Link domain"}</button>
+          </form>
+          {busy && <p className="status" role="status"><span className="spinner" aria-hidden /> {busy}…</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {state?.domain && <p className="small">Linked to <b>{state.domain}</b>. Not verified yet: {state.reason}</p>}
+          {shown && (
+            <>
+              <p className="small">Publish this at <code>https://{shown}/.well-known/stellar.toml</code>, then check again:</p>
+              <pre className="code">{`ACCOUNTS=["${address}"]
+
+[DOCUMENTATION]
+ORG_NAME="Your organization"
+ORG_LOGO="https://${shown}/logo.png"`}</pre>
+              <button type="button" className="btn btn-line btn-sm" onClick={() => void recheck()}>Check again</button>
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

@@ -49,7 +49,11 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
           <div>
             <h1>{d.title}</h1>
             <div className="row-meta">
-              <span className="row-sponsor">{d.sponsorName}{d.verified && <span className="verified" title="Lonca verified this sponsor's address">✓</span>}</span>
+              <span className="row-sponsor">{d.sponsorName}{d.verified !== undefined && (
+                d.domain
+                  ? <span className="verified" title={`${d.domain} lists this sponsor's account in its stellar.toml (SEP-1)`}>✓ {d.domain}</span>
+                  : <span className="verified" title="Lonca verified this sponsor's address">✓</span>
+              )}</span>
               <span className={`kind kind-${KIND_SLUG[d.kind]}`}>{KIND_LABEL[d.kind]}</span>
               {d.allowAgents && <span className="agents-ok"><AgentIcon /> Agents welcome</span>}
               <span className={`phase phase-${phase}`}>
