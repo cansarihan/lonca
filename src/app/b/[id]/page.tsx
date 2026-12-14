@@ -5,7 +5,8 @@ import { Nav } from "@/components/Nav";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { BountyActions } from "@/components/BountyActions";
-import { escrowBalance, loadDetail, type Detail } from "@/lib/server/board";
+import { escrowBalance, loadDetail, loadHistory, type Activity, type Detail } from "@/lib/server/board";
+import { Timeline } from "@/components/Timeline";
 import { Countdown, Share } from "@/components/Live";
 import { Kind, Status, fromUnits } from "@/lib/server/lonca";
 import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
@@ -28,7 +29,9 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   if (!Number.isInteger(n) || n < 1) notFound();
   const d: Detail | null = await loadDetail(n).catch(() => null);
   if (!d) notFound();
-  const [held, faces] = await Promise.all([escrowBalance(d.escrow).catch(() => null), loadFaces()]);
+  const [held, faces, history] = await Promise.all([
+    escrowBalance(d.escrow).catch(() => null), loadFaces(), loadHistory(n).catch(() => [] as Activity[]),
+  ]);
   const h = await headers();
   const host = h.get("host") ?? "localhost:3100";
   const origin = `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
@@ -125,6 +128,9 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 </ol>
               )}
             </section>
+
+            <Timeline history={history} deadline={d.deadline} judgeEnd={d.judgeEnd} open={open}
+              names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
           </div>
 
           <aside className="detail-side">

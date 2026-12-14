@@ -43,13 +43,15 @@ const VERIFIED: Record<string, string> = {
 };
 
 export type Activity = {
-  kind: "created" | "submitted" | "paid" | "rejected" | "closed";
+  kind: "created" | "submitted" | "paid" | "rejected" | "disputed" | "resolved" | "closed";
   id: number;
   who?: string;
   amount?: number;
   rank?: number;
   agent?: boolean;
+  overturned?: boolean;
   at: number;
+  ledger?: number;
   tx: string;
 };
 
@@ -123,13 +125,27 @@ export async function loadDetail(id: number): Promise<Detail> {
   return { ...e, entries };
 }
 
-/** Recent contract events, newest first. The RPC keeps about a week of history. */
-export async function loadActivity(limit = 40): Promise<Activity[]> {
+function parseEvent(ev: rpc.Api.EventResponse): Activity | null {
+  const [, name, id] = ev.topic.map((t) => scValToNative(t));
+  const v = scValToNative(ev.value) as Record<string, unknown>;
+  const base = { id: Number(id), at: Date.parse(ev.ledgerClosedAt) / 1000, ledger: ev.ledger, tx: ev.txHash ?? "" };
+  switch (String(name)) {
+    case "created": return { ...base, kind: "created", who: String(v.sponsor), amount: fromUnits(v.total as bigint) };
+    case "submitted": return { ...base, kind: "submitted", who: String(v.submitter), agent: Boolean(v.agent) };
+    case "paid": return { ...base, kind: "paid", who: String(v.to), amount: fromUnits(v.amount as bigint), rank: Number(v.rank) };
+    case "rejected": return { ...base, kind: "rejected", who: String(v.submitter) };
+    case "disputed": return { ...base, kind: "disputed", who: String(v.submitter) };
+    case "resolved": return { ...base, kind: "resolved", who: String(v.submitter), overturned: Boolean(v.overturned) };
+    case "closed": return { ...base, kind: "closed" };
+    default: return null;
+  }
+}
+
+/** Contract events matching `topics`, oldest first. The RPC keeps about a week of history. */
+async function scanEvents(topics: string[][]): Promise<Activity[]> {
   const server = new rpc.Server(RPC_URL);
   const latest = (await server.getLatestLedger()).sequence;
-  const filters: rpc.Api.EventFilter[] = [
-    { type: "contract", contractIds: [contractId()], topics: [[xdr.ScVal.scvSymbol("lonca").toXDR("base64"), "*", "*"]] },
-  ];
+  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contractId()], topics }];
   // The node scans a bounded ledger range per request, so walk the cursor forward.
   const events: rpc.Api.EventResponse[] = [];
   let page = await server.getEvents({ startLedger: Math.max(latest - 120_000, 1), filters, limit: 200 });
@@ -141,31 +157,19 @@ export async function loadActivity(limit = 40): Promise<Activity[]> {
     page = next;
     if (page.events.length === 0 && i > 0 && page.cursor === undefined) break;
   }
-  const res = { events };
-  const out: Activity[] = [];
-  for (const ev of res.events) {
-    const [, name, id] = ev.topic.map((t) => scValToNative(t));
-    const v = scValToNative(ev.value) as Record<string, unknown>;
-    const base = { id: Number(id), at: Date.parse(ev.ledgerClosedAt) / 1000, tx: ev.txHash ?? "" };
-    switch (String(name)) {
-      case "created":
-        out.push({ ...base, kind: "created", who: String(v.sponsor), amount: fromUnits(v.total as bigint) });
-        break;
-      case "submitted":
-        out.push({ ...base, kind: "submitted", who: String(v.submitter), agent: Boolean(v.agent) });
-        break;
-      case "paid":
-        out.push({ ...base, kind: "paid", who: String(v.to), amount: fromUnits(v.amount as bigint), rank: Number(v.rank) });
-        break;
-      case "rejected":
-        out.push({ ...base, kind: "rejected", who: String(v.submitter) });
-        break;
-      case "closed":
-        out.push({ ...base, kind: "closed" });
-        break;
-    }
-  }
-  return out.reverse().slice(0, limit);
+  return events.map(parseEvent).filter((a): a is Activity => a !== null);
+}
+
+const sym = (s: string) => xdr.ScVal.scvSymbol(s).toXDR("base64");
+
+/** Recent contract events across all bounties, newest first. */
+export async function loadActivity(limit = 40): Promise<Activity[]> {
+  return (await scanEvents([[sym("lonca"), "*", "*"]])).reverse().slice(0, limit);
+}
+
+/** Every event one bounty emitted in the last week, oldest first: the bounty's history on chain. */
+export async function loadHistory(id: number): Promise<Activity[]> {
+  return scanEvents([[sym("lonca"), "*", xdr.ScVal.scvU64(xdr.Uint64.fromString(String(id))).toXDR("base64")]]);
 }
 
 /** Headline numbers for what the board shows: listed bounties and their events. */
@@ -201,6 +205,26 @@ export async function loadMine(address: string, board: Entry[]): Promise<Mine> {
   })));
   const posted = board.filter((b) => b.sponsor === address).map((b) => ({ id: b.id, title: b.title, status: b.status, total: b.total, submissions: b.submissions }));
   return { wins, entries, posted };
+}
+
+export type SponsorBounty = {
+  id: number; title: string; status: number; total: number; deadline: number; judgeEnd: number;
+  entries: number; agents: number; spam: number; disputes: number; paid: number; winners: number; listed: boolean;
+};
+
+/** A sponsor's bounties with what each one attracted and paid, read from the contract. */
+export async function loadSponsor(address: string, board: Entry[]): Promise<SponsorBounty[]> {
+  const mine = board.filter((b) => b.sponsor === address).sort((a, b) => b.id - a.id);
+  return Promise.all(mine.map(async (b) => {
+    const d = await loadDetail(b.id);
+    const wins = d.entries.map((e) => e.win).filter((w): w is Win => Boolean(w));
+    return {
+      id: b.id, title: b.title, status: b.status, total: b.total, deadline: b.deadline, judgeEnd: b.judgeEnd,
+      entries: d.entries.length, agents: d.entries.filter((e) => e.submission.agent).length,
+      spam: d.entries.filter((e) => e.submission.rejected).length, disputes: b.disputes,
+      paid: wins.reduce((s, w) => s + fromUnits(w.amount), 0), winners: wins.length, listed: b.listed,
+    };
+  }));
 }
 
 /** USDC the escrow holds right now, read from the token contract, not from Lonca's records. */
