@@ -43,6 +43,8 @@ export type Profile = {
   name?: string;
   bio?: string;
   links?: { x?: string; github?: string; site?: string };
+  /** What they're good at; drives "Bounties for you". */
+  skills?: string[];
   /** sha256 of the stored avatar file, so its URL changes when the picture does. */
   avatar?: string;
   updated: string;

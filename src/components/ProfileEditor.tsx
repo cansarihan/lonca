@@ -22,6 +22,7 @@ export function ProfileEditor() {
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [links, setLinks] = useState({ x: "", github: "", site: "" });
+  const [skills, setSkills] = useState("");
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -34,6 +35,7 @@ export function ProfileEditor() {
     setName(p.name ?? "");
     setBio(p.bio ?? "");
     setLinks({ x: p.links?.x ?? "", github: p.links?.github ?? "", site: p.links?.site ?? "" });
+    setSkills((p.skills ?? []).join(", "));
   }, [p]);
 
   if (!w.address) return null;
@@ -49,7 +51,7 @@ export function ProfileEditor() {
     e.preventDefault();
     setBusy(true); setMsg(null);
     try {
-      await w.saveProfile({ name, bio, links, avatar });
+      await w.saveProfile({ name, bio, links, skills: skills.split(",").map((x) => x.trim()).filter(Boolean), avatar });
       setAvatar(undefined);
       setMsg({ ok: true, text: "Profile saved." });
     } catch (err) {
@@ -78,6 +80,8 @@ export function ProfileEditor() {
         <input id="pf-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Ayşe Yılmaz" autoComplete="name" />
         <label htmlFor="pf-bio">Bio <span className="muted">{bio.length}/280</span></label>
         <textarea id="pf-bio" value={bio} maxLength={280} rows={4} onChange={(e) => setBio(e.target.value)} placeholder="What you build, what you're good at, where you are." />
+        <label htmlFor="pf-skills">Skills <span className="muted">up to 8, separated by commas</span></label>
+        <input id="pf-skills" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="TypeScript, Soroban, Spanish, Figma" />
       </section>
 
       <section className="block">

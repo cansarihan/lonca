@@ -90,8 +90,8 @@ type Wallet = {
   signedPost: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
 };
 
-export type MyProfile = { name?: string; bio?: string; links?: { x?: string; github?: string; site?: string }; avatarUrl?: string };
-export type ProfileDraft = { name: string; bio: string; links: { x: string; github: string; site: string }; avatar?: string | null };
+export type MyProfile = { name?: string; bio?: string; links?: { x?: string; github?: string; site?: string }; skills?: string[]; avatarUrl?: string };
+export type ProfileDraft = { name: string; bio: string; links: { x: string; github: string; site: string }; skills: string[]; avatar?: string | null };
 
 const Ctx = createContext<Wallet | null>(null);
 

@@ -13,7 +13,7 @@ export const PROOF_KEY = "lonca:profile";
 const DIR = path.join(process.cwd(), "data", "avatars");
 const MAX_AVATAR = 150_000;
 
-export type ProfileInput = { name?: string; bio?: string; links?: Profile["links"]; avatar?: string | null };
+export type ProfileInput = { name?: string; bio?: string; links?: Profile["links"]; skills?: string[]; avatar?: string | null };
 export class ProfileError extends Error {}
 
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest();
@@ -37,6 +37,7 @@ export function cleanProfile(p: ProfileInput) {
     github: cleanLink(p.links?.github, /^(www\.)?github\.com$/),
     site: cleanLink(p.links?.site),
   };
+  const skills = [...new Set((Array.isArray(p.skills) ? p.skills : []).map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 24)).filter(Boolean))].slice(0, 8);
   let image: Buffer | null | undefined;
   if (p.avatar === null) image = null;
   else if (p.avatar) {
@@ -48,13 +49,13 @@ export function cleanProfile(p: ProfileInput) {
     const ok = magic.startsWith("ffd8ff") || magic.startsWith("89504e47") || (magic.startsWith("52494646") && magic.endsWith("57454250"));
     if (!ok) throw new ProfileError("That file isn't an image.");
   }
-  return { name, bio, links, image };
+  return { name, bio, links, skills, image };
 }
 
 /** What the owner signs: name, bio, links and the picture's hash (or "keep"/"none"). */
 export function profileDigest(c: ReturnType<typeof cleanProfile>) {
   const pic = c.image === undefined ? "keep" : c.image === null ? "none" : sha(c.image).toString("hex");
-  return sha(JSON.stringify({ name: c.name ?? "", bio: c.bio ?? "", links: c.links, pic }));
+  return sha(JSON.stringify({ name: c.name ?? "", bio: c.bio ?? "", links: c.links, skills: c.skills, pic }));
 }
 
 /** The unsigned proof a wallet signs. Never submitted, so the sequence doesn't matter. */
@@ -97,7 +98,7 @@ export async function saveProfile(address: string, input: ProfileInput, signedXd
     avatar = sha(c.image).toString("hex").slice(0, 16);
   }
   const links = Object.fromEntries(Object.entries(c.links).filter(([, v]) => v)) as Profile["links"];
-  const profile: Profile = { name: c.name, bio: c.bio, links: Object.keys(links ?? {}).length ? links : undefined, avatar, updated: new Date().toISOString() };
+  const profile: Profile = { name: c.name, bio: c.bio, links: Object.keys(links ?? {}).length ? links : undefined, skills: c.skills.length ? c.skills : undefined, avatar, updated: new Date().toISOString() };
   await store.setProfile(address, profile);
   return profile;
 }
