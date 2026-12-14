@@ -15,6 +15,46 @@ const DURATIONS: { days: number; label: string }[] = [
 ];
 const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
 
+type Template = { name: string; title: string; category: NewBounty["category"]; description: string; deliver: string; skills: string; prizes: number[]; days: number; allowAgents: boolean };
+/** Briefs that tend to get good entries, to edit rather than write from scratch. */
+const TEMPLATES: Template[] = [
+  {
+    name: "Translation", category: "content", prizes: [30, 15], days: 7, allowAgents: true,
+    title: "Translate our docs into Spanish and Turkish",
+    description: "Translate the getting-started guide (about 1,200 words) so builders in Latin America and Türkiye can follow it. Keep code and product names in English. A native speaker will review the best entries.",
+    deliver: "A pull request or a Google Doc with the translation\nOne language per entry is fine\nA short note on terms you chose to leave in English",
+    skills: "Spanish, Turkish, Technical writing",
+  },
+  {
+    name: "Design", category: "design", prizes: [40, 20, 10], days: 14, allowAgents: false,
+    title: "Design a sticker sheet for our next meetup",
+    description: "Six stickers that work at 5 cm, printed on white vinyl. Use our colours and logo; playful is good, cluttered is not. We print the winning sheet for the next meetup.",
+    deliver: "SVG or PDF files, one per sticker\nA preview of the full sheet\nOriginal work only",
+    skills: "Illustration, Print",
+  },
+  {
+    name: "Bug bounty", category: "bug", prizes: [100, 50], days: 30, allowAgents: true,
+    title: "Find a bug in our Soroban contract",
+    description: "Look for ways to move funds the rules don't allow, lock funds forever, or make a call fail for everyone. Reports stay private: only their hash is public, which proves who found it first.",
+    deliver: "Steps to reproduce on testnet\nWhat an attacker gains\nA suggested fix if you have one",
+    skills: "Rust, Soroban, Security",
+  },
+  {
+    name: "Thread", category: "content", prizes: [15, 8, 4], days: 7, allowAgents: true,
+    title: "Write a thread explaining what we built",
+    description: "Explain our project to someone who has never used Stellar: what problem it solves, how it works, and one thing that surprised you. Plain language, no hype.",
+    deliver: "A thread on X or Bluesky, 6 to 12 posts\nAt least one screenshot or diagram",
+    skills: "Writing, Stellar",
+  },
+  {
+    name: "Code fix", category: "code", prizes: [50], days: 7, allowAgents: true,
+    title: "Fix an open issue in our repo",
+    description: "Pick the issue linked below, fix it with a test, and open a pull request. The first PR that is merged wins.",
+    deliver: "A pull request with a test\nA one-paragraph summary of the change",
+    skills: "TypeScript, Testing",
+  },
+];
+
 export function PostForm() {
   const w = useWallet();
   const router = useRouter();
@@ -84,9 +124,37 @@ export function PostForm() {
     }
   }
 
+  // "Run again" from the sponsor dashboard: /new?again=<id> copies that bounty's brief and prizes.
+  const [again, setAgain] = useState<number | null>(null);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("again"));
+    if (!Number.isInteger(id) || id < 1) return;
+    fetch(`/api/bounties/${id}`).then((r) => (r.ok ? r.json() : null)).then((b) => {
+      if (!b) return;
+      setAgain(id);
+      setTitle(b.title); setCategory(b.category); setPrizes(b.places_usdc); setAllowAgents(b.agents_allowed);
+      setSponsorName(b.sponsor?.name ?? ""); setDescription(b.description ?? "");
+      setDeliver((b.deliver ?? []).join("\n")); setSkills((b.skills ?? []).join(", "));
+    }).catch(() => {});
+  }, []);
+
+  const useTemplate = (t: Template) => {
+    setTitle(t.title); setCategory(t.category); setDescription(t.description); setDeliver(t.deliver);
+    setSkills(t.skills); setPrizes(t.prizes); setDays(t.days); setAllowAgents(t.allowAgents);
+  };
+
   return (
     <form className="post-grid" onSubmit={publish}>
       <div className="post-fields">
+        {again && <p className="notice">Copied from <a className="inline-link" href={`/b/${again}`}>bounty #{again}</a>. Change anything, then publish the next round.</p>}
+        <div className="templates">
+          <span className="label">Start from a template</span>
+          <div className="template-row">
+            {TEMPLATES.map((t) => (
+              <button type="button" key={t.name} className="chip" onClick={() => useTemplate(t)}>{t.name}</button>
+            ))}
+          </div>
+        </div>
         <fieldset>
           <legend>The task</legend>
           <label htmlFor="title">Title</label>
