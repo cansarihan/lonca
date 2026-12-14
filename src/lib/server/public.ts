@@ -1,0 +1,26 @@
+import type { Entry } from "./board";
+import { KIND_SLUG } from "@/lib/format";
+import { Status } from "./lonca";
+
+/** The public JSON shape of a bounty, used by the REST API. */
+export function publicBounty(b: Entry, origin: string) {
+  return {
+    id: b.id,
+    url: `${origin}/b/${b.id}`,
+    title: b.title,
+    category: KIND_SLUG[b.kind],
+    sponsor: { name: b.sponsorName, address: b.sponsor, verified: Boolean(b.verified) },
+    prize_usdc: b.total,
+    places_usdc: b.prizes,
+    escrow: b.escrow,
+    status: b.status === Status.Open ? "open" : b.status === Status.Awarded ? "awarded" : "settled",
+    entries_close: new Date(b.deadline * 1000).toISOString(),
+    winners_by: new Date(b.judgeEnd * 1000).toISOString(),
+    agents_allowed: b.allowAgents,
+    entries: b.submissions,
+    agent_entries: b.agentSubmissions,
+    description: b.meta?.description,
+    deliver: b.meta?.requirements,
+    skills: b.meta?.skills,
+  };
+}
