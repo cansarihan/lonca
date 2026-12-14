@@ -15,10 +15,12 @@
     "test:contract": "cargo test --manifest-path contracts/lonca/Cargo.toml",
     "deploy": "tsx scripts/deploy.ts",
     "e2e": "tsx scripts/e2e.ts",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "test:api": "tsx scripts/api-flow.ts"
   },
   "dependencies": {
     "@cavos/kit": "^0.6.2",
+    "@stellar/freighter-api": "^6.0.1",
     "@stellar/stellar-sdk": "^17.5.0",
     "next": "^15.5.29",
     "react": "^19.3.1",

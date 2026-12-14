@@ -25,6 +25,8 @@ export type SubmissionMeta = {
 type Db = {
   bounties: Record<string, BountyMeta>;
   submissions: Record<string, SubmissionMeta>;
+  /** Accounts that already got test USDC, so the faucet pays each one once. */
+  drips?: Record<string, string>;
 };
 
 const FILE = path.join(process.cwd(), "data", "lonca.json");
@@ -63,5 +65,14 @@ export const store = {
     const db = await load();
     db.submissions[sKey(contract, id, who)] = meta;
     await save(db);
+  },
+  /** Record a faucet payout; false if this account was already paid. */
+  async claimDrip(account: string) {
+    const db = await load();
+    db.drips ??= {};
+    if (db.drips[account]) return false;
+    db.drips[account] = new Date().toISOString();
+    await save(db);
+    return true;
   },
 };
