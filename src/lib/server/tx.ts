@@ -62,7 +62,8 @@ export function cleanBounty(n: NewBounty): NewBounty {
   if (!CATEGORIES.includes(out.category)) throw new TxError("Pick a category.");
   if (out.prizes.length < 1 || out.prizes.length > 5) throw new TxError("Between one and five prize places.");
   if (out.prizes.some((p) => !Number.isFinite(p) || p < 1 || p > 1000)) throw new TxError("Each place pays between 1 and 1,000 USDC.");
-  if (![3, 7, 14, 30].includes(out.days)) throw new TxError("Pick how long entries stay open.");
+  // 10 minutes is for live demos on testnet; real bounties run for days.
+  if (![10, 3 * 1440, 7 * 1440, 14 * 1440, 30 * 1440].includes(Math.round(out.days * 1440))) throw new TxError("Pick how long entries stay open.");
   if (out.brief.sponsorUrl) checkUrl(out.brief.sponsorUrl);
   return out;
 }
@@ -140,7 +141,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
           title: b.title,
           brief: briefHash(b.brief),
           prizes: b.prizes.map((p) => BigInt(Math.round(p * 1e7))),
-          deadline: BigInt(Math.floor(Date.now() / 1000) + b.days * 86_400),
+          deadline: BigInt(Math.floor(Date.now() / 1000) + Math.round(b.days * 86_400)),
           allow_agents: b.allowAgents,
         });
         break;

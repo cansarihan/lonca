@@ -10,7 +10,9 @@ const CATEGORIES: { value: NewBounty["category"]; label: string; hint: string }[
   { value: "code", label: "Code", hint: "Features, fixes, integrations" },
   { value: "bug", label: "Bug bounty", hint: "Reports stay private; only a hash is public" },
 ];
-const DAYS = [3, 7, 14, 30];
+const DURATIONS: { days: number; label: string }[] = [
+  { days: 10 / 1440, label: "10 min (demo)" }, { days: 3, label: "3 days" }, { days: 7, label: "7 days" }, { days: 14, label: "14 days" }, { days: 30, label: "30 days" },
+];
 const RANK = ["1st", "2nd", "3rd", "4th", "5th"];
 
 export function PostForm() {
@@ -29,7 +31,9 @@ export function PostForm() {
   const [error, setError] = useState<string | null>(null);
 
   const total = prizes.reduce((a, p) => a + (Number.isFinite(p) ? p : 0), 0);
-  const closes = new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const closes = days < 1
+    ? new Date(Date.now() + days * 86_400_000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    : new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   async function publish(e: React.FormEvent) {
     e.preventDefault();
@@ -110,9 +114,9 @@ export function PostForm() {
 
           <span className="label">Entries stay open for</span>
           <div className="seg" role="radiogroup" aria-label="Entries stay open for">
-            {DAYS.map((d) => (
-              <button type="button" key={d} role="radio" aria-checked={days === d} className={days === d ? "seg-on" : undefined} onClick={() => setDays(d)}>
-                {d} days
+            {DURATIONS.map((d) => (
+              <button type="button" key={d.label} role="radio" aria-checked={days === d.days} className={days === d.days ? "seg-on" : undefined} onClick={() => setDays(d.days)}>
+                {d.label}
               </button>
             ))}
           </div>
