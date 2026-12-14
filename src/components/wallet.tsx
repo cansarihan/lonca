@@ -86,6 +86,8 @@ type Wallet = {
   signXdr: (xdr: string) => Promise<string>;
   /** Sign and save a profile change. `avatar`: a data URL, null to remove, undefined to keep. */
   saveProfile: (p: ProfileDraft) => Promise<void>;
+  /** Signed write: POST `body` to `path`, sign the proof it returns, POST again with the signature. */
+  signedPost: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
 };
 
 export type MyProfile = { name?: string; bio?: string; links?: { x?: string; github?: string; site?: string }; avatarUrl?: string };
@@ -307,6 +309,11 @@ function Inner({ children }: { children: ReactNode }) {
       if (cavos.isAuthenticated) cavos.logout();
     },
     prepare, run, post, refresh, profile, saveProfile,
+    signedPost: async <T,>(path: string, body: Record<string, unknown>) => {
+      if (!address) throw new Error("Sign in first.");
+      const { xdr } = await api<{ xdr: string }>(path, { ...body, address });
+      return api<T>(path, { ...body, address, signed: await sign(xdr) });
+    },
     signXdr: sign,
     sealKey: async () => {
       if (!address) throw new Error("Sign in first.");

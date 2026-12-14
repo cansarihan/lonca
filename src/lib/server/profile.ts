@@ -58,20 +58,20 @@ export function profileDigest(c: ReturnType<typeof cleanProfile>) {
 }
 
 /** The unsigned proof a wallet signs. Never submitted, so the sequence doesn't matter. */
-export function proofTx(address: string, digest: Buffer) {
+export function proofTx(address: string, digest: Buffer, purpose = PROOF_KEY) {
   return new TransactionBuilder(new Account(address, "0"), { fee: "100", networkPassphrase: Networks.TESTNET })
-    .addOperation(Operation.manageData({ name: PROOF_KEY, value: digest }))
+    .addOperation(Operation.manageData({ name: purpose, value: digest }))
     .setTimeout(300)
     .build();
 }
 
 /** Check a signed proof: right account, one manageData op carrying this digest, still in its time window. */
-export function verifyProof(xdr: string, address: string, digest: Buffer) {
+export function verifyProof(xdr: string, address: string, digest: Buffer, purpose = PROOF_KEY) {
   let tx: Transaction;
   try { tx = TransactionBuilder.fromXDR(xdr, Networks.TESTNET) as Transaction; } catch { throw new ProfileError("The signature couldn't be read."); }
   const op = tx.operations[0];
   const now = Date.now() / 1000;
-  if (tx.source !== address || tx.operations.length !== 1 || op.type !== "manageData" || op.name !== PROOF_KEY
+  if (tx.source !== address || tx.operations.length !== 1 || op.type !== "manageData" || op.name !== purpose
     || !op.value || !Buffer.from(op.value).equals(digest)) throw new ProfileError("The signed change doesn't match what was sent.");
   if (!tx.timeBounds || Number(tx.timeBounds.maxTime) < now || Number(tx.timeBounds.minTime) > now + 60) throw new ProfileError("That signature has expired. Save again.");
   const kp = Keypair.fromPublicKey(address);
