@@ -105,6 +105,12 @@ impl T {
     fn at(&self, t: u64) {
         self.env.ledger().set_timestamp(t);
     }
+    /// Pays every entry what it is owed after the bounty closes, as the platform does.
+    fn claim_all(&self, id: u64) {
+        for a in self.lonca.bounty(&id).submitters.iter() {
+            self.lonca.claim(&id, &a);
+        }
+    }
     fn bal(&self, a: &Address) -> i128 {
         self.token.balance(a)
     }
@@ -145,6 +151,7 @@ fn award_pays_winners_in_order_and_refunds_bonds() {
     assert_eq!(t.bal(&t.lonca.address), 3 * BOND);
     t.at(DEADLINE);
     t.lonca.award(&id, &vec![&t.env, b.clone(), a.clone(), c.clone()]);
+    t.claim_all(id);
 
     assert_eq!(t.bal(&b), 5 * UNIT + net(300));
     assert_eq!(t.bal(&a), 5 * UNIT + net(200));
@@ -164,6 +171,7 @@ fn unused_prizes_return_to_the_sponsor() {
     t.submit(id, &a, false);
     t.at(DEADLINE + 1);
     t.lonca.award(&id, &vec![&t.env, a.clone()]);
+    t.claim_all(id);
     assert_eq!(t.bal(&a), 5 * UNIT + net(300));
     assert_eq!(t.bal(&t.sponsor), 400 * UNIT + net(200) + net(100));
 }
@@ -188,6 +196,7 @@ fn ghosting_sponsor_cannot_keep_the_prize() {
     // After it, anyone can: the prize splits between the two valid submissions.
     t.at(DEADLINE + WINDOW);
     t.lonca.settle(&id);
+    t.claim_all(id);
     let total = net(300) + net(200) + net(100);
     assert_eq!(t.bal(&a), 5 * UNIT + total / 2);
     assert_eq!(t.bal(&b), 5 * UNIT + total / 2);
@@ -205,6 +214,7 @@ fn settle_without_valid_submissions_refunds_the_sponsor() {
     let id = t.open(&[100], false);
     t.at(DEADLINE + WINDOW);
     t.lonca.settle(&id);
+    t.claim_all(id);
     assert_eq!(t.bal(&t.sponsor), 900 * UNIT + net(100));
 }
 
@@ -311,6 +321,7 @@ fn team_prize_splits_by_shares_and_each_member_gets_a_badge() {
     t.lonca.submit(&id, &lead, &BytesN::from_array(&t.env, &[1; 32]), &false, &team);
     t.at(DEADLINE);
     t.lonca.award(&id, &vec![&t.env, lead.clone()]);
+    t.claim_all(id);
     let won = net(100);
     assert_eq!(t.bal(&m1), won * 3_000 / 10_000);
     assert_eq!(t.bal(&m2), won - won * 5_000 / 10_000 - won * 3_000 / 10_000);
@@ -347,6 +358,7 @@ fn appeal_blocks_awards_until_the_arbiter_overturns() {
     assert_eq!(t.lonca.bounty(&id).disputes, 0);
 
     t.lonca.award(&id, &vec![&t.env, a.clone(), b.clone()]);
+    t.claim_all(id);
     assert_eq!(t.bal(&a), 5 * UNIT + net(300));
     assert_eq!(t.bal(&b), 5 * UNIT + net(100));
     assert_eq!(t.bal(&t.treasury), 0);
@@ -364,6 +376,7 @@ fn unanswered_appeal_lets_the_rejection_stand_at_settle() {
     t.lonca.dispute(&id, &a);
     t.at(DEADLINE + WINDOW);
     t.lonca.settle(&id);
+    t.claim_all(id);
     assert_eq!(t.bal(&b), 5 * UNIT + net(100));
     assert_eq!(t.bal(&a), 4 * UNIT);
     assert_eq!(t.bal(&t.treasury), BOND);
@@ -378,6 +391,7 @@ fn winner_badge_reads_like_a_token_but_cannot_move() {
     t.submit(id, &a, false);
     t.at(DEADLINE);
     t.lonca.award(&id, &vec![&t.env, a.clone()]);
+    t.claim_all(id);
     assert_eq!(t.lonca.symbol(), String::from_str(&t.env, "LWIN"));
     assert_eq!(t.lonca.decimals(), 0);
     assert_eq!(t.lonca.balance(&a), 1);
@@ -434,4 +448,64 @@ fn sponsor_can_extend_only_while_nobody_has_entered() {
     let a = t.hunter();
     t.submit(id, &a, false);
     assert_eq!(t.lonca.try_extend(&id, &(later + 86_400)), Err(Ok(Error::HasEntries.into())));
+}
+
+#[test]
+fn bug_tiers_pay_only_the_tiers_found() {
+    let t = setup();
+    // Critical, high, medium.
+    let id = t.open(&[400, 200, 100], true);
+    let (a, b) = (t.hunter(), t.hunter());
+    t.submit(id, &a, false);
+    t.submit(id, &b, false);
+    t.at(DEADLINE);
+    // Same place twice, or a place that doesn't exist: refused.
+    assert_eq!(t.lonca.try_award_places(&id, &vec![&t.env, 2u32, 2u32], &vec![&t.env, a.clone(), b.clone()]), Err(Ok(Error::BadWinners.into())));
+    assert_eq!(t.lonca.try_award_places(&id, &vec![&t.env, 3u32], &vec![&t.env, a.clone()]), Err(Ok(Error::BadWinners.into())));
+    // One high and one medium finding; nothing critical.
+    t.lonca.award_places(&id, &vec![&t.env, 1u32, 2u32], &vec![&t.env, a.clone(), b.clone()]);
+    t.claim_all(id);
+    assert_eq!(t.bal(&a), 5 * UNIT + net(200));
+    assert_eq!(t.bal(&b), 5 * UNIT + net(100));
+    assert_eq!(t.bal(&t.sponsor), 300 * UNIT + net(400));
+    assert_eq!(t.lonca.wins(&a), vec![&t.env, Win { bounty: id, rank: 2, amount: net(200) }]);
+    // Each entry is paid once.
+    assert_eq!(t.lonca.try_claim(&id, &a), Err(Ok(Error::Claimed.into())));
+}
+
+/// The network caps a transaction's events at 16 KB. Award and settle must stay under it at
+/// the limits: three places won by five-person teams, and forty entries splitting a settle.
+#[test]
+fn payouts_fit_the_network_limits_at_full_size() {
+    let t = setup();
+    let id = t.open(&[100, 90, 80], true);
+    let mut leads = Vec::new(&t.env);
+    for _ in 0..3 {
+        let lead = t.hunter();
+        let mut team = vec![&t.env, Share { to: lead.clone(), bps: 6_000 }];
+        for _ in 0..4 {
+            team.push_back(Share { to: Address::generate(&t.env), bps: 1_000 });
+        }
+        t.lonca.submit(&id, &lead, &BytesN::from_array(&t.env, &[1; 32]), &false, &team);
+        leads.push_back(lead);
+    }
+    for _ in 0..37 {
+        let h = t.hunter();
+        t.submit(id, &h, false);
+    }
+    t.at(DEADLINE);
+    t.lonca.award(&id, &leads);
+    t.claim_all(id);
+    assert_eq!(t.bal(&t.lonca.address), 0);
+
+    let t = setup();
+    let id = t.open(&[100, 90, 80], true);
+    for _ in 0..MAX_SUBMISSIONS {
+        let h = t.hunter();
+        t.submit(id, &h, false);
+    }
+    t.at(DEADLINE + WINDOW);
+    t.lonca.settle(&id);
+    t.claim_all(id);
+    assert!(t.bal(&t.lonca.address) < 40);
 }

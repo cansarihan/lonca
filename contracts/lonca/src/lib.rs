@@ -10,6 +10,8 @@
 //! 3. The sponsor picks winners after the deadline. If they have not by the end of the
 //!    judging window, anyone can settle: the prize is split equally between the
 //!    submissions the sponsor did not reject, or returned to the sponsor if there are none.
+//!    Bonds and equal shares are paid per entry by `claim`, which anyone can call, so no
+//!    payout ever needs a transaction too large for the network.
 //! 4. Each submission records a hash and the ledger time it landed (priority proof for
 //!    bug reports) and posts a refundable bond, forfeited to the treasury only if the
 //!    sponsor rejects it as spam and the rejection stands.
@@ -64,7 +66,9 @@ mod tw {
 /// Most submissions one bounty accepts: settling refunds every bond in one transaction,
 /// so this bounds that transaction's cost.
 pub const MAX_SUBMISSIONS: u32 = 40;
-pub const MAX_PRIZES: u32 = 5;
+/// Releasing a milestone emits large Trustless Work events; three fit in one transaction's
+/// event budget with room to spare, four do not.
+pub const MAX_PRIZES: u32 = 3;
 pub const MAX_TEAM: u32 = 5;
 const BPS: u32 = 10_000;
 
@@ -97,6 +101,7 @@ pub enum Error {
     NonTransferable = 20,
     CannotWithdraw = 21,
     HasEntries = 22,
+    Claimed = 23,
 }
 
 #[contracttype]
@@ -177,6 +182,8 @@ pub struct Bounty {
     pub fiat: bool,
     /// Appeals waiting for the arbiter.
     pub disputes: u32,
+    /// After `settle`: each valid entry's equal share, collected with `claim`.
+    pub share: i128,
 }
 
 #[contracttype]
@@ -193,6 +200,11 @@ pub struct Submission {
     pub appealed: bool,
     /// Empty for a solo entry.
     pub team: Vec<Share>,
+    /// The bond (and any settle share) has been paid out by `claim`.
+    pub claimed: bool,
+    /// Set by `award`: the place won (1-based, 0 for none) and what it pays, collected with `claim`.
+    pub rank: u32,
+    pub prize: i128,
 }
 
 #[contracttype]
@@ -252,6 +264,15 @@ pub struct Resolved {
     pub id: u64,
     pub submitter: Address,
     pub overturned: bool,
+}
+
+#[contractevent(topics = ["lonca", "claimed"])]
+pub struct Claimed {
+    #[topic]
+    pub id: u64,
+    pub submitter: Address,
+    /// The bond went to the treasury because the spam mark stood.
+    pub forfeited: bool,
 }
 
 #[contractevent(topics = ["lonca", "withdrawn"])]
@@ -397,6 +418,7 @@ impl Lonca {
             submitters: Vec::new(&env),
             fiat: quote.is_some(),
             disputes: 0,
+            share: 0,
         };
         save_bounty(&env, id, &bounty);
         if let Some(q) = quote {
@@ -442,12 +464,41 @@ impl Lonca {
             disputed: false,
             appealed: false,
             team,
+            claimed: false,
+            rank: 0,
+            prize: 0,
         };
         env.storage().persistent().set(&key, &sub);
         bump(&env, &key);
         b.submitters.push_back(submitter.clone());
         save_bounty(&env, id, &b);
         Submitted { id, submitter, hash, agent }.publish(&env);
+    }
+
+    /// After a bounty closes, pays one entry what it is owed: its bond back (or to the treasury
+    /// if the spam mark stood), and its prize if it won a place, or its equal share on a settled bounty. Anyone may call it;
+    /// the money only ever goes to the entrant, their team, or the treasury.
+    pub fn claim(env: Env, id: u64, submitter: Address) {
+        let cfg = config(&env);
+        let b = bounty(&env, id);
+        if b.status == Status::Open {
+            panic_with_error!(&env, Error::TooEarly);
+        }
+        let key = Key::Sub(id, submitter.clone());
+        let mut sub = submission(&env, id, &submitter).unwrap_or_else(|| panic_with_error!(&env, Error::NotSubmitted));
+        if sub.claimed {
+            panic_with_error!(&env, Error::Claimed);
+        }
+        sub.claimed = true;
+        env.storage().persistent().set(&key, &sub);
+        bump(&env, &key);
+        transfer_out(&env, if sub.rejected { &cfg.treasury } else { &submitter }, cfg.bond);
+        if sub.prize > 0 {
+            pay_entry(&env, id, &submitter, sub.rank, sub.prize);
+        } else if b.status == Status::Settled && !sub.rejected && b.share > 0 {
+            pay_entry(&env, id, &submitter, 0, b.share);
+        }
+        Claimed { id, submitter, forfeited: sub.rejected }.publish(&env);
     }
 
     /// The entrant takes their entry back before the deadline and gets the bond back.
@@ -569,44 +620,18 @@ impl Lonca {
 
     /// Sponsor picks winners in prize order. Unused prizes return to the sponsor.
     pub fn award(env: Env, id: u64, winners: Vec<Address>) {
-        let mut b = bounty(&env, id);
-        b.sponsor.require_auth();
-        if b.status != Status::Open {
-            panic_with_error!(&env, Error::Settled);
+        let mut places = Vec::new(&env);
+        for i in 0..winners.len() {
+            places.push_back(i);
         }
-        if env.ledger().timestamp() < b.deadline {
-            panic_with_error!(&env, Error::TooEarly);
-        }
-        if b.disputes > 0 {
-            panic_with_error!(&env, Error::DisputeOpen);
-        }
-        if winners.is_empty() || winners.len() > b.prizes.len() {
-            panic_with_error!(&env, Error::BadWinners);
-        }
-        for (i, w) in winners.iter().enumerate() {
-            for v in winners.iter().skip(i + 1) {
-                if v == w {
-                    panic_with_error!(&env, Error::BadWinners);
-                }
-            }
-            match submission(&env, id, &w) {
-                Some(s) if !s.rejected => {}
-                _ => panic_with_error!(&env, Error::BadWinners),
-            }
-        }
+        award_at(&env, id, places, winners);
+    }
 
-        for i in 0..b.prizes.len() {
-            let got = release(&env, &b, i);
-            if let Some(w) = winners.get(i) {
-                pay_entry(&env, id, &w, i + 1, got);
-            } else {
-                transfer_out(&env, &b.sponsor, got);
-            }
-        }
-        refund_bonds(&env, id, &b);
-        b.status = Status::Awarded;
-        save_bounty(&env, id, &b);
-        Closed { id, status: Status::Awarded }.publish(&env);
+    /// Like `award`, but each winner names the place they win, so places can be skipped:
+    /// a bug bounty's tiers (critical, high, medium, low) pay only the tiers found.
+    /// Places nobody wins return to the sponsor.
+    pub fn award_places(env: Env, id: u64, places: Vec<u32>, winners: Vec<Address>) {
+        award_at(&env, id, places, winners);
     }
 
     /// Anyone can call once the judging window has passed without an award.
@@ -645,17 +670,15 @@ impl Lonca {
         if valid.is_empty() {
             transfer_out(&env, &b.sponsor, total);
         } else {
+            // Shares are collected per entry with `claim`, so a bounty with many entries
+            // never needs one transaction too large for the network to accept.
             let n = valid.len() as i128;
-            let share = total / n;
-            let dust = total - share * n;
-            for a in valid.iter() {
-                pay_entry(&env, id, &a, 0, share);
-            }
+            b.share = total / n;
+            let dust = total - b.share * n;
             if dust > 0 {
                 transfer_out(&env, &b.sponsor, dust);
             }
         }
-        refund_bonds(&env, id, &b);
         b.status = Status::Settled;
         save_bounty(&env, id, &b);
         Closed { id, status: Status::Settled }.publish(&env);
@@ -846,15 +869,59 @@ fn pay(env: &Env, id: u64, to: &Address, rank: u32, amount: i128) {
     Mint { to: to.clone(), amount: 1 }.publish(env);
 }
 
-/// Bonds come back to every entry whose rejection didn't stand; the rest go to the treasury.
-fn refund_bonds(env: &Env, id: u64, b: &Bounty) {
-    let cfg = config(env);
-    for a in b.submitters.iter() {
-        if let Some(s) = submission(env, id, &a) {
-            transfer_out(env, if s.rejected { &cfg.treasury } else { &a }, cfg.bond);
+fn award_at(env: &Env, id: u64, places: Vec<u32>, winners: Vec<Address>) {
+    let mut b = bounty(env, id);
+    b.sponsor.require_auth();
+    if b.status != Status::Open {
+        panic_with_error!(env, Error::Settled);
+    }
+    if env.ledger().timestamp() < b.deadline {
+        panic_with_error!(env, Error::TooEarly);
+    }
+    if b.disputes > 0 {
+        panic_with_error!(env, Error::DisputeOpen);
+    }
+    if winners.is_empty() || winners.len() > b.prizes.len() || places.len() != winners.len() {
+        panic_with_error!(env, Error::BadWinners);
+    }
+    for (i, w) in winners.iter().enumerate() {
+        let place = places.get(i as u32).unwrap();
+        if place >= b.prizes.len() {
+            panic_with_error!(env, Error::BadWinners);
+        }
+        for (j, v) in winners.iter().enumerate().skip(i + 1) {
+            if v == w || places.get(j as u32).unwrap() == place {
+                panic_with_error!(env, Error::BadWinners);
+            }
+        }
+        match submission(env, id, &w) {
+            Some(s) if !s.rejected => {}
+            _ => panic_with_error!(env, Error::BadWinners),
         }
     }
+
+    // The escrow is emptied here; each winner is paid by `claim`, so a team prize split
+    // five ways never makes this one transaction too large for the network.
+    for i in 0..b.prizes.len() {
+        let got = release(env, &b, i);
+        match places.first_index_of(i) {
+            Some(j) => {
+                let w = winners.get(j).unwrap();
+                let key = Key::Sub(id, w.clone());
+                let mut sub = submission(env, id, &w).unwrap();
+                sub.rank = i + 1;
+                sub.prize = got;
+                env.storage().persistent().set(&key, &sub);
+                bump(env, &key);
+            }
+            None => transfer_out(env, &b.sponsor, got),
+        }
+    }
+    b.status = Status::Awarded;
+    save_bounty(env, id, &b);
+    Closed { id, status: Status::Awarded }.publish(env);
 }
+
 
 #[cfg(test)]
 mod test;
