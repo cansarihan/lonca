@@ -12,13 +12,47 @@
 //!    submissions the sponsor did not reject, or returned to the sponsor if there are none.
 //! 4. Each submission records a hash and the ledger time it landed (priority proof for
 //!    bug reports) and posts a refundable bond, forfeited to the treasury only if the
-//!    sponsor rejects it as spam.
+//!    sponsor rejects it as spam and the rejection stands.
+//! 5. A rejected entrant can appeal once to a neutral arbiter. No award can happen while
+//!    an appeal is open; one still open when the judging window ends lets the rejection
+//!    stand, so an absent arbiter can never lock the prize.
+//! 6. A prize may be set in a local currency: the contract reads Reflector's forex feed
+//!    on chain and locks the USDC equivalent, refusing prices older than the configured age.
+//! 7. A team entry names its members and shares up front; a prize it wins is split by
+//!    those shares in the same call.
+//! 8. Every win is also a non-transferable badge: this contract answers SEP-41 reads
+//!    (name, symbol, decimals, balance) so wallets can show it, and refuses transfers.
 #![no_std]
 
 use soroban_sdk::{
     contract, contracterror, contractevent, ContractExecutable, contractimpl, contracttype, panic_with_error,
-    token::TokenClient, Address, BytesN, Env, String, Vec,
+    token::TokenClient, Address, BytesN, Env, String, Symbol, Vec,
 };
+
+/// Reflector's SEP-40 oracle interface, the parts Lonca reads.
+pub mod reflector {
+    use soroban_sdk::{contractclient, contracttype, Address, Env, Symbol};
+
+    #[contracttype]
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub enum Asset {
+        Stellar(Address),
+        Other(Symbol),
+    }
+
+    #[contracttype]
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub struct PriceData {
+        pub price: i128,
+        pub timestamp: u64,
+    }
+
+    #[contractclient(name = "OracleClient")]
+    pub trait Oracle {
+        fn lastprice(env: Env, asset: Asset) -> Option<PriceData>;
+        fn decimals(env: Env) -> u32;
+    }
+}
 
 mod tw {
     soroban_sdk::contractimport!(file = "vendor/tw_escrow.wasm");
@@ -28,6 +62,9 @@ mod tw {
 /// so this bounds that transaction's cost.
 pub const MAX_SUBMISSIONS: u32 = 40;
 pub const MAX_PRIZES: u32 = 5;
+pub const MAX_TEAM: u32 = 5;
+const BPS: u32 = 10_000;
+
 const TTL_THRESHOLD: u32 = 17_280 * 30; // ~30 days of ledgers
 const TTL_EXTEND: u32 = 17_280 * 120; // ~120 days
 
@@ -47,6 +84,14 @@ pub enum Error {
     TooEarly = 10,
     BadWinners = 11,
     Settled = 12,
+    NoPrice = 13,
+    StalePrice = 14,
+    NotRejected = 15,
+    AlreadyAppealed = 16,
+    DisputeOpen = 17,
+    NotDisputed = 18,
+    BadTeam = 19,
+    NonTransferable = 20,
 }
 
 #[contracttype]
@@ -59,6 +104,34 @@ pub struct Config {
     pub treasury: Address,
     pub bond: i128,
     pub judge_window: u64,
+    /// Rules on appeals against a rejection.
+    pub arbiter: Address,
+    /// Reflector forex oracle (base USD).
+    pub oracle: Address,
+    /// Oldest oracle price, in seconds, a local-currency prize may be priced from.
+    pub max_price_age: u64,
+}
+
+/// A prize set in a local currency and the Reflector price it was locked at.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FiatQuote {
+    pub currency: Symbol,
+    /// The prizes as the sponsor set them, in the currency's units (7 decimals).
+    pub local: Vec<i128>,
+    /// USD per unit, scaled by 10^decimals.
+    pub price: i128,
+    pub decimals: u32,
+    pub at: u64,
+}
+
+/// One member of a team entry and their share of any prize it wins.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Share {
+    pub to: Address,
+    /// Basis points; a team's shares add up to 10,000.
+    pub bps: u32,
 }
 
 #[contracttype]
@@ -95,6 +168,10 @@ pub struct Bounty {
     pub allow_agents: bool,
     pub status: Status,
     pub submitters: Vec<Address>,
+    /// True when the prize was set in a local currency; the quote is under `quote(id)`.
+    pub fiat: bool,
+    /// Appeals waiting for the arbiter.
+    pub disputes: u32,
 }
 
 #[contracttype]
@@ -105,6 +182,12 @@ pub struct Submission {
     pub ledger: u32,
     pub agent: bool,
     pub rejected: bool,
+    /// An appeal is waiting for the arbiter.
+    pub disputed: bool,
+    /// The entrant has used their one appeal.
+    pub appealed: bool,
+    /// Empty for a solo entry.
+    pub team: Vec<Share>,
 }
 
 #[contracttype]
@@ -123,6 +206,7 @@ enum Key {
     Bounty(u64),
     Sub(u64, Address),
     Wins(Address),
+    Quote(u64),
 }
 
 #[contractevent(topics = ["lonca", "created"])]
@@ -148,6 +232,29 @@ pub struct Rejected {
     #[topic]
     pub id: u64,
     pub submitter: Address,
+}
+
+#[contractevent(topics = ["lonca", "disputed"])]
+pub struct Disputed {
+    #[topic]
+    pub id: u64,
+    pub submitter: Address,
+}
+
+#[contractevent(topics = ["lonca", "resolved"])]
+pub struct Resolved {
+    #[topic]
+    pub id: u64,
+    pub submitter: Address,
+    pub overturned: bool,
+}
+
+/// SEP-41 mint event for the winner badge.
+#[contractevent(topics = ["mint"], data_format = "single-value")]
+pub struct Mint {
+    #[topic]
+    pub to: Address,
+    pub amount: i128,
 }
 
 #[contractevent(topics = ["lonca", "paid"])]
@@ -185,12 +292,30 @@ impl Lonca {
         prizes: Vec<i128>,
         deadline: u64,
         allow_agents: bool,
+        currency: Option<Symbol>,
     ) -> u64 {
         sponsor.require_auth();
         let cfg = config(&env);
         if prizes.is_empty() || prizes.len() > MAX_PRIZES || prizes.iter().any(|p| p <= 0) {
             panic_with_error!(&env, Error::BadPrizes);
         }
+        // A local-currency prize is converted here, at Reflector's price, never off chain.
+        let (prizes, quote) = match currency {
+            None => (prizes, None),
+            Some(cur) => {
+                let q = price(&env, &cfg, cur);
+                let scale = 10i128.pow(q.decimals);
+                let mut usdc = Vec::new(&env);
+                for p in prizes.iter() {
+                    let v = p * q.price / scale;
+                    if v <= 0 {
+                        panic_with_error!(&env, Error::BadPrizes);
+                    }
+                    usdc.push_back(v);
+                }
+                (usdc, Some(FiatQuote { local: prizes, ..q }))
+            }
+        };
         if deadline <= env.ledger().timestamp() {
             panic_with_error!(&env, Error::BadDeadline);
         }
@@ -251,15 +376,23 @@ impl Lonca {
             allow_agents,
             status: Status::Open,
             submitters: Vec::new(&env),
+            fiat: quote.is_some(),
+            disputes: 0,
         };
         save_bounty(&env, id, &bounty);
+        if let Some(q) = quote {
+            let key = Key::Quote(id);
+            env.storage().persistent().set(&key, &q);
+            bump(&env, &key);
+        }
         Created { id, sponsor, escrow, total }.publish(&env);
         id
     }
 
     /// Records a submission's hash and landing time and takes the bond.
-    pub fn submit(env: Env, id: u64, submitter: Address, hash: BytesN<32>, agent: bool) {
+    pub fn submit(env: Env, id: u64, submitter: Address, hash: BytesN<32>, agent: bool, team: Vec<Share>) {
         submitter.require_auth();
+        check_team(&env, &team);
         let cfg = config(&env);
         let mut b = bounty(&env, id);
         if b.status != Status::Open || env.ledger().timestamp() >= b.deadline {
@@ -287,6 +420,9 @@ impl Lonca {
             ledger: env.ledger().sequence(),
             agent,
             rejected: false,
+            disputed: false,
+            appealed: false,
+            team,
         };
         env.storage().persistent().set(&key, &sub);
         bump(&env, &key);
@@ -295,10 +431,9 @@ impl Lonca {
         Submitted { id, submitter, hash, agent }.publish(&env);
     }
 
-    /// Sponsor marks a submission as spam; its bond goes to the treasury, not the sponsor,
-    /// so rejecting is never profitable.
+    /// Sponsor marks a submission as spam. If the rejection stands, its bond goes to the
+    /// treasury when the bounty closes, not to the sponsor, so rejecting is never profitable.
     pub fn reject(env: Env, id: u64, submitter: Address) {
-        let cfg = config(&env);
         let b = bounty(&env, id);
         b.sponsor.require_auth();
         if b.status != Status::Open {
@@ -315,10 +450,53 @@ impl Lonca {
         }
         sub.rejected = true;
         env.storage().persistent().set(&key, &sub);
-        if cfg.bond > 0 {
-            TokenClient::new(&env, &cfg.token).transfer(&env.current_contract_address(), &cfg.treasury, &cfg.bond);
-        }
         Rejected { id, submitter }.publish(&env);
+    }
+
+    /// A rejected entrant appeals, once, before the judging window ends.
+    pub fn dispute(env: Env, id: u64, submitter: Address) {
+        submitter.require_auth();
+        let mut b = bounty(&env, id);
+        if b.status != Status::Open || env.ledger().timestamp() >= b.judge_end {
+            panic_with_error!(&env, Error::Settled);
+        }
+        let key = Key::Sub(id, submitter.clone());
+        let mut sub = submission(&env, id, &submitter).unwrap_or_else(|| panic_with_error!(&env, Error::NotSubmitted));
+        if !sub.rejected {
+            panic_with_error!(&env, Error::NotRejected);
+        }
+        if sub.appealed {
+            panic_with_error!(&env, Error::AlreadyAppealed);
+        }
+        sub.disputed = true;
+        sub.appealed = true;
+        env.storage().persistent().set(&key, &sub);
+        b.disputes += 1;
+        save_bounty(&env, id, &b);
+        Disputed { id, submitter }.publish(&env);
+    }
+
+    /// The arbiter rules on an appeal. Overturning restores the entry: it can win and
+    /// its bond comes back.
+    pub fn resolve(env: Env, id: u64, submitter: Address, overturn: bool) {
+        config(&env).arbiter.require_auth();
+        let mut b = bounty(&env, id);
+        if b.status != Status::Open {
+            panic_with_error!(&env, Error::Settled);
+        }
+        let key = Key::Sub(id, submitter.clone());
+        let mut sub = submission(&env, id, &submitter).unwrap_or_else(|| panic_with_error!(&env, Error::NotSubmitted));
+        if !sub.disputed {
+            panic_with_error!(&env, Error::NotDisputed);
+        }
+        sub.disputed = false;
+        if overturn {
+            sub.rejected = false;
+        }
+        env.storage().persistent().set(&key, &sub);
+        b.disputes -= 1;
+        save_bounty(&env, id, &b);
+        Resolved { id, submitter, overturned: overturn }.publish(&env);
     }
 
     /// Sponsor picks winners in prize order. Unused prizes return to the sponsor.
@@ -330,6 +508,9 @@ impl Lonca {
         }
         if env.ledger().timestamp() < b.deadline {
             panic_with_error!(&env, Error::TooEarly);
+        }
+        if b.disputes > 0 {
+            panic_with_error!(&env, Error::DisputeOpen);
         }
         if winners.is_empty() || winners.len() > b.prizes.len() {
             panic_with_error!(&env, Error::BadWinners);
@@ -349,7 +530,7 @@ impl Lonca {
         for i in 0..b.prizes.len() {
             let got = release(&env, &b, i);
             if let Some(w) = winners.get(i) {
-                pay(&env, id, &w, i + 1, got);
+                pay_entry(&env, id, &w, i + 1, got);
             } else {
                 transfer_out(&env, &b.sponsor, got);
             }
@@ -368,6 +549,18 @@ impl Lonca {
         }
         if env.ledger().timestamp() < b.judge_end {
             panic_with_error!(&env, Error::TooEarly);
+        }
+        // Appeals the arbiter never ruled on: the rejection stands.
+        if b.disputes > 0 {
+            for a in b.submitters.iter() {
+                if let Some(mut s) = submission(&env, id, &a) {
+                    if s.disputed {
+                        s.disputed = false;
+                        env.storage().persistent().set(&Key::Sub(id, a.clone()), &s);
+                    }
+                }
+            }
+            b.disputes = 0;
         }
         let mut valid = Vec::new(&env);
         for a in b.submitters.iter() {
@@ -388,7 +581,7 @@ impl Lonca {
             let share = total / n;
             let dust = total - share * n;
             for a in valid.iter() {
-                pay(&env, id, &a, 0, share);
+                pay_entry(&env, id, &a, 0, share);
             }
             if dust > 0 {
                 transfer_out(&env, &b.sponsor, dust);
@@ -408,6 +601,11 @@ impl Lonca {
         submission(&env, id, &submitter)
     }
 
+    /// The local-currency quote a prize was locked at, if it was set in one.
+    pub fn quote(env: Env, id: u64) -> Option<FiatQuote> {
+        env.storage().persistent().get(&Key::Quote(id))
+    }
+
     pub fn wins(env: Env, of: Address) -> Vec<Win> {
         env.storage().persistent().get(&Key::Wins(of)).unwrap_or(Vec::new(&env))
     }
@@ -419,7 +617,88 @@ impl Lonca {
     pub fn count(env: Env) -> u64 {
         env.storage().instance().get::<_, u64>(&Key::NextId).unwrap_or(1) - 1
     }
+
+    // Winner badge: a SEP-41 read surface over the wins record, so a wallet that adds
+    // this contract as a token shows how many bounties an address has won.
+
+    pub fn name(env: Env) -> String {
+        String::from_str(&env, "Lonca winner")
+    }
+
+    pub fn symbol(env: Env) -> String {
+        String::from_str(&env, "LWIN")
+    }
+
+    pub fn decimals(_env: Env) -> u32 {
+        0
+    }
+
+    pub fn balance(env: Env, id: Address) -> i128 {
+        Self::wins(env, id).len() as i128
+    }
+
+    pub fn allowance(_env: Env, _from: Address, _spender: Address) -> i128 {
+        0
+    }
+
+    pub fn transfer(env: Env, _from: Address, _to: Address, _amount: i128) {
+        panic_with_error!(&env, Error::NonTransferable)
+    }
+
+    pub fn transfer_from(env: Env, _spender: Address, _from: Address, _to: Address, _amount: i128) {
+        panic_with_error!(&env, Error::NonTransferable)
+    }
+
+    pub fn approve(env: Env, _from: Address, _spender: Address, _amount: i128, _expiration_ledger: u32) {
+        panic_with_error!(&env, Error::NonTransferable)
+    }
+
+    pub fn burn(env: Env, _from: Address, _amount: i128) {
+        panic_with_error!(&env, Error::NonTransferable)
+    }
+
+    pub fn burn_from(env: Env, _spender: Address, _from: Address, _amount: i128) {
+        panic_with_error!(&env, Error::NonTransferable)
+    }
 }
+
+/// Reflector's latest price for a currency, refused when missing or too old.
+fn price(env: &Env, cfg: &Config, currency: Symbol) -> FiatQuote {
+    let oracle = reflector::OracleClient::new(env, &cfg.oracle);
+    let p = oracle
+        .lastprice(&reflector::Asset::Other(currency.clone()))
+        .unwrap_or_else(|| panic_with_error!(env, Error::NoPrice));
+    let now = env.ledger().timestamp();
+    if p.price <= 0 || p.timestamp > now + 60 || now - p.timestamp.min(now) > cfg.max_price_age {
+        panic_with_error!(env, Error::StalePrice);
+    }
+    FiatQuote { currency, local: Vec::new(env), price: p.price, decimals: oracle.decimals(), at: p.timestamp }
+}
+
+fn check_team(env: &Env, team: &Vec<Share>) {
+    if team.is_empty() {
+        return;
+    }
+    if team.len() > MAX_TEAM {
+        panic_with_error!(env, Error::BadTeam);
+    }
+    let mut sum: u32 = 0;
+    for (i, s) in team.iter().enumerate() {
+        if s.bps == 0 || s.bps > BPS {
+            panic_with_error!(env, Error::BadTeam);
+        }
+        sum += s.bps;
+        for t in team.iter().skip(i + 1) {
+            if t.to == s.to {
+                panic_with_error!(env, Error::BadTeam);
+            }
+        }
+    }
+    if sum != BPS {
+        panic_with_error!(env, Error::BadTeam);
+    }
+}
+
 
 fn config(env: &Env) -> Config {
     env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
@@ -474,6 +753,20 @@ fn transfer_out(env: &Env, to: &Address, amount: i128) {
     }
 }
 
+/// Pays an entry's prize: to the entrant, or split by the team's shares.
+fn pay_entry(env: &Env, id: u64, entrant: &Address, rank: u32, amount: i128) {
+    let team = submission(env, id, entrant).map(|s| s.team).unwrap_or(Vec::new(env));
+    if team.is_empty() {
+        return pay(env, id, entrant, rank, amount);
+    }
+    let mut left = amount;
+    for (i, s) in team.iter().enumerate() {
+        let part = if i as u32 + 1 == team.len() { left } else { amount * s.bps as i128 / BPS as i128 };
+        left -= part;
+        pay(env, id, &s.to, rank, part);
+    }
+}
+
 fn pay(env: &Env, id: u64, to: &Address, rank: u32, amount: i128) {
     transfer_out(env, to, amount);
     let key = Key::Wins(to.clone());
@@ -482,15 +775,15 @@ fn pay(env: &Env, id: u64, to: &Address, rank: u32, amount: i128) {
     env.storage().persistent().set(&key, &wins);
     bump(env, &key);
     Paid { id, to: to.clone(), rank, amount }.publish(env);
+    Mint { to: to.clone(), amount: 1 }.publish(env);
 }
 
+/// Bonds come back to every entry whose rejection didn't stand; the rest go to the treasury.
 fn refund_bonds(env: &Env, id: u64, b: &Bounty) {
-    let bond = config(env).bond;
+    let cfg = config(env);
     for a in b.submitters.iter() {
         if let Some(s) = submission(env, id, &a) {
-            if !s.rejected {
-                transfer_out(env, &a, bond);
-            }
+            transfer_out(env, if s.rejected { &cfg.treasury } else { &a }, cfg.bond);
         }
     }
 }
