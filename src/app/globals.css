@@ -527,3 +527,6 @@ fieldset label, .label { font-weight: 700; font-size: 14px; color: var(--ink); m
 .aud pre, .code { max-width: 100%; overflow-x: auto; }
 .seg { flex-wrap: wrap; border-radius: 18px; }
 @media (max-width: 640px) { .place { grid-template-columns: 34px 96px auto auto; } fieldset { padding: 20px; } }
+.add-funds { margin-top: 18px; display: grid; gap: 10px; justify-items: start; }
+.add-funds h2 { font-size: 19px; }
+.add-funds img { border-radius: 12px; border: 1px solid var(--line); }

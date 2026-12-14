@@ -100,6 +100,7 @@ export function MyAccount() {
 
         <aside className="detail-side">
           <CashOut balance={w.account?.usdc ?? 0} />
+          <AddFunds address={w.address} />
         </aside>
       </div>
     </>
@@ -162,5 +163,21 @@ function CashOut({ balance }: { balance: number }) {
         </div>
       )}
     </form>
+  );
+}
+
+/** SEP-7: scan with any Stellar wallet to send USDC to this account. */
+function AddFunds({ address }: { address: string }) {
+  const [uri, setUri] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`/api/qr?to=${address}&format=uri`).then((r) => r.json()).then((j) => setUri(j.uri)).catch(() => setUri(null));
+  }, [address]);
+  return (
+    <section className="prize-card add-funds">
+      <h2>Add USDC from any wallet</h2>
+      <p className="muted small">Scan with Lobstr, Freighter mobile or any wallet that reads Stellar payment links (SEP-7). The USDC lands in this account.</p>
+      <img src={`/api/qr?to=${address}`} alt="Payment QR for this account" width={180} height={180} />
+      {uri && <a className="btn btn-line btn-sm" href={uri}>Open in a wallet on this device</a>}
+    </section>
   );
 }
