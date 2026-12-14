@@ -22,6 +22,7 @@ export type Entry = {
   status: Status;
   submissions: number;
   agentSubmissions: number;
+  entrants: { address: string; agent: boolean }[];
   meta?: BountyMeta;
 };
 
@@ -68,6 +69,7 @@ export async function loadEntry(id: number): Promise<Entry> {
     status: b.status,
     submissions: subs.length,
     agentSubmissions: subs.filter((s) => s?.agent).length,
+    entrants: b.submitters.map((address, i) => ({ address, agent: Boolean(subs[i]?.agent) })),
     meta,
   };
 }
