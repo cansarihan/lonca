@@ -66,12 +66,13 @@ export const store = {
     db.submissions[sKey(contract, id, who)] = meta;
     await save(db);
   },
-  /** Record a faucet payout; false if this account was already paid. */
-  async claimDrip(account: string) {
+  /** Record a faucet payout; false if this account was already paid this kind of drip. */
+  async claimDrip(account: string, kind: "entry" | "sponsor" = "entry") {
     const db = await load();
     db.drips ??= {};
-    if (db.drips[account]) return false;
-    db.drips[account] = new Date().toISOString();
+    const key = kind === "entry" ? account : `${kind}:${account}`;
+    if (db.drips[key]) return false;
+    db.drips[key] = new Date().toISOString();
     await save(db);
     return true;
   },

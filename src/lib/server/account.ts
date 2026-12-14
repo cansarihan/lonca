@@ -21,6 +21,14 @@ export async function createAccount(address: string) {
   return accountState(address);
 }
 
+/** 30 test USDC, once per account, so anyone trying the app can post a small bounty. */
+export async function sponsorDrip(address: string) {
+  const now = await accountState(address);
+  if (!now.trusts) throw new Error("Add the USDC trustline first.");
+  if (now.usdc < 30 && (await store.claimDrip(address, "sponsor"))) await dripUsdc(address, "30");
+  return accountState(address);
+}
+
 /** 5 test USDC, once per account, when it trusts USDC and holds less than 2. */
 export async function drip(address: string) {
   const now = await accountState(address);

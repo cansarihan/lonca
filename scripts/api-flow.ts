@@ -18,5 +18,15 @@ const sign = (x: string) => { const t = TransactionBuilder.fromXDR(x, Networks.T
   console.log("submit", (await post("/api/tx/send", { xdr: sign(s.xdr), entry })).hash);
   try { await post("/api/tx", { source: a, action: { kind: "submit", id: 6, ...entry } }); } catch (e) { console.log("again ->", String(e).slice(0, 120)); }
   try { await post("/api/tx", { source: a, action: { kind: "settle", id: 6 } }); } catch (e) { console.log("settle early ->", String(e).slice(0, 140)); }
+  console.log("sponsor drip", await post("/api/account", { address: a, step: "sponsor" }));
+  const bounty = {
+    title: "Explain fee bumps to a new Stellar developer", category: "content", prizes: [4, 2], days: 3, allowAgents: true,
+    brief: { sponsorName: "api-flow", description: "One page on CAP-15 fee bumps: who pays, who signs, and when to use them.", requirements: ["Under 600 words"], skills: ["Writing"] },
+  };
+  const c = await post("/api/tx", { source: a, action: { kind: "create", bounty } });
+  const made = await post("/api/tx/send", { xdr: sign(c.xdr), bounty });
+  console.log("created bounty", made.id, made.hash);
+  const page = await fetch(`${base}/b/${made.id}`);
+  console.log("bounty page", page.status, (await page.text()).includes("CAP-15") ? "shows the brief" : "MISSING brief");
   console.log("addr", a);
 })().catch((e) => { console.error(e); process.exit(1); });
