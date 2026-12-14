@@ -4,6 +4,7 @@
  */
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import type { Pending } from "./multisig";
 
 export type BountyMeta = {
   sponsorName: string;
@@ -42,6 +43,8 @@ type Db = {
   /** Accounts that already got test USDC, so the faucet pays each one once. */
   drips?: Record<string, string>;
   profiles?: Record<string, Profile>;
+  /** Shared-account transactions waiting for co-signers. */
+  pending?: Record<string, Pending>;
 };
 
 const FILE = path.join(process.cwd(), "data", "lonca.json");
@@ -91,6 +94,15 @@ export const store = {
     const db = await load();
     db.profiles ??= {};
     db.profiles[address] = profile;
+    await save(db);
+  },
+  async pending(id: string) {
+    return (await load()).pending?.[id];
+  },
+  async setPending(p: Pending) {
+    const db = await load();
+    db.pending ??= {};
+    db.pending[p.id] = p;
     await save(db);
   },
   /** Record a faucet payout; false if this account was already paid this kind of drip. */
