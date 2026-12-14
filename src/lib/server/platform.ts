@@ -47,6 +47,17 @@ export async function platformSign(xdr: string): Promise<string> {
 }
 
 /** Test USDC from the platform's float. The receiver must already trust USDC. */
+export async function dripXlm(to: string, amount: string) {
+  const kp = platform();
+  const acct = await horizon().loadAccount(kp.publicKey());
+  const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.payment({ destination: to, asset: Asset.native(), amount }))
+    .setTimeout(60)
+    .build();
+  tx.sign(kp);
+  return (await horizon().submitTransaction(tx)).hash;
+}
+
 export async function dripUsdc(to: string, amount: string) {
   const kp = platform();
   const acct = await horizon().loadAccount(kp.publicKey());

@@ -1,18 +1,19 @@
 /** Testnet account state and setup, shared by the browser API and the agent (MCP) endpoint. */
 import { BASE_FEE, Networks, Operation, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { USDC, horizon } from "./testnet";
-import { dripUsdc, platform, submitAndWait } from "./platform";
+import { dripUsdc, dripXlm, platform, submitAndWait } from "./platform";
 import { store } from "./store";
 
-export type AccountState = { exists: boolean; trusts: boolean; usdc: number };
+export type AccountState = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
 
 export async function accountState(address: string): Promise<AccountState> {
   try {
     const acct = await horizon().loadAccount(address);
     const line = acct.balances.find((b) => "asset_code" in b && b.asset_code === USDC.code && b.asset_issuer === USDC.issuer);
-    return { exists: true, trusts: Boolean(line), usdc: line ? Number(line.balance) : 0 };
+    const native = acct.balances.find((b) => b.asset_type === "native");
+    return { exists: true, trusts: Boolean(line), usdc: line ? Number(line.balance) : 0, xlm: native ? Number(native.balance) : 0 };
   } catch {
-    return { exists: false, trusts: false, usdc: 0 };
+    return { exists: false, trusts: false, usdc: 0, xlm: 0 };
   }
 }
 
@@ -56,6 +57,14 @@ export function isOnboarding(tx: Transaction): boolean {
 
 export async function submitOnboarding(tx: Transaction): Promise<string> {
   return submitAndWait(tx);
+}
+
+/** 200 test XLM, once per account, so a test account can try funding a prize in XLM through the DEX. */
+export async function xlmDrip(address: string) {
+  const now = await accountState(address);
+  if (!now.exists) throw new Error("Open the account first.");
+  if (now.xlm < 50 && (await store.claimDrip(address, "xlm"))) await dripXlm(address, "200");
+  return accountState(address);
 }
 
 /** 30 test USDC, once per account, so anyone trying the app can post a small bounty. */

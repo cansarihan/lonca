@@ -67,7 +67,7 @@ export const store = {
     await save(db);
   },
   /** Record a faucet payout; false if this account was already paid this kind of drip. */
-  async claimDrip(account: string, kind: "entry" | "sponsor" = "entry") {
+  async claimDrip(account: string, kind: "entry" | "sponsor" | "xlm" = "entry") {
     const db = await load();
     db.drips ??= {};
     const key = kind === "entry" ? account : `${kind}:${account}`;

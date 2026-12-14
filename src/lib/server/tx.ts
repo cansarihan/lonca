@@ -11,13 +11,14 @@
  */
 import { createHash } from "node:crypto";
 import {
-  Address, BASE_FEE, FeeBumpTransaction, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
+  Address, Asset, BASE_FEE, FeeBumpTransaction, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK, RPC_URL, contractId, type LoncaClient } from "./lonca";
 import { USDC, horizon } from "./testnet";
 import { isOnboarding, submitOnboarding } from "./account";
 import { feeBumpAndSubmit } from "./platform";
 import { memo } from "./memo";
+import { quoteXlmForUsdc } from "./dex";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean }
@@ -25,7 +26,8 @@ export type Action =
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number }
   | { kind: "create"; bounty: NewBounty }
-  | { kind: "trust" };
+  | { kind: "trust" }
+  | { kind: "swap"; usdc: number };
 
 export type BountyBrief = { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
 export type NewBounty = {
@@ -106,6 +108,19 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
     const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
       .addOperation(Operation.changeTrust({ asset: USDC }))
       .setTimeout(300)
+      .build();
+    return { xdr: tx.toXDR() };
+  }
+
+  if (a.kind === "swap") {
+    // Path payment to self: spend XLM, receive the exact USDC the prize needs.
+    const q = await quoteXlmForUsdc(Number(a.usdc)).catch((e) => { throw new TxError(e.message); });
+    const acct = await horizon().loadAccount(source);
+    const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
+      .addOperation(Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(), sendMax: q.sendMax, destination: source, destAsset: USDC, destAmount: q.usdc.toFixed(7), path: q.path,
+      }))
+      .setTimeout(120)
       .build();
     return { xdr: tx.toXDR() };
   }
@@ -204,6 +219,14 @@ export async function send(signedXdr: string): Promise<Sent> {
   if (op.type === "changeTrust") {
     const line = (op as Operation.ChangeTrust).line;
     if (!("code" in line) || line.code !== USDC.code || line.issuer !== USDC.issuer) throw new TxError("Only the USDC trustline is sponsored.");
+  } else if (op.type === "pathPaymentStrictReceive") {
+    // XLM to USDC into the sender's own account, to fund a prize. Nothing else.
+    const p = op as Operation.PathPaymentStrictReceive;
+    const who = op.source ?? inner.source;
+    if (p.destination !== who || !p.sendAsset.isNative() || !p.destAsset.equals(USDC) || Number(p.destAmount) > 1000) {
+      throw new TxError("Only XLM to USDC into your own account is sponsored.");
+    }
+    method = "swap";
   } else if (op.type === "invokeHostFunction") {
     const fn = (op as Operation.InvokeHostFunction).func;
     if (fn.type !== "hostFunctionTypeInvokeContract") throw new TxError("Not a contract call.");
