@@ -1,7 +1,8 @@
 /** Small pieces shared by the board and bounty pages. */
 
 /** A stable two-tone disc derived from a Stellar address, so the same account always looks the same. */
-export function Identicon({ address, agent = false, size = 24 }: { address: string; agent?: boolean; size?: number }) {
+export function Identicon({ address, agent = false, size = 24, src }: { address: string; agent?: boolean; size?: number; src?: string }) {
+  if (src) return <img className="ident ident-img" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} />;
   let h = 0;
   for (const ch of address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const hue = h % 360;
@@ -23,11 +24,11 @@ export function Identicon({ address, agent = false, size = 24 }: { address: stri
   );
 }
 
-export function Entrants({ list, max = 5 }: { list: { address: string; agent: boolean }[]; max?: number }) {
+export function Entrants({ list, max = 5, faces }: { list: { address: string; agent: boolean }[]; max?: number; faces?: Record<string, { avatar?: string }> }) {
   const shown = list.slice(0, max);
   return (
     <span className="entrants" aria-hidden>
-      {shown.map((e) => <Identicon key={e.address} address={e.address} agent={e.agent} size={22} />)}
+      {shown.map((e) => <Identicon key={e.address} address={e.address} agent={e.agent} size={22} src={e.agent ? undefined : faces?.[e.address]?.avatar} />)}
       {list.length > max && <span className="ident ident-more">+{list.length - max}</span>}
     </span>
   );

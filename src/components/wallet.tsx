@@ -6,7 +6,8 @@
  * Either way the server builds the transaction, the wallet signs it, and the
  * platform pays the network fee.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Identicon } from "./bits";
 import { CavosProvider, useCavos } from "@cavos/kit/react";
 import { requestAccess, signTransaction } from "@stellar/freighter-api";
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
@@ -52,7 +53,14 @@ type Wallet = {
   /** Lock the prize and publish a bounty. Returns its id. */
   post: (bounty: NewBounty) => Promise<{ hash: string; id: number }>;
   refresh: () => Promise<void>;
+  /** The signed-in person's saved profile, once loaded. */
+  profile: MyProfile | null;
+  /** Sign and save a profile change. `avatar`: a data URL, null to remove, undefined to keep. */
+  saveProfile: (p: ProfileDraft) => Promise<void>;
 };
+
+export type MyProfile = { name?: string; bio?: string; links?: { x?: string; github?: string; site?: string }; avatarUrl?: string };
+export type ProfileDraft = { name: string; bio: string; links: { x: string; github: string; site: string }; avatar?: string | null };
 
 const Ctx = createContext<Wallet | null>(null);
 
@@ -111,6 +119,11 @@ function Inner({ children }: { children: ReactNode }) {
     setAccount(await api<Account>(`/api/account?address=${address}`).catch(() => null));
   }, [address]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const [profile, setProfile] = useState<MyProfile | null>(null);
+  useEffect(() => {
+    setProfile(null);
+    if (address) api<MyProfile>(`/api/profile?address=${address}`).then(setProfile).catch(() => {});
+  }, [address]);
   useEffect(() => { if (cavosAddress) setSignInOpen(false); }, [cavosAddress]);
 
   const stellar = () => {
@@ -193,6 +206,13 @@ function Inner({ children }: { children: ReactNode }) {
     return r;
   }, [address, sign, refresh]);
 
+  const saveProfile = useCallback(async (draft: ProfileDraft) => {
+    if (!address) throw new Error("Sign in first.");
+    const { xdr } = await api<{ xdr: string }>("/api/profile", { address, profile: draft });
+    const saved = await api<MyProfile>("/api/profile", { address, profile: draft, signed: await sign(xdr) });
+    setProfile(saved);
+  }, [address, sign]);
+
   const value = useMemo<Wallet>(() => ({
     address, via, account, signInOpen,
     openSignIn: () => setSignInOpen(true),
@@ -218,8 +238,8 @@ function Inner({ children }: { children: ReactNode }) {
       setBurner(null);
       if (cavos.isAuthenticated) cavos.logout();
     },
-    prepare, run, post, refresh,
-  }), [address, via, account, signInOpen, cavos, prepare, run, post, refresh]);
+    prepare, run, post, refresh, profile, saveProfile,
+  }), [address, via, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile]);
 
   return (
     <Ctx.Provider value={value}>
@@ -261,24 +281,57 @@ function SignInDialog() {
   );
 }
 
-/** The nav's account control: a sign-in button, or the signed-in address with a small menu. */
+/** The nav's account control: a sign-in button, or the account with a menu that opens on hover, focus or tap. */
 export function WalletButton() {
   const w = useWallet();
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   if (!w.address) return <button className="btn btn-gold btn-sm" onClick={w.openSignIn}>Sign in</button>;
+  const show = () => { if (timer.current) clearTimeout(timer.current); setOpen(true); };
+  const hide = () => { timer.current = setTimeout(() => setOpen(false), 180); };
+  const short = `${w.address.slice(0, 4)}…${w.address.slice(-4)}`;
+  const name = w.profile?.name;
+  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : "Testnet key in this browser";
+  const copy = () => { navigator.clipboard.writeText(w.address!); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
-    <div className="acct">
-      <button className="acct-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="mono">{w.address.slice(0, 4)}…{w.address.slice(-4)}</span>
+    <div className="acct" onMouseEnter={show} onMouseLeave={hide} onFocus={show}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hide(); }}
+      onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+      <button className="acct-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
+        <Identicon address={w.address} size={26} src={w.profile?.avatarUrl} />
+        <span className="acct-name">{name ?? <span className="mono">{short}</span>}</span>
         {w.account?.trusts && <span className="acct-bal">{w.account.usdc.toFixed(2)} USDC</span>}
       </button>
       {open && (
         <div className="acct-menu" role="menu">
-          <p className="muted">Signed in with {w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : "a testnet key in this browser"}</p>
-          <a role="menuitem" href="/me">Your account</a>
-          <a role="menuitem" href={`/u/${w.address}`}>Public profile</a>
-          <button role="menuitem" onClick={() => { navigator.clipboard.writeText(w.address!); setOpen(false); }}>Copy address</button>
-          <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>Sign out</button>
+          <div className="acct-menu-head">
+            <Identicon address={w.address} size={44} src={w.profile?.avatarUrl} />
+            <div>
+              <strong>{name ?? "Your account"}</strong>
+              <button className="acct-addr mono" onClick={copy} title="Copy address">{copied ? "Copied" : short}</button>
+            </div>
+          </div>
+          <div className="acct-balances">
+            <div><span>USDC</span><b>{(w.account?.usdc ?? 0).toFixed(2)}</b></div>
+            <div><span>XLM</span><b>{(w.account?.xlm ?? 0).toFixed(2)}</b></div>
+          </div>
+          <nav className="acct-links">
+            <a role="menuitem" href="/me">Overview</a>
+            <a role="menuitem" href="/me#wins">Wins and earnings</a>
+            <a role="menuitem" href="/me#entries">Your entries</a>
+            <a role="menuitem" href="/me#posted">Bounties you funded</a>
+            <a role="menuitem" href="/me/transfers">Transfers</a>
+          </nav>
+          <nav className="acct-links">
+            <a role="menuitem" href="/me/profile">Edit profile</a>
+            <a role="menuitem" href={`/u/${w.address}`}>View public profile</a>
+            <a role="menuitem" href="/new">Post a bounty</a>
+          </nav>
+          <div className="acct-foot">
+            <span className="muted">Signed in with {via}</span>
+            <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>Sign out</button>
+          </div>
         </div>
       )}
     </div>
