@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
 import { LiveUpdates } from "@/components/LiveUpdates";
 import { isPullUrl, pullInfo } from "@/lib/server/github";
+import { Questions } from "@/components/Questions";
+import { store } from "@/lib/server/store";
+import { Vote } from "@/components/Vote";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { BountyActions } from "@/components/BountyActions";
@@ -31,8 +34,9 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   if (!Number.isInteger(n) || n < 1) notFound();
   const d: Detail | null = await loadDetail(n).catch(() => null);
   if (!d) notFound();
-  const [held, faces, history] = await Promise.all([
+  const [held, faces, history, questions, votes] = await Promise.all([
     escrowBalance(d.escrow).catch(() => null), loadFaces(), loadHistory(n).catch(() => [] as Activity[]),
+    store.questions(n), store.votes(n),
   ]);
   const h = await headers();
   const host = h.get("host") ?? "localhost:3100";
@@ -42,6 +46,12 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   const open = d.status === Status.Open;
   const phase = !open ? "closed" : now < d.deadline ? "entries" : now < d.judgeEnd ? "judging" : "settle";
   const isBug = d.kind === Kind.Bug;
+  // People's choice: free signed votes once entries are visible. The leader needs at least 3 votes.
+  const votingOpen = !isBug && Date.now() / 1000 >= d.deadline && d.entries.length > 1;
+  const tally = new Map<string, number>();
+  for (const to of Object.values(votes)) tally.set(to, (tally.get(to) ?? 0) + 1);
+  const leader = [...tally].sort((a, b) => b[1] - a[1])[0];
+  const peoplesChoice = leader && leader[1] >= 3 && [...tally.values()].filter((v) => v === leader[1]).length === 1 ? leader[0] : null;
   // GitHub pull requests that entries link to, so a sponsor sees "merged" without leaving.
   const pulls = new Map((await Promise.all(d.entries.filter((e) => isPullUrl(e.meta?.link)).map(async (e) => [e.address, await pullInfo(e.meta!.link!)] as const))));
   // Entries stay hidden while the bounty is open, so nobody can copy someone else's work.
@@ -132,6 +142,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                       <div className="entry-state">
                         {e.win && <span className="won">{e.win.rank === 0 ? "Equal share" : RANK[e.win.rank - 1]} · {usd(fromUnits(e.win.amount))} USDC</span>}
                         {e.submission.team?.length > 0 && <span className="team-tag" title={e.submission.team.map((m) => `${short(m.to)} ${m.bps / 100}%`).join(", ")}>Team of {e.submission.team.length}</span>}
+                        {votingOpen && !e.submission.rejected && <Vote bounty={d.id} entrant={e.address} votes={votes} />}
+                        {peoplesChoice === e.address && <span className="peoples">People&apos;s choice</span>}
                         {e.submission.rejected && <span className="spam">Marked as spam</span>}
                         {e.submission.disputed && <span className="appeal">Appeal open</span>}
                         {!e.submission.rejected && e.submission.appealed && <span className="appeal-won">Spam mark overturned</span>}
@@ -141,6 +153,9 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 </ol>
               )}
             </section>
+
+            <Questions bounty={d.id} sponsor={d.sponsor} sponsorName={d.sponsorName} initial={questions}
+              names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
 
             <Timeline history={history} deadline={d.deadline} judgeEnd={d.judgeEnd} open={open}
               names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
