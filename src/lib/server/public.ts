@@ -3,6 +3,11 @@ import { KIND_SLUG } from "@/lib/format";
 import { Status } from "./lonca";
 
 /** The public JSON shape of a bounty, used by the REST API. */
+/** The site's public address. Behind the tunnel the request's own URL says localhost. */
+export function siteOrigin(req: Request): string {
+  return process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? new URL(req.url).origin;
+}
+
 export function publicBounty(b: Entry, origin: string) {
   return {
     id: b.id,

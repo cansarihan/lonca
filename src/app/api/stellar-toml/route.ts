@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/server/public";
 import { Keypair } from "@stellar/stellar-sdk";
 
 /**
@@ -5,7 +6,7 @@ import { Keypair } from "@stellar/stellar-sdk";
  * for the account Lonca posts its own bounties from, and names the fee sponsor.
  */
 export async function GET(req: Request) {
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
+  const origin = siteOrigin(req);
   const accounts = [process.env.LONCA_SPONSOR_ACCOUNT, process.env.PLATFORM_SECRET && Keypair.fromSecret(process.env.PLATFORM_SECRET).publicKey()]
     .filter((a): a is string => Boolean(a));
   const toml = `VERSION="2.7.0"
