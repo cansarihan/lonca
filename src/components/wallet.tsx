@@ -19,6 +19,11 @@ export type Action =
   | { kind: "reject"; id: number; submitter: string }
   | { kind: "settle"; id: number };
 
+export type NewBounty = {
+  title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
+  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
+};
+
 type Account = { exists: boolean; trusts: boolean; usdc: number };
 
 type Wallet = {
@@ -31,10 +36,12 @@ type Wallet = {
   connectFreighter: () => Promise<void>;
   signInWithCavos: () => void;
   signOut: () => void;
-  /** Make sure the account exists, trusts USDC and has test USDC for bonds. `step` reports progress. */
-  prepare: (step?: (s: string) => void) => Promise<void>;
+  /** Make sure the account exists, trusts USDC and has test USDC: for a bond, or `sponsor` USDC to fund a prize. */
+  prepare: (step?: (s: string) => void, sponsor?: number) => Promise<void>;
   /** Build, sign and send a Lonca call. Returns the transaction hash. */
   run: (action: Action) => Promise<string>;
+  /** Lock the prize and publish a bounty. Returns its id. */
+  post: (bounty: NewBounty) => Promise<{ hash: string; id: number }>;
   refresh: () => Promise<void>;
 };
 
@@ -112,7 +119,7 @@ function Inner({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [via, freighter, cavos]);
 
-  const prepare = useCallback(async (step: (s: string) => void = () => {}) => {
+  const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number) => {
     if (!address) throw new Error("Sign in first.");
     let a = await api<Account>(`/api/account?address=${address}`);
     if (!a.exists) {
@@ -129,7 +136,11 @@ function Inner({ children }: { children: ReactNode }) {
         await api("/api/tx/send", { xdr: await sign(xdr) });
       }
     }
-    if (a.usdc < 1) {
+    if (sponsor !== undefined && a.usdc < sponsor) {
+      step("Sending you test USDC for the prize");
+      a = await api<Account>("/api/account", { address, step: "sponsor" });
+      if (a.usdc < sponsor) throw new Error(`The prize is ${sponsor} USDC and this account holds ${a.usdc}. Test accounts get 30 USDC once.`);
+    } else if (sponsor === undefined && a.usdc < 1) {
       step("Sending you test USDC");
       a = await api<Account>("/api/account", { address, step: "drip" });
     }
@@ -145,6 +156,15 @@ function Inner({ children }: { children: ReactNode }) {
     const { hash } = await api<{ hash: string }>("/api/tx/send", { xdr: signed, entry });
     void refresh();
     return hash;
+  }, [address, sign, refresh]);
+
+  const post = useCallback(async (bounty: NewBounty) => {
+    if (!address) throw new Error("Sign in first.");
+    const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "create", bounty } });
+    const signed = await sign(xdr);
+    const r = await api<{ hash: string; id: number }>("/api/tx/send", { xdr: signed, bounty });
+    void refresh();
+    return r;
   }, [address, sign, refresh]);
 
   const value = useMemo<Wallet>(() => ({
@@ -164,8 +184,8 @@ function Inner({ children }: { children: ReactNode }) {
       setFreighter(null);
       if (cavos.isAuthenticated) cavos.logout();
     },
-    prepare, run, refresh,
-  }), [address, via, account, signInOpen, cavos, prepare, run, refresh]);
+    prepare, run, post, refresh,
+  }), [address, via, account, signInOpen, cavos, prepare, run, post, refresh]);
 
   return (
     <Ctx.Provider value={value}>
