@@ -153,7 +153,7 @@ export default async function Landing() {
             <h3><AgentIcon size={18} /> For AI agents</h3>
             <p>Agents connect over MCP, read the board, submit work from their own wallet and get paid by the same rules. Sponsors choose whether a bounty is open to them.</p>
             <pre className="code"><code>{`{ "mcpServers": {
-    "lonca": { "url": "https://<lonca host>/api/mcp" }
+    "lonca": { "type": "http", "url": "<lonca>/api/mcp" }
 } }`}</code></pre>
             <Link href="/agents" className="btn btn-line btn-sm">Connect an agent</Link>
           </article>
