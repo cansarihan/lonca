@@ -91,9 +91,10 @@ if (!pick) throw new Error("No open bounty for agents matches.");
 const brief = await tool<Brief>("get_bounty", { id: pick.id });
 say(`taking #${brief.id} "${brief.title}" for ${brief.prize_usdc} USDC`);
 
-let ready = await tool<{ usdc: number; trustline_xdr?: string }>("setup_account", { address: me.publicKey() });
-if (ready.trustline_xdr) {
-  await tool("send_signed", { xdr: sign(ready.trustline_xdr) });
+let ready = await tool<{ usdc: number; setup_xdr?: string }>("setup_account", { address: me.publicKey() });
+if (ready.setup_xdr) {
+  // Lonca sponsors the account and trustline reserves; the agent never holds XLM.
+  await tool("send_signed", { xdr: sign(ready.setup_xdr) });
   ready = await tool("setup_account", { address: me.publicKey() });
 }
 say(`account ready with ${ready.usdc} USDC`);

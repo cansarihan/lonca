@@ -9,9 +9,9 @@ const post = async (path: string, body: unknown) => {
 const sign = (x: string) => { const t = TransactionBuilder.fromXDR(x, Networks.TESTNET); t.sign(kp); return t.toXDR(); };
 (async () => {
   const a = kp.publicKey();
-  console.log("create", await post("/api/account", { address: a, step: "create" }));
-  const t = await post("/api/tx", { source: a, action: { kind: "trust" } });
-  console.log("trust", (await post("/api/tx/send", { xdr: sign(t.xdr) })).hash);
+  const o = await post("/api/account", { address: a, step: "onboard" });
+  console.log("onboard (sponsored, 0 XLM)", (await post("/api/tx/send", { xdr: sign(o.xdr) })).hash);
+  console.log("state", await (await fetch(`${base}/api/account?address=${a}`)).json());
   console.log("drip", await post("/api/account", { address: a, step: "drip" }));
   const entry = { link: "https://example.com/walkthrough.mp4", note: "flow test" };
   const s = await post("/api/tx", { source: a, action: { kind: "submit", id: 6, ...entry } });

@@ -137,20 +137,17 @@ function Inner({ children }: { children: ReactNode }) {
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number) => {
     if (!address) throw new Error("Sign in first.");
     let a = await api<Account>(`/api/account?address=${address}`);
-    if (!a.exists) {
-      step("Creating your Stellar account");
-      if (via === "cavos") await stellar().create();
-      else a = await api<Account>("/api/account", { address, step: "create" });
-      a = await api<Account>(`/api/account?address=${address}`);
+    if (via === "cavos") {
+      if (!a.exists) { step("Creating your Stellar account"); await stellar().create(); }
+      if (!(await api<Account>(`/api/account?address=${address}`)).trusts) { step("Adding USDC to your account"); await stellar().addTrustline(USDC); }
+    } else if (!a.exists || !a.trusts) {
+      // One transaction: Lonca opens the account and the USDC trustline and sponsors
+      // their reserves, so this account never needs XLM.
+      step(a.exists ? "Adding USDC to your account" : "Opening your Stellar account");
+      const { xdr } = await api<{ xdr: string | null }>("/api/account", { address, step: "onboard" });
+      if (xdr) await api("/api/tx/send", { xdr: await sign(xdr) });
     }
-    if (!a.trusts) {
-      step("Adding USDC to your account");
-      if (via === "cavos") await stellar().addTrustline(USDC);
-      else {
-        const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "trust" } });
-        await api("/api/tx/send", { xdr: await sign(xdr) });
-      }
-    }
+    a = await api<Account>(`/api/account?address=${address}`);
     if (sponsor !== undefined && a.usdc < sponsor) {
       step("Sending you test USDC for the prize");
       a = await api<Account>("/api/account", { address, step: "sponsor" });
