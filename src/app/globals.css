@@ -236,3 +236,63 @@ p, dl, dd { margin: 0; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* App header */
+.app-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding: 20px 0 4px; }
+.app-head h1 { font-size: 40px; letter-spacing: -0.04em; }
+.app-head p { margin-top: 6px; }
+.app-stats { display: flex; gap: 10px; }
+.app-stats div { padding: 10px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.app-stats dt { font-size: 12.5px; color: var(--muted); }
+.app-stats dd { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.app-stats dd span { font-size: 12px; color: var(--muted); font-weight: 700; }
+.app-head + .layout { margin-top: 28px; }
+
+/* Landing */
+.built-on { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-top: 56px; padding: 18px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.built-on b { color: var(--ink); font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+.band { margin-top: 96px; }
+.band-head { max-width: 760px; }
+.band-head h2 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.05; letter-spacing: -0.04em; }
+.band-head .lede { font-size: 17px; }
+.band-head-row { max-width: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+
+.compare { margin-top: 36px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); overflow: hidden; }
+.compare-row { display: grid; grid-template-columns: 1.1fr 1fr 1.6fr; gap: 24px; padding: 20px 26px; font-size: 15px; align-items: start; }
+.compare-row + .compare-row { border-top: 1px solid var(--line); }
+.compare-labels { background: var(--sunk); font-size: 13px; font-weight: 700; color: var(--muted); padding-block: 12px; }
+.compare-row strong { color: var(--ink); }
+.here { display: flex; gap: 10px; align-items: flex-start; color: var(--text); }
+.here svg { margin-top: 2px; }
+
+.audiences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.aud { display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: var(--radius-lg); background: var(--card); border: 1px solid var(--line); }
+.aud h3 { font-size: 22px; letter-spacing: -0.03em; display: flex; align-items: center; gap: 8px; }
+.aud p { color: var(--muted); font-size: 15px; }
+.aud ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14.5px; }
+.aud li { padding-left: 22px; position: relative; }
+.aud li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+.aud .btn { margin-top: auto; align-self: flex-start; }
+.aud-agent { background: linear-gradient(170deg, var(--agent-tint), var(--card) 65%); border-color: #d6e3fb; }
+.aud-agent h3 { color: var(--agent); }
+.aud-agent li::before { background: var(--agent); }
+.code { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--ink); color: #f3efe6; font-family: var(--f-mono), monospace; font-size: 12.5px; line-height: 1.6; overflow-x: auto; }
+
+.rates { margin-top: 28px; width: 100%; max-width: 760px; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-variant-numeric: tabular-nums; }
+.rates th, .rates td { padding: 13px 20px; text-align: left; border-top: 1px solid var(--line); font-size: 15px; }
+.rates thead th { border-top: 0; background: var(--sunk); font-size: 13px; color: var(--muted); font-weight: 700; }
+.rates tbody th { font-weight: 800; color: var(--ink); }
+
+.closing { margin-top: 110px; padding: 64px 32px; border-radius: 32px; background: var(--gold); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.closing h2 { font-size: clamp(30px, 4vw, 52px); letter-spacing: -0.045em; max-width: 16ch; line-height: 1.02; }
+.closing .btn-line { background: transparent; border-color: rgba(18, 17, 16, 0.35); }
+.closing .hero-actions { margin-top: 4px; justify-content: center; }
+
+@media (max-width: 1020px) {
+  .audiences { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .compare-row { grid-template-columns: 1fr; gap: 6px; }
+  .compare-labels { display: none; }
+  .band { margin-top: 64px; }
+}
