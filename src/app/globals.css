@@ -759,3 +759,9 @@ details[open] > summary::after { transform: rotate(180deg); }
   .me-stats > div { min-width: 0; }
 }
 .entry-hidden { margin: 6px 0 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 4px 10px; border-radius: 999px; background: var(--sunk); }
+
+/* Live updates */
+.live-notes { position: fixed; left: 20px; bottom: 20px; z-index: 45; display: grid; gap: 8px; max-width: min(380px, calc(100vw - 40px)); }
+.live-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 16px 40px -18px rgba(18, 17, 16, 0.35); font-size: 13.5px; line-height: 1.45; color: var(--ink); animation: rise 0.25s ease-out; }
+.live-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: #22a35a; box-shadow: 0 0 0 4px rgba(34, 163, 90, 0.18); }
+@media (prefers-reduced-motion: reduce) { .live-note { animation: none; } }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
+import { LiveUpdates } from "@/components/LiveUpdates";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { BountyActions } from "@/components/BountyActions";
@@ -47,6 +48,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <Nav />
+      <LiveUpdates bounty={d.id} />
       <main className="page detail">
         <Link href="/app" className="back">← All bounties</Link>
 

@@ -1,10 +1,11 @@
 import { SortSelect } from "@/components/SortSelect";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
+import { LiveUpdates } from "@/components/LiveUpdates";
 import { AgentIcon, Entrants } from "@/components/bits";
 import { BountyRow as Row } from "@/components/BountyRow";
 import { faces as loadFaces } from "@/lib/server/profile";
-import { loadActivity, loadBoard, totals, type Activity, type Entry } from "@/lib/server/board";
+import { loadActivity, loadBoard, loadEvents, totals, type Activity, type Entry } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { loadRates } from "@/lib/server/rates";
 import { contractId, Status } from "@/lib/server/lonca";
@@ -18,10 +19,11 @@ const SORTS: Record<string, string> = { soon: "Closing soon", prize: "Biggest pr
 
 export default async function Board({ searchParams }: { searchParams: Promise<Search> }) {
   const q = await searchParams;
-  const [board, activity, rates] = await Promise.all([
+  const [board, activity, rates, allEvents] = await Promise.all([
     memo("board", 20, loadBoard),
     memo("activity", 20, loadActivity).catch(() => [] as Activity[]),
     memo("rates", 600, loadRates).catch(() => null),
+    memo("events", 20, loadEvents).catch(() => [] as Activity[]),
   ]);
 
   const rateFor = (cur: string) => {
@@ -52,7 +54,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     .sort((a, b) => (a.status === Status.Open ? 0 : 1) - (b.status === Status.Open ? 0 : 1) || order[sort](a, b));
   const countOf = (k: number) => open.filter((b) => b.kind === k).length;
 
-  const t = totals(board, activity);
+  const t = totals(board, allEvents);
   const titles = new Map(board.map((b) => [b.id, b.title]));
   // Test bounties stay off the board, so their events stay out of the rail too.
   const listedIds = new Set(board.filter((b) => b.listed).map((b) => b.id));
@@ -70,6 +72,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
   return (
     <>
       <Nav />
+      <LiveUpdates />
       <main className="page">
         <section className="app-head">
           <div>
