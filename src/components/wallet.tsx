@@ -1,17 +1,20 @@
 "use client";
 /**
  * One wallet surface for the app. People sign in with email or Google through
- * Cavos (a self-custodial Stellar account, no seed phrase) or connect Freighter.
+ * Cavos (a self-custodial Stellar account, no seed phrase), connect Freighter, or
+ * try it instantly with a testnet key kept in this browser.
  * Either way the server builds the transaction, the wallet signs it, and the
  * platform pays the network fee.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CavosProvider, useCavos } from "@cavos/kit/react";
 import { requestAccess, signTransaction } from "@stellar/freighter-api";
+import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
 const FREIGHTER_KEY = "lonca:freighter";
+const BURNER_KEY = "lonca:testnet-key";
 
 export type Action =
   | { kind: "submit"; id: number; link: string; note?: string }
@@ -28,13 +31,15 @@ type Account = { exists: boolean; trusts: boolean; usdc: number };
 
 type Wallet = {
   address: string | null;
-  via: "cavos" | "freighter" | null;
+  via: "cavos" | "freighter" | "burner" | null;
   account: Account | null;
   signInOpen: boolean;
   openSignIn: () => void;
   closeSignIn: () => void;
   connectFreighter: () => Promise<void>;
   signInWithCavos: () => void;
+  /** A fresh testnet key kept in this browser, for trying Lonca without any account. */
+  startTestnetKey: () => void;
   signOut: () => void;
   /** Make sure the account exists, trusts USDC and has test USDC: for a bond, or `sponsor` USDC to fund a prize. */
   prepare: (step?: (s: string) => void, sponsor?: number) => Promise<void>;
@@ -83,14 +88,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 function Inner({ children }: { children: ReactNode }) {
   const cavos = useCavos();
   const [freighter, setFreighter] = useState<string | null>(null);
+  const [burner, setBurner] = useState<Keypair | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [signInOpen, setSignInOpen] = useState(false);
 
-  useEffect(() => setFreighter(localStorage.getItem(FREIGHTER_KEY)), []);
+  useEffect(() => {
+    setFreighter(localStorage.getItem(FREIGHTER_KEY));
+    const s = localStorage.getItem(BURNER_KEY);
+    if (s) { try { setBurner(Keypair.fromSecret(s)); } catch { localStorage.removeItem(BURNER_KEY); } }
+  }, []);
 
   const cavosAddress = cavos.isAuthenticated && cavos.wallet?.chain === "stellar" ? cavos.address : null;
-  const address = cavosAddress ?? freighter;
-  const via = cavosAddress ? "cavos" : freighter ? "freighter" : null;
+  const address = cavosAddress ?? freighter ?? burner?.publicKey() ?? null;
+  const via = cavosAddress ? "cavos" : freighter ? "freighter" : burner ? "burner" : null;
 
   const refresh = useCallback(async () => {
     if (!address) return setAccount(null);
@@ -115,9 +125,14 @@ function Inner({ children }: { children: ReactNode }) {
       if (r.error) throw new Error(r.error.message ?? "Freighter didn't sign.");
       return r.signedTxXdr;
     }
+    if (via === "burner" && burner) {
+      const tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
+      tx.sign(burner);
+      return tx.toXDR();
+    }
     throw new Error("Sign in first.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via, freighter, cavos]);
+  }, [via, freighter, burner, cavos]);
 
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number) => {
     if (!address) throw new Error("Sign in first.");
@@ -179,9 +194,17 @@ function Inner({ children }: { children: ReactNode }) {
       setSignInOpen(false);
     },
     signInWithCavos: () => { setSignInOpen(false); cavos.openModal(); },
+    startTestnetKey: () => {
+      const kp = Keypair.random();
+      localStorage.setItem(BURNER_KEY, kp.secret());
+      setBurner(kp);
+      setSignInOpen(false);
+    },
     signOut: () => {
       localStorage.removeItem(FREIGHTER_KEY);
+      localStorage.removeItem(BURNER_KEY);
       setFreighter(null);
+      setBurner(null);
       if (cavos.isAuthenticated) cavos.logout();
     },
     prepare, run, post, refresh,
@@ -216,6 +239,10 @@ function SignInDialog() {
           <strong>Freighter</strong>
           <span>Use the browser wallet you already have, set to Testnet.</span>
         </button>
+        <button className="choice choice-quiet" onClick={w.startTestnetKey}>
+          <strong>Try it instantly</strong>
+          <span>A testnet key kept in this browser. Good for a quick look; it is gone when you sign out.</span>
+        </button>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="dialog-close" onClick={w.closeSignIn} aria-label="Close">×</button>
       </div>
@@ -236,7 +263,9 @@ export function WalletButton() {
       </button>
       {open && (
         <div className="acct-menu" role="menu">
-          <p className="muted">Signed in with {w.via === "cavos" ? "Cavos" : "Freighter"}</p>
+          <p className="muted">Signed in with {w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : "a testnet key in this browser"}</p>
+          <a role="menuitem" href="/me">Your account</a>
+          <a role="menuitem" href={`/u/${w.address}`}>Public profile</a>
           <a role="menuitem" href={`https://stellar.expert/explorer/testnet/account/${w.address}`} target="_blank" rel="noreferrer">View account</a>
           <button role="menuitem" onClick={() => { navigator.clipboard.writeText(w.address!); setOpen(false); }}>Copy address</button>
           <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>Sign out</button>
