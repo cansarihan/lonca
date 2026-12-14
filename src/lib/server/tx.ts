@@ -82,7 +82,9 @@ export function cleanBounty(n: NewBounty): NewBounty {
   if (!out.currency && out.prizes.some((p) => !Number.isFinite(p) || p < 1 || p > 1000)) throw new TxError("Each place pays between 1 and 1,000 USDC.");
   if (out.currency && out.prizes.some((p) => !Number.isFinite(p) || p <= 0 || p > 10_000_000)) throw new TxError("Each place needs a positive amount.");
   // 10 minutes is for live demos on testnet; real bounties run for days.
-  if (![10, 3 * 1440, 7 * 1440, 14 * 1440, 30 * 1440].includes(Math.round(out.days * 1440))) throw new TxError("Pick how long entries stay open.");
+  // 3 minutes only for unlisted judge-mode bounties.
+  const minutes = Math.round(out.days * 1440);
+  if (![10, 3 * 1440, 7 * 1440, 14 * 1440, 30 * 1440].includes(minutes) && !(minutes === 3 && out.unlisted)) throw new TxError("Pick how long entries stay open.");
   if (out.brief.sponsorUrl) checkUrl(out.brief.sponsorUrl);
   return out;
 }
