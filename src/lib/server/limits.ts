@@ -22,6 +22,8 @@ export function clientIp(req: Request) {
 
 /** Counts one use; throws LimitError once the window is full. */
 export function take(kind: LimitKind, ip: string) {
+  // Local regression runs fire dozens of onboardings from one address; never set in production.
+  if (process.env.LONCA_NO_LIMITS === "1" && process.env.NODE_ENV !== "production") return;
   const { max, ms, say } = LIMITS[kind];
   const key = `${kind}:${ip}`;
   const now = Date.now();

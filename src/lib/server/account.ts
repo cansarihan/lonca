@@ -71,14 +71,23 @@ export async function xlmDrip(address: string) {
 export async function sponsorDrip(address: string) {
   const now = await accountState(address);
   if (!now.trusts) throw new Error("Add the USDC trustline first.");
-  if (now.usdc < 30 && (await store.claimDrip(address, "sponsor"))) await dripUsdc(address, "30");
+  if (now.usdc < 30 && (await store.claimDrip(address, "sponsor"))) await paidOrReleased(address, "30", "sponsor");
   return accountState(address);
+}
+
+async function paidOrReleased(address: string, amount: string, kind: "entry" | "sponsor") {
+  try {
+    await dripUsdc(address, amount);
+  } catch (e) {
+    await store.releaseDrip(address, kind);
+    throw e;
+  }
 }
 
 /** 5 test USDC, once per account, when it trusts USDC and holds less than 2. */
 export async function drip(address: string) {
   const now = await accountState(address);
   if (!now.trusts) throw new Error("Add the USDC trustline first.");
-  if (now.usdc < 2 && (await store.claimDrip(address))) await dripUsdc(address, "5");
+  if (now.usdc < 2 && (await store.claimDrip(address))) await paidOrReleased(address, "5", "entry");
   return accountState(address);
 }

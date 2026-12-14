@@ -29,7 +29,7 @@ export type NewBounty = {
   /** Days until entries close; 10 / 1440 for a ten-minute demo. */
   days: number;
   allowAgents: boolean;
-  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[] };
+  brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[]; buildersOnly?: boolean };
   /** Set the prize in a local currency; the contract converts it at Reflector's price. */
   currency?: "ARS" | "BRL" | "MXN" | "EUR" | "GBP" | "CAD" | "CHF" | "THB";
   unlisted?: boolean;
@@ -80,10 +80,8 @@ export class Lonca {
   async ready(signer: Signer, usdc: 5 | 30 = 5): Promise<void> {
     const o = await this.req<{ xdr?: string }>("/api/account", { address: signer.address, step: "onboard" });
     if (o.xdr) await this.req("/api/tx/send", { xdr: await signer.sign(o.xdr) });
-    await this.req("/api/account", { address: signer.address, step: usdc === 30 ? "sponsor" : "drip" }).catch((e) => {
-      // Test USDC is handed out once per account; a second ask is fine to ignore.
-      if (!(e instanceof LoncaError) || e.status >= 500) throw e;
-    });
+    // A repeat ask answers with the account as it is; an error means no test USDC arrived.
+    await this.req("/api/account", { address: signer.address, step: usdc === 30 ? "sponsor" : "drip" });
   }
 
   private async run(signer: Signer, action: Record<string, unknown>, extra: Record<string, unknown> = {}) {
@@ -104,8 +102,12 @@ export class Lonca {
   }
 
   /** Sponsor: pay winners, first place first. Returns a pending approval for shared accounts. */
-  async award(signer: Signer, id: number, winners: string[]): Promise<{ hash: string } | Held> {
-    const r = await this.run(signer, { kind: "award", id, winners });
+  /**
+   * Pick winners after the deadline. Pass `places` (0-based, one per winner) to skip places,
+   * e.g. a bug bounty that pays only the severities found. Lonca then pays each winner.
+   */
+  async award(signer: Signer, id: number, winners: string[], places?: number[]): Promise<{ hash: string } | Held> {
+    const r = await this.run(signer, { kind: "award", id, winners, places });
     return r.pending ? (r as Held) : { hash: r.hash! };
   }
 
