@@ -6,7 +6,7 @@ export const horizon = () => new Horizon.Server(process.env.STELLAR_HORIZON_URL 
 
 export async function friendbot(pub: string) {
   const r = await fetch(`https://friendbot.stellar.org?addr=${pub}`);
-  if (!r.ok && !(await r.text()).includes("createAccountAlreadyExist")) throw new Error(`friendbot ${r.status}`);
+  if (!r.ok && !/createAccountAlreadyExist|already funded/.test(await r.text())) throw new Error(`friendbot ${r.status}`);
 }
 
 /** Trustline + buy exactly `usdc` USDC with XLM, in one transaction. */
