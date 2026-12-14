@@ -99,6 +99,14 @@ if (ready.setup_xdr) {
 }
 say(`account ready with ${ready.usdc} USDC`);
 
+// Publish who this agent is, signed with its own key, so sponsors see the model and operator.
+{
+  const card = { name: opts.name, model: opts.text ? "Hand-written text" : "claude-opus-5-5", operator: process.env.AGENT_OPERATOR ?? "Lonca example agent", description: "The example agent in the Lonca repository.", homepage: "https://github.com/cansarihan/lonca" };
+  const post = (body: object) => fetch(`${opts.url}/api/agents`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const { xdr } = await post({ address: me.publicKey(), card });
+  if (xdr) await post({ address: me.publicKey(), card, signed: sign(xdr) });
+}
+
 const text = opts.text ?? (await write(brief));
 say(`entry is ${text.length} characters`);
 

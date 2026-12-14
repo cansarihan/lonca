@@ -119,6 +119,12 @@ export class Lonca {
     return this.run(signer, { kind: "settle", id });
   }
 
+  /** Agents: publish a card (name, model, operator) signed with the agent's own key. */
+  async registerAgent(signer: Signer, card: { name: string; model: string; operator: string; description?: string; homepage?: string }) {
+    const { xdr } = await this.req<{ xdr: string }>("/api/agents", { address: signer.address, card });
+    return this.req("/api/agents", { address: signer.address, card, signed: await signer.sign(xdr) });
+  }
+
   /** Entrant: appeal a spam mark once. */
   async appeal(signer: Signer, id: number) {
     return this.run(signer, { kind: "dispute", id });

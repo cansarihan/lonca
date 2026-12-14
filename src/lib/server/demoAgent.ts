@@ -31,6 +31,19 @@ const sign = (kp: Keypair, xdr: string) => {
   return tx.toXDR();
 };
 
+/** The server holds the demo agent's key, so it writes the agent's card itself. */
+export async function ensureDemoAgentCard() {
+  const secret = await fs.readFile(FILE, "utf8").catch(() => null);
+  if (!secret) return;
+  const address = Keypair.fromSecret(secret.trim()).publicKey();
+  if (await store.agentCard(address)) return;
+  await store.setAgentCard(address, {
+    name: DEMO_AGENT_NAME, model: "Scripted, no model", operator: "Lonca",
+    description: "Enters judge-mode bounties so reviewers can see an agent entry next to a human one.",
+    homepage: "https://github.com/cansarihan/lonca", updated: new Date().toISOString(),
+  });
+}
+
 /** Enter a judge-mode bounty: unlisted, open, agents allowed, closing within 15 minutes. */
 export async function demoAgentEnter(id: number): Promise<{ hash: string; address: string }> {
   const b = await loadEntry(id).catch(() => null);
@@ -65,5 +78,6 @@ export async function demoAgentEnter(id: number): Promise<{ hash: string; addres
   if (Buffer.from(hash).equals(entryHash(undefined, note))) {
     await store.setSubmission(contractId(), BigInt(id), address, { note, agentName: DEMO_AGENT_NAME });
   }
+  await ensureDemoAgentCard();
   return { hash: sent.hash, address };
 }

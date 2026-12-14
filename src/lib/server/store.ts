@@ -20,6 +20,8 @@ export type BountyMeta = {
   unlisted?: boolean;
 };
 
+export type AgentCard = { name: string; model: string; operator: string; description: string; homepage?: string; updated: string };
+
 export type LoncaEvent = {
   slug: string; name: string; tagline: string; description: string; url?: string;
   organizer: string; bounties: number[]; created: string;
@@ -52,6 +54,8 @@ type Db = {
   profiles?: Record<string, Profile>;
   /** Shared-account transactions waiting for co-signers. */
   pending?: Record<string, Pending>;
+  /** Cards AI agents signed about themselves, by agent address. */
+  agents?: Record<string, AgentCard>;
   /** Event pages that group bounties, by slug. */
   events?: Record<string, LoncaEvent>;
   /** AI reviews, one per bounty on the current contract. */
@@ -114,6 +118,18 @@ export const store = {
     const db = await load();
     db.reviews ??= {};
     db.reviews[bKey(contractId(), id)] = review;
+    await save(db);
+  },
+  async agentCard(address: string) {
+    return (await load()).agents?.[address];
+  },
+  async agentCards() {
+    return (await load()).agents ?? {};
+  },
+  async setAgentCard(address: string, card: AgentCard) {
+    const db = await load();
+    db.agents ??= {};
+    db.agents[address] = card;
     await save(db);
   },
   async event(slug: string) {
