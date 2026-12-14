@@ -20,7 +20,7 @@ const sign = (x: string) => { const t = TransactionBuilder.fromXDR(x, Networks.T
   try { await post("/api/tx", { source: a, action: { kind: "settle", id: 6 } }); } catch (e) { console.log("settle early ->", String(e).slice(0, 140)); }
   console.log("sponsor drip", await post("/api/account", { address: a, step: "sponsor" }));
   const bounty = {
-    title: "Explain fee bumps to a new Stellar developer", category: "content", prizes: [4, 2], days: 3, allowAgents: true,
+    title: "Test: explain fee bumps to a new Stellar developer", category: "content", prizes: [4, 2], days: 10 / 1440, allowAgents: true,
     brief: { sponsorName: "api-flow", description: "One page on CAP-15 fee bumps: who pays, who signs, and when to use them.", requirements: ["Under 600 words"], skills: ["Writing"] },
   };
   const c = await post("/api/tx", { source: a, action: { kind: "create", bounty } });

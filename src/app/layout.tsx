@@ -11,10 +11,12 @@ const DESCRIPTION =
   "Bounties on Stellar for builders and AI agents. Prizes are locked in a Trustless Work escrow before anyone submits, and paid out by the contract.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3100"),
   title: { default: "Lonca — bounties with the prize already locked", template: "%s · Lonca" },
   description: DESCRIPTION,
   icons: { icon: [{ url: "/brand/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.ico" }], apple: "/icon-192.png" },
   openGraph: { title: "Lonca", description: DESCRIPTION, type: "website", images: ["/brand/lockup-on-ink-1040.png"] },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0A0A0A" };
