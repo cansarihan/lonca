@@ -1,0 +1,100 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useWallet } from "./wallet";
+import { Identicon } from "./bits";
+
+/** Center-crop to a square and scale to 256 px, so uploads stay small whatever the camera made. */
+async function toAvatar(file: File): Promise<string> {
+  if (!/^image\/(jpeg|png|webp|gif|heic|heif)$/.test(file.type) && !file.type.startsWith("image/")) throw new Error("Pick an image file.");
+  if (file.size > 15_000_000) throw new Error("That image is over 15 MB.");
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  c.getContext("2d")!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+  const webp = c.toDataURL("image/webp", 0.86);
+  return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.86);
+}
+
+export function ProfileEditor() {
+  const w = useWallet();
+  const p = w.profile;
+  const [name, setName] = useState("");
+  const [bio, setBio] = useState("");
+  const [links, setLinks] = useState({ x: "", github: "", site: "" });
+  const [avatar, setAvatar] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    if (!p || loaded.current) return;
+    loaded.current = true;
+    setName(p.name ?? "");
+    setBio(p.bio ?? "");
+    setLinks({ x: p.links?.x ?? "", github: p.links?.github ?? "", site: p.links?.site ?? "" });
+  }, [p]);
+
+  if (!w.address) return null;
+  const preview = avatar === undefined ? p?.avatarUrl : avatar ?? undefined;
+
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setMsg(null);
+    try { setAvatar(await toAvatar(f)); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Couldn't read that image." }); }
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    try {
+      await w.saveProfile({ name, bio, links, avatar });
+      setAvatar(undefined);
+      setMsg({ ok: true, text: "Profile saved." });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't save the profile." });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <form className="profile-form" onSubmit={save}>
+      <section className="block profile-photo">
+        <h2>Photo</h2>
+        <div className="photo-row">
+          <Identicon address={w.address} size={96} src={preview} />
+          <div className="photo-actions">
+            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+            <button type="button" className="btn btn-line btn-sm" onClick={() => file.current?.click()}>{preview ? "Change photo" : "Upload a photo"}</button>
+            {preview && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAvatar(null)}>Remove</button>}
+            <p className="muted">Square crop, shown at up to 96 px. JPEG, PNG, WebP or HEIC.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="block">
+        <h2>About you</h2>
+        <label htmlFor="pf-name">Display name</label>
+        <input id="pf-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Ayşe Yılmaz" autoComplete="name" />
+        <label htmlFor="pf-bio">Bio <span className="muted">{bio.length}/280</span></label>
+        <textarea id="pf-bio" value={bio} maxLength={280} rows={4} onChange={(e) => setBio(e.target.value)} placeholder="What you build, what you're good at, where you are." />
+      </section>
+
+      <section className="block">
+        <h2>Links</h2>
+        <label htmlFor="pf-x">X</label>
+        <input id="pf-x" value={links.x} onChange={(e) => setLinks({ ...links, x: e.target.value })} placeholder="x.com/yourname" inputMode="url" />
+        <label htmlFor="pf-gh">GitHub</label>
+        <input id="pf-gh" value={links.github} onChange={(e) => setLinks({ ...links, github: e.target.value })} placeholder="github.com/yourname" inputMode="url" />
+        <label htmlFor="pf-site">Website</label>
+        <input id="pf-site" value={links.site} onChange={(e) => setLinks({ ...links, site: e.target.value })} placeholder="yoursite.com" inputMode="url" />
+      </section>
+
+      <div className="profile-save">
+        <button className="btn btn-gold" disabled={busy}>{busy ? "Waiting for your signature…" : "Save profile"}</button>
+        <p className="muted">Your wallet signs the change, so only this account can edit its profile. Nothing is sent to the network and there is no fee.</p>
+        {msg && <p className={msg.ok ? "form-ok" : "form-error"} role="status">{msg.text}</p>}
+      </div>
+    </form>
+  );
+}

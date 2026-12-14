@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "./wallet";
-import { Identicon } from "./bits";
 
 type Mine = {
   wins: { id: number; title: string; rank: number; amount: number }[];
@@ -27,28 +26,12 @@ export function MyAccount() {
     fetch(`/api/me?address=${w.address}`).then((r) => r.json()).then(setMine).catch(() => setMine(null));
   }, [w.address]);
 
-  if (!w.address) {
-    return (
-      <section className="me-empty">
-        <h1>Your account</h1>
-        <p className="lede">Sign in to see what you&apos;ve won, the bounties you&apos;ve entered and posted, and to cash out.</p>
-        <button className="btn btn-gold" onClick={w.openSignIn}>Sign in</button>
-      </section>
-    );
-  }
+  if (!w.address) return null;
 
   const earned = mine?.wins.reduce((a, x) => a + x.amount, 0) ?? 0;
 
   return (
     <>
-      <header className="me-head">
-        <Identicon address={w.address} size={56} />
-        <div>
-          <h1>Your account</h1>
-          <a className="mono muted" href={`/u/${w.address}`}>{w.address}</a>
-        </div>
-      </header>
-
       <dl className="app-stats me-stats">
         <div><dt>Balance</dt><dd>{fmt(w.account?.usdc ?? 0)} <span>USDC</span></dd></div>
         <div><dt>Won on Lonca</dt><dd>{fmt(earned)} <span>USDC</span></dd></div>
@@ -58,7 +41,7 @@ export function MyAccount() {
 
       <div className="detail-grid">
         <div className="detail-main">
-          <section className="block">
+          <section className="block" id="wins">
             <h2>Wins</h2>
             {mine?.wins.length ? (
               <ul className="me-list">
@@ -69,7 +52,7 @@ export function MyAccount() {
             ) : <p className="muted">No wins yet. Every one you get is recorded by the contract against this address.</p>}
           </section>
 
-          <section className="block">
+          <section className="block" id="entries">
             <h2>Entries</h2>
             {mine?.entries.length ? (
               <ul className="me-list">
@@ -83,8 +66,8 @@ export function MyAccount() {
             ) : <p className="muted">You haven&apos;t entered anything yet. <Link href="/app" className="inline-link">Find a bounty</Link>.</p>}
           </section>
 
-          <section className="block">
-            <h2>Bounties you posted</h2>
+          <section className="block" id="posted">
+            <h2>Bounties you funded</h2>
             {mine?.posted.length ? (
               <ul className="me-list">
                 {mine.posted.map((x) => (
