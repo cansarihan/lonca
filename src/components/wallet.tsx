@@ -29,7 +29,8 @@ export type Action =
   | { kind: "settle"; id: number }
   | { kind: "domain"; domain: string }
   | { kind: "dispute"; id: number }
-  | { kind: "withdraw"; to: string; amount: number; memo?: string };
+  | { kind: "withdraw"; to: string; amount: number; memo?: string }
+  | { kind: "cosigners"; cosigners: string[]; threshold: number };
 
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
@@ -41,6 +42,15 @@ export type NewBounty = {
 };
 
 type Account = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
+
+/** Thrown when a shared account's transaction is waiting for co-signers instead of being sent. */
+export class ApprovalNeeded extends Error {
+  name = "ApprovalNeeded";
+  constructor(public id: string, public have: number, public need: number) {
+    super(`Waiting for ${need - have} more approval${need - have === 1 ? "" : "s"} from your co-signers.`);
+  }
+}
+type Sent = { hash?: string; id?: number; pending?: string; have?: number; need?: number };
 
 type Wallet = {
   address: string | null;
@@ -67,6 +77,8 @@ type Wallet = {
   profile: MyProfile | null;
   /** The key bug reports are sealed to: derived from one signature over a fixed, never-submitted transaction. */
   sealKey: () => Promise<{ secret: Uint8Array; publicKey: string }>;
+  /** Sign a transaction with whichever wallet is signed in. */
+  signXdr: (xdr: string) => Promise<string>;
   /** Sign and save a profile change. `avatar`: a data URL, null to remove, undefined to keep. */
   saveProfile: (p: ProfileDraft) => Promise<void>;
 };
@@ -118,6 +130,7 @@ function Inner({ children }: { children: ReactNode }) {
   const passkeyKp = useRef<Keypair | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [signInOpen, setSignInOpen] = useState(false);
+  const [approval, setApproval] = useState<string | null>(null);
 
   useEffect(() => {
     setFreighter(localStorage.getItem(FREIGHTER_KEY));
@@ -218,18 +231,20 @@ function Inner({ children }: { children: ReactNode }) {
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action });
     const signed = await sign(xdr);
     const entry = action.kind === "submit" ? { link: action.link, note: action.note } : undefined;
-    const { hash } = await api<{ hash: string }>("/api/tx/send", { xdr: signed, entry });
+    const r = await api<Sent>("/api/tx/send", { xdr: signed, entry });
     void refresh();
-    return hash;
+    if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2); }
+    return r.hash!;
   }, [address, sign, refresh]);
 
   const post = useCallback(async (bounty: NewBounty) => {
     if (!address) throw new Error("Sign in first.");
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "create", bounty } });
     const signed = await sign(xdr);
-    const r = await api<{ hash: string; id: number }>("/api/tx/send", { xdr: signed, bounty });
+    const r = await api<Sent>("/api/tx/send", { xdr: signed, bounty });
     void refresh();
-    return r;
+    if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2); }
+    return { hash: r.hash!, id: r.id! };
   }, [address, sign, refresh]);
 
   const saveProfile = useCallback(async (draft: ProfileDraft) => {
@@ -276,6 +291,7 @@ function Inner({ children }: { children: ReactNode }) {
       if (cavos.isAuthenticated) cavos.logout();
     },
     prepare, run, post, refresh, profile, saveProfile,
+    signXdr: sign,
     sealKey: async () => {
       if (!address) throw new Error("Sign in first.");
       return sealKeyFrom(await sign(sealKeyTx(address)));
@@ -286,6 +302,7 @@ function Inner({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       {children}
       {signInOpen && <SignInDialog />}
+      {approval && <ApprovalDialog id={approval} onClose={() => setApproval(null)} />}
     </Ctx.Provider>
   );
 }
@@ -385,6 +402,26 @@ export function WalletButton() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Shown when a shared account's transaction is held: the link to send to co-signers. */
+function ApprovalDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const url = typeof window === "undefined" ? `/approve/${id}` : `${window.location.origin}/approve/${id}`;
+  return (
+    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="approval-title" onClick={onClose}>
+      <div className="dialog" onClick={(e) => e.stopPropagation()}>
+        <h2 id="approval-title">Waiting for your co-signers</h2>
+        <p className="muted">This account needs more than one signature, so the network won&apos;t accept the transaction yet. You signed it; send this link to your co-signers. It goes through as soon as enough of them approve, within an hour.</p>
+        <div className="copy-row">
+          <input readOnly value={url} className="mono" onFocus={(e) => e.currentTarget.select()} aria-label="Approval link" />
+          <button className="btn btn-ink btn-sm" onClick={() => { navigator.clipboard.writeText(url); setCopied(true); }}>{copied ? "Copied" : "Copy"}</button>
+        </div>
+        <a className="btn btn-line btn-block" href={`/approve/${id}`}>Open the approval page</a>
+        <button className="dialog-close" onClick={onClose} aria-label="Close">×</button>
+      </div>
     </div>
   );
 }

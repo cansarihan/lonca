@@ -727,3 +727,13 @@ details[open] > summary::after { transform: rotate(180deg); }
 .report-list li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); display: grid; gap: 6px; }
 .report-top { display: flex; justify-content: space-between; gap: 8px; }
 .report-body { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.55; }
+
+/* Shared control and approvals */
+.signers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.signers li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--sunk); font-size: 13.5px; }
+.signers li b { margin-left: auto; font-size: 13px; }
+.signers li b.ok { color: #1f7a45; }
+.approve { display: grid; gap: 14px; }
+.approve-what { margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1.35; }
+.copy-row { display: flex; gap: 8px; }
+.copy-row input { flex: 1; min-width: 0; font-size: 12.5px; }

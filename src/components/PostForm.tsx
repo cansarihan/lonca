@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useWallet, type NewBounty } from "./wallet";
+import { useWallet, ApprovalNeeded, type NewBounty } from "./wallet";
 import { AgentIcon, LockIcon } from "./bits";
 
 const CATEGORIES: { value: NewBounty["category"]; label: string; hint: string }[] = [
@@ -124,8 +124,8 @@ export function PostForm() {
       setStep("Published");
       router.push(`/b/${id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setStep(null);
+      setError(err instanceof ApprovalNeeded ? null : err instanceof Error ? err.message : String(err));
+      setStep(err instanceof ApprovalNeeded ? "Waiting for your co-signers" : null);
     }
   }
 

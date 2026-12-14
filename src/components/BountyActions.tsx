@@ -2,7 +2,7 @@
 /** What the signed-in person can do on a bounty right now: enter, pick winners, mark spam, or settle. */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useWallet } from "./wallet";
+import { useWallet, ApprovalNeeded } from "./wallet";
 import { seal, unseal } from "@/lib/seal";
 
 type Phase = "entries" | "judging" | "settle" | "closed";
@@ -35,7 +35,8 @@ export function BountyActions(p: Props) {
       setDone({ text: success, hash });
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof ApprovalNeeded) setDone({ text: e.message, hash: "" });
+      else setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
     }
@@ -47,7 +48,7 @@ export function BountyActions(p: Props) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {done && (
         <p className="form-ok" role="status">
-          {done.text} <a href={`https://stellar.expert/explorer/testnet/tx/${done.hash}`} target="_blank" rel="noreferrer">See the transaction</a>
+          {done.text} {done.hash && <a href={`https://stellar.expert/explorer/testnet/tx/${done.hash}`} target="_blank" rel="noreferrer">See the transaction</a>}
         </p>
       )}
     </>

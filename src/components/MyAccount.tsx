@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useWallet } from "./wallet";
+import { useWallet, ApprovalNeeded } from "./wallet";
+import { SharedControl } from "./SharedControl";
 
 type Mine = {
   wins: { id: number; title: string; rank: number; amount: number }[];
@@ -84,6 +85,7 @@ export function MyAccount() {
         <aside className="detail-side">
           <CashOut balance={w.account?.usdc ?? 0} />
           <Withdraw balance={w.account?.usdc ?? 0} />
+          <SharedControl />
           <AddFunds address={w.address} />
           <VerifyOrg address={w.address} />
         </aside>
@@ -239,7 +241,7 @@ function Withdraw({ balance }: { balance: number }) {
       setMsg({ ok: true, text: <>Sent {amount} USDC. <a href={`https://stellar.expert/explorer/testnet/tx/${hash}`} target="_blank" rel="noreferrer">See the transaction</a>.</> });
       setAmount("");
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't send." });
+      setMsg({ ok: err instanceof ApprovalNeeded, text: err instanceof Error ? err.message : "Couldn't send." });
     } finally { setBusy(false); }
   };
 
