@@ -57,8 +57,8 @@ Everything runs on **Stellar testnet** against live contracts.
 
 | | |
 |---|---|
-| Lonca contract | [`CAN63YKV…7VMD`](https://stellar.expert/explorer/testnet/contract/CAN63YKVAD5YL56VAMO7D4WMJDYSP6CJNTQE7SAPGKSWHDIFU6PX7VMD) (7-day judging window) |
-| Demo instance | [`CD7YGPUK…D2OA`](https://stellar.expert/explorer/testnet/contract/CD7YGPUKEOE7XLGWRH34VONITWXPFAQIWE2BBJCINMDOT3GTRAERD2OA) (2-minute judging window, for showing `settle`) |
+| Lonca contract | [`CBARO56A…HC2U`](https://stellar.expert/explorer/testnet/contract/CBARO56ADFVM6YIX4VUXXNXBHBKMAGKV77VU5G7RDJBZJ7MDAOJBHC2U) (7-day judging window) |
+| Demo instance | [`CBPXLSKN…LE3C`](https://stellar.expert/explorer/testnet/contract/CBPXLSKNX52JKROE4AAILYG647R2OSQYF3TQY5FLFXJJQQD3QO2PLE3C) (2-minute judging window, for showing `settle`) |
 | Trustless Work escrow wasm | `5618791548edfc44…d4edbf2` |
 
 1. Open the board, pick a bounty, and look at the prize card. "Escrow holds 25
@@ -131,6 +131,8 @@ npm run test:contract           # 8 unit tests against the real Trustless Work w
 npm run e2e                     # award path on testnet
 npm run e2e -- --ghost          # sponsor goes quiet; a stranger settles
 npm run test:api                # the browser's wallet flow: enter, get refused twice, post a bounty
+npm run v2-flow                 # BRL prize at Reflector's price, team entry, appeal, arbiter, team split
+npm run arbiter                 # list open appeals; `-- <id> <address> keep|overturn` to rule
 npm run agent -- --text "..."   # an agent enters over MCP with its own key
 ```
 
