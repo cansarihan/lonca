@@ -1,0 +1,227 @@
+"use client";
+/**
+ * One wallet surface for the app. People sign in with email or Google through
+ * Cavos (a self-custodial Stellar account, no seed phrase) or connect Freighter.
+ * Either way the server builds the transaction, the wallet signs it, and the
+ * platform pays the network fee.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { CavosProvider, useCavos } from "@cavos/kit/react";
+import { requestAccess, signTransaction } from "@stellar/freighter-api";
+
+const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
+const FREIGHTER_KEY = "lonca:freighter";
+
+export type Action =
+  | { kind: "submit"; id: number; link: string; note?: string }
+  | { kind: "award"; id: number; winners: string[] }
+  | { kind: "reject"; id: number; submitter: string }
+  | { kind: "settle"; id: number };
+
+type Account = { exists: boolean; trusts: boolean; usdc: number };
+
+type Wallet = {
+  address: string | null;
+  via: "cavos" | "freighter" | null;
+  account: Account | null;
+  signInOpen: boolean;
+  openSignIn: () => void;
+  closeSignIn: () => void;
+  connectFreighter: () => Promise<void>;
+  signInWithCavos: () => void;
+  signOut: () => void;
+  /** Make sure the account exists, trusts USDC and has test USDC for bonds. `step` reports progress. */
+  prepare: (step?: (s: string) => void) => Promise<void>;
+  /** Build, sign and send a Lonca call. Returns the transaction hash. */
+  run: (action: Action) => Promise<string>;
+  refresh: () => Promise<void>;
+};
+
+const Ctx = createContext<Wallet | null>(null);
+
+export function useWallet() {
+  const w = useContext(Ctx);
+  if (!w) throw new Error("useWallet outside <WalletProvider>");
+  return w;
+}
+
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch(path, body === undefined ? undefined : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? "Something went wrong. Try again.");
+  return j as T;
+}
+
+export function WalletProvider({ children }: { children: ReactNode }) {
+  return (
+    <CavosProvider
+      config={{
+        appId: process.env.NEXT_PUBLIC_CAVOS_APP_ID,
+        environment: (process.env.NEXT_PUBLIC_CAVOS_ENVIRONMENT as "development" | "production") ?? "development",
+        chains: ["stellar"],
+        defaultChain: "stellar",
+        network: "testnet",
+        appSalt: "lonca",
+      }}
+      modal={{ appName: "Lonca", providers: ["google", "email"], primaryColor: "#121110", theme: "light", radius: 14 }}
+    >
+      <Inner>{children}</Inner>
+    </CavosProvider>
+  );
+}
+
+function Inner({ children }: { children: ReactNode }) {
+  const cavos = useCavos();
+  const [freighter, setFreighter] = useState<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [signInOpen, setSignInOpen] = useState(false);
+
+  useEffect(() => setFreighter(localStorage.getItem(FREIGHTER_KEY)), []);
+
+  const cavosAddress = cavos.isAuthenticated && cavos.wallet?.chain === "stellar" ? cavos.address : null;
+  const address = cavosAddress ?? freighter;
+  const via = cavosAddress ? "cavos" : freighter ? "freighter" : null;
+
+  const refresh = useCallback(async () => {
+    if (!address) return setAccount(null);
+    setAccount(await api<Account>(`/api/account?address=${address}`).catch(() => null));
+  }, [address]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (cavosAddress) setSignInOpen(false); }, [cavosAddress]);
+
+  const stellar = () => {
+    const w = cavos.wallet;
+    if (!w || w.chain !== "stellar") throw new Error("Sign in first.");
+    return w;
+  };
+
+  const sign = useCallback(async (xdr: string) => {
+    if (via === "cavos") {
+      if (cavos.walletStatus.needsDeviceApproval) await cavos.authorizeDevice();
+      return stellar().signXdr(xdr);
+    }
+    if (via === "freighter") {
+      const r = await signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE, address: freighter! });
+      if (r.error) throw new Error(r.error.message ?? "Freighter didn't sign.");
+      return r.signedTxXdr;
+    }
+    throw new Error("Sign in first.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [via, freighter, cavos]);
+
+  const prepare = useCallback(async (step: (s: string) => void = () => {}) => {
+    if (!address) throw new Error("Sign in first.");
+    let a = await api<Account>(`/api/account?address=${address}`);
+    if (!a.exists) {
+      step("Creating your Stellar account");
+      if (via === "cavos") await stellar().create();
+      else a = await api<Account>("/api/account", { address, step: "create" });
+      a = await api<Account>(`/api/account?address=${address}`);
+    }
+    if (!a.trusts) {
+      step("Adding USDC to your account");
+      if (via === "cavos") await stellar().addTrustline(USDC);
+      else {
+        const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "trust" } });
+        await api("/api/tx/send", { xdr: await sign(xdr) });
+      }
+    }
+    if (a.usdc < 1) {
+      step("Sending you test USDC");
+      a = await api<Account>("/api/account", { address, step: "drip" });
+    }
+    setAccount(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, via, sign]);
+
+  const run = useCallback(async (action: Action) => {
+    if (!address) throw new Error("Sign in first.");
+    const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action });
+    const signed = await sign(xdr);
+    const entry = action.kind === "submit" ? { link: action.link, note: action.note } : undefined;
+    const { hash } = await api<{ hash: string }>("/api/tx/send", { xdr: signed, entry });
+    void refresh();
+    return hash;
+  }, [address, sign, refresh]);
+
+  const value = useMemo<Wallet>(() => ({
+    address, via, account, signInOpen,
+    openSignIn: () => setSignInOpen(true),
+    closeSignIn: () => setSignInOpen(false),
+    connectFreighter: async () => {
+      const r = await requestAccess();
+      if (r.error || !r.address) throw new Error(r.error?.message ?? "Freighter isn't installed or was closed.");
+      localStorage.setItem(FREIGHTER_KEY, r.address);
+      setFreighter(r.address);
+      setSignInOpen(false);
+    },
+    signInWithCavos: () => { setSignInOpen(false); cavos.openModal(); },
+    signOut: () => {
+      localStorage.removeItem(FREIGHTER_KEY);
+      setFreighter(null);
+      if (cavos.isAuthenticated) cavos.logout();
+    },
+    prepare, run, refresh,
+  }), [address, via, account, signInOpen, cavos, prepare, run, refresh]);
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {signInOpen && <SignInDialog />}
+    </Ctx.Provider>
+  );
+}
+
+function SignInDialog() {
+  const w = useWallet();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && w.closeSignIn();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [w]);
+  return (
+    <div className="dialog-backdrop" onClick={w.closeSignIn}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="signin-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="signin-title">Sign in to Lonca</h2>
+        <p className="muted">You need a Stellar account to enter bounties and get paid. Network fees are on us.</p>
+        <button className="choice" onClick={w.signInWithCavos} autoFocus>
+          <strong>Email or Google</strong>
+          <span>We make a Stellar wallet for you with Cavos. No seed phrase, no extension.</span>
+        </button>
+        <button className="choice" onClick={() => w.connectFreighter().catch((e) => setError(e.message))}>
+          <strong>Freighter</strong>
+          <span>Use the browser wallet you already have, set to Testnet.</span>
+        </button>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="dialog-close" onClick={w.closeSignIn} aria-label="Close">×</button>
+      </div>
+    </div>
+  );
+}
+
+/** The nav's account control: a sign-in button, or the signed-in address with a small menu. */
+export function WalletButton() {
+  const w = useWallet();
+  const [open, setOpen] = useState(false);
+  if (!w.address) return <button className="btn btn-gold btn-sm" onClick={w.openSignIn}>Sign in</button>;
+  return (
+    <div className="acct">
+      <button className="acct-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="mono">{w.address.slice(0, 4)}…{w.address.slice(-4)}</span>
+        {w.account?.trusts && <span className="acct-bal">{w.account.usdc.toFixed(2)} USDC</span>}
+      </button>
+      {open && (
+        <div className="acct-menu" role="menu">
+          <p className="muted">Signed in with {w.via === "cavos" ? "Cavos" : "Freighter"}</p>
+          <a role="menuitem" href={`https://stellar.expert/explorer/testnet/account/${w.address}`} target="_blank" rel="noreferrer">View account</a>
+          <button role="menuitem" onClick={() => { navigator.clipboard.writeText(w.address!); setOpen(false); }}>Copy address</button>
+          <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}

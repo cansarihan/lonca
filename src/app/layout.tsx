@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { JetBrains_Mono, Urbanist } from "next/font/google";
 import "./globals.css";
+import { WalletProvider } from "@/components/wallet";
 
 const sans = Urbanist({ subsets: ["latin", "latin-ext"], variable: "--f-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--f-mono" });
@@ -21,7 +22,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <WalletProvider>{children}</WalletProvider>
+      </body>
     </html>
   );
 }

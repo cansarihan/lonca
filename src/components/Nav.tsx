@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Mark, Wordmark } from "./Mark";
+import { WalletButton } from "./wallet";
 
 /** Floating pill nav. On the landing page the call to action opens the app; inside it, it posts a bounty. */
 export function Nav({ landing = false }: { landing?: boolean }) {
@@ -21,7 +22,7 @@ export function Nav({ landing = false }: { landing?: boolean }) {
         ) : (
           <>
             <Link href="/new" className="btn btn-line btn-sm">Post a bounty</Link>
-            <Link href="/signin" className="btn btn-gold btn-sm">Sign in</Link>
+            <WalletButton />
           </>
         )}
       </nav>
