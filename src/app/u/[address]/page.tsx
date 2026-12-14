@@ -63,7 +63,7 @@ export default async function Profile({ params }: { params: Promise<{ address: s
           <section className="block">
             <h2>Wins</h2>
             {mine.wins.length ? (
-              <ul className="me-list">{mine.wins.map((w) => <li key={`${w.id}-${w.rank}`}><Link href={`/b/${w.id}`}>{w.title}</Link><span className="won">{RANK[w.rank]} · {usd(w.amount)} USDC</span></li>)}</ul>
+              <ul className="me-list">{mine.wins.map((w) => <li key={`${w.id}-${w.rank}`}><Link href={`/b/${w.id}`}>{w.title}</Link><span className="won">{RANK[w.rank]} · {usd(w.amount)} USDC</span><Link className="share-win" href={`/win/${w.id}/${address}`}>Share</Link></li>)}</ul>
             ) : <p className="muted">No wins yet.</p>}
           </section>
           <section className="block">

@@ -46,7 +46,7 @@ export function MyAccount() {
             {mine?.wins.length ? (
               <ul className="me-list">
                 {mine.wins.map((x) => (
-                  <li key={`${x.id}-${x.rank}`}><Link href={`/b/${x.id}`}>{x.title}</Link><span className="won">{RANK[x.rank]} · {fmt(x.amount, 3)} USDC</span></li>
+                  <li key={`${x.id}-${x.rank}`}><Link href={`/b/${x.id}`}>{x.title}</Link><span className="won">{RANK[x.rank]} · {fmt(x.amount, 3)} USDC</span><Link className="share-win" href={`/win/${x.id}/${w.address}`}>Share</Link></li>
                 ))}
               </ul>
             ) : <p className="muted">No wins yet. Every one you get is recorded by the contract against this address.</p>}
