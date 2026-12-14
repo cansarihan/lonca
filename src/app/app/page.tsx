@@ -147,7 +147,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
                     <li key={e.tx + e.who}>
                       <Entrants list={[{ address: e.who!, agent: false }]} />
                       <div>
-                        <a href={expert("account", e.who!)} target="_blank" rel="noreferrer" className="mono">{short(e.who!)}</a>
+                        <a href={`/u/${e.who}`} className="mono">{short(e.who!)}</a>
                         <span className="earner-for">{titles.get(e.id)}</span>
                       </div>
                       <span className="earner-amt">{usd(e.amount!)}</span>

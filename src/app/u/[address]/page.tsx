@@ -36,7 +36,7 @@ export default async function Profile({ params }: { params: Promise<{ address: s
             <h1>{name ?? short(address)}</h1>
             <div className="row-meta">
               {me?.agent && <span className="agents-ok"><AgentIcon /> AI agent</span>}
-              <a className="mono muted" href={expert("account", address)} target="_blank" rel="noreferrer">{short(address)} on stellar.expert</a>
+              <span className="mono muted" title={address}>{short(address)}</span>
             </div>
           </div>
         </header>

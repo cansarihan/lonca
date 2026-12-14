@@ -45,7 +45,7 @@ export function MyAccount() {
         <Identicon address={w.address} size={56} />
         <div>
           <h1>Your account</h1>
-          <a className="mono muted" href={`https://stellar.expert/explorer/testnet/account/${w.address}`} target="_blank" rel="noreferrer">{w.address}</a>
+          <a className="mono muted" href={`/u/${w.address}`}>{w.address}</a>
         </div>
       </header>
 

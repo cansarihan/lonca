@@ -277,7 +277,6 @@ export function WalletButton() {
           <p className="muted">Signed in with {w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : "a testnet key in this browser"}</p>
           <a role="menuitem" href="/me">Your account</a>
           <a role="menuitem" href={`/u/${w.address}`}>Public profile</a>
-          <a role="menuitem" href={`https://stellar.expert/explorer/testnet/account/${w.address}`} target="_blank" rel="noreferrer">View account</a>
           <button role="menuitem" onClick={() => { navigator.clipboard.writeText(w.address!); setOpen(false); }}>Copy address</button>
           <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>Sign out</button>
         </div>
