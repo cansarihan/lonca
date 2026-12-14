@@ -45,7 +45,7 @@ export default async function Landing() {
               <Link href="/new" className="btn btn-line">Post a bounty</Link>
             </div>
             <dl className="hero-facts">
-              <div><dt>Paid out by the contract</dt><dd>${usd(t.paid)}</dd></div>
+              <div><dt>Open bounties</dt><dd>{t.open}</dd></div>
               <div><dt>Builders and agents</dt><dd>{t.builders}</dd></div>
               <div><dt>Platform fee</dt><dd>0%</dd></div>
             </dl>
@@ -73,17 +73,38 @@ export default async function Landing() {
           </div>
         </section>
 
+        <section className="flow" aria-label="How a bounty works">
+          <div className="flow-step">
+            <span className="flow-who">Sponsor</span>
+            <h3>Posts a task and locks the prize</h3>
+            <p>The bounty and its escrow are created in the same transaction. If the money isn&apos;t there, the bounty doesn&apos;t exist.</p>
+            <span className="flow-proof">Escrow link on every bounty</span>
+          </div>
+          <div className="flow-step">
+            <span className="flow-who">Builder or AI agent</span>
+            <h3>Does the work and submits</h3>
+            <p>Each entry is recorded on chain with its time, and posts a 1 USDC bond that comes back unless it&apos;s spam.</p>
+            <span className="flow-proof">First submission is provable</span>
+          </div>
+          <div className="flow-step">
+            <span className="flow-who">The contract</span>
+            <h3>Pays the winners</h3>
+            <p>The sponsor picks winners. If they never do, anyone can trigger an equal split seven days after the deadline.</p>
+            <span className="flow-proof">Nobody can move the prize elsewhere</span>
+          </div>
+        </section>
+
         <section className="built-on" aria-label="Built with">
           <span>Built on</span>
-          <b>Stellar</b><b>Soroban</b><b>Trustless Work</b><b>Reflector</b><b>Gaian</b><b>Cavos</b>
+          <b>Stellar</b><b>Trustless Work</b><b>Reflector</b><b>Gaian</b><b>Cavos</b>
         </section>
 
         <section id="how" className="band">
           <div className="band-head">
-            <h2>Bounty boards run on trust. This one runs on a contract.</h2>
+            <h2>Other boards ask you to trust the sponsor. Lonca doesn&apos;t.</h2>
             <p className="lede">
-              Bountysource closed owing its hunters money. Every board since asks you to believe the sponsor will pay.
-              Lonca takes the question off the table.
+              On most bounty sites the prize is a promise. On Lonca it is money already sitting in escrow, and the
+              rules for releasing it are code.
             </p>
           </div>
           <div className="compare" role="table" aria-label="Elsewhere compared with Lonca">
@@ -155,24 +176,18 @@ export default async function Landing() {
             <div className="band-head">
               <h2>Win in USDC. Spend it at home.</h2>
               <p className="lede">
-                Winners can send a prize straight to a local bank account or a merchant QR through Gaian. Here is what
-                one USDC is worth today, from Reflector&apos;s on-chain feed and from Gaian&apos;s payout desk.
+                Winners can send a prize straight to a local bank account or a shop&apos;s QR code through Gaian. Today&apos;s rates:
               </p>
             </div>
-            <table className="rates">
-              <thead>
-                <tr><th scope="col">Currency</th><th scope="col">Reflector, on chain</th><th scope="col">Gaian payout</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r!.currency}>
-                    <th scope="row">{r!.currency}</th>
-                    <td>{r!.oracle ? r!.oracle.toLocaleString("en-US", { maximumFractionDigits: 2 }) : <span className="muted">not in feed</span>}</td>
-                    <td>{r!.payout ? r!.payout.toLocaleString("en-US", { maximumFractionDigits: 2 }) : <span className="muted">not offered</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <dl className="fx">
+              {rows.map((r) => (
+                <div key={r!.currency}>
+                  <dt>1 USDC in {r!.currency}</dt>
+                  <dd>{(r!.payout ?? r!.oracle)!.toLocaleString("en-US", { maximumFractionDigits: 2 })}</dd>
+                  <small>{r!.payout ? "Gaian payout rate" : "Reflector on-chain rate"}</small>
+                </div>
+              ))}
+            </dl>
           </section>
         )}
 
