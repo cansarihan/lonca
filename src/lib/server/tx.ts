@@ -20,6 +20,7 @@ import { feeBumpAndSubmit } from "./platform";
 import { memo } from "./memo";
 import { quoteXlmForUsdc } from "./dex";
 import { isPublicDomain } from "./sep1";
+import { controlOf, isSetup, isShared, MultisigError, setupTx, submitSetup } from "./multisig";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: Share[] }
@@ -32,7 +33,9 @@ export type Action =
   | { kind: "swap"; usdc: number }
   | { kind: "domain"; domain: string }
   /** USDC out to any account, an exchange deposit address (with its memo) or a muxed M-address. */
-  | { kind: "withdraw"; to: string; amount: number; memo?: string };
+  | { kind: "withdraw"; to: string; amount: number; memo?: string }
+  /** Add co-signers: the network then needs `threshold` signatures for payments and contract calls. */
+  | { kind: "cosigners"; cosigners: string[]; threshold: number };
 
 export type BountyBrief = {
   sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[];
@@ -139,11 +142,21 @@ function checkUrl(link: string) {
 export async function build(source: string, a: Action): Promise<{ xdr: string }> {
   if (!isAccount(source)) throw new TxError("That isn't a Stellar account address.");
 
+  if (a.kind === "cosigners") {
+    try {
+      return { xdr: await setupTx(source, a.cosigners ?? [], Number(a.threshold)) };
+    } catch (e) {
+      throw new TxError(e instanceof MultisigError ? e.message : explain(e));
+    }
+  }
+  // A shared account's transaction waits for co-signers, so give it an hour instead of minutes.
+  const ttl = isShared(await controlOf(source)) ? 3600 : 300;
+
   if (a.kind === "trust") {
     const acct = await horizon().loadAccount(source);
     const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
       .addOperation(Operation.changeTrust({ asset: USDC }))
-      .setTimeout(300)
+      .setTimeout(ttl)
       .build();
     return { xdr: tx.toXDR() };
   }
@@ -155,7 +168,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
     const acct = await horizon().loadAccount(source);
     const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK })
       .addOperation(Operation.setOptions({ homeDomain: domain }))
-      .setTimeout(300)
+      .setTimeout(ttl)
       .build();
     return { xdr: tx.toXDR() };
   }
@@ -183,7 +196,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
       memo: memo ? (/^\d{1,19}$/.test(memo) && BigInt(memo) < 2n ** 64n ? Memo.id(memo) : Memo.text(memo)) : Memo.none(),
     })
       .addOperation(Operation.payment({ destination: to, asset: USDC, amount: amount.toFixed(7) }))
-      .setTimeout(300)
+      .setTimeout(ttl)
       .build();
     return { xdr: tx.toXDR() };
   }
@@ -196,7 +209,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
       .addOperation(Operation.pathPaymentStrictReceive({
         sendAsset: Asset.native(), sendMax: q.sendMax, destination: source, destAsset: USDC, destAmount: q.usdc.toFixed(7), path: q.path,
       }))
-      .setTimeout(120)
+      .setTimeout(Math.min(ttl, 600))
       .build();
     return { xdr: tx.toXDR() };
   }
@@ -211,22 +224,22 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
         if (!a.link && !a.note) throw new TxError("Add a link to your work, or the work itself.");
         if (a.link) checkUrl(a.link);
         if ((a.note ?? "").length > 8000) throw new TxError("The text is too long (8,000 characters at most).");
-        assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: Boolean(a.agent), team: cleanTeam(a.team) });
+        assembled = await c.submit({ id, submitter: source, hash: entryHash(a.link, a.note), agent: Boolean(a.agent), team: cleanTeam(a.team) }, { timeoutInSeconds: ttl });
         break;
       }
       case "dispute":
-        assembled = await c.dispute({ id, submitter: source });
+        assembled = await c.dispute({ id, submitter: source }, { timeoutInSeconds: ttl });
         break;
       case "award":
         if (!a.winners.length || !a.winners.every(isAccount)) throw new TxError("Pick at least one winner.");
-        assembled = await c.award({ id, winners: a.winners });
+        assembled = await c.award({ id, winners: a.winners }, { timeoutInSeconds: ttl });
         break;
       case "reject":
         if (!isAccount(a.submitter)) throw new TxError("Unknown entry.");
-        assembled = await c.reject({ id, submitter: a.submitter });
+        assembled = await c.reject({ id, submitter: a.submitter }, { timeoutInSeconds: ttl });
         break;
       case "settle":
-        assembled = await c.settle({ id });
+        assembled = await c.settle({ id }, { timeoutInSeconds: ttl });
         break;
       case "create": {
         const b = cleanBounty(a.bounty);
@@ -239,7 +252,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
           deadline: BigInt(Math.floor(Date.now() / 1000) + Math.round(b.days * 86_400)),
           allow_agents: b.allowAgents,
           currency: b.currency,
-        });
+        }, { timeoutInSeconds: ttl });
         break;
       }
     }
@@ -287,18 +300,8 @@ export function explain(e: unknown): string {
 
 export type Sent = { hash: string; method: string; args: unknown[]; returned?: unknown };
 
-/** Check the signed transaction is one we pay for, fee-bump it and submit. */
-export async function send(signedXdr: string): Promise<Sent> {
-  const tx = TransactionBuilder.fromXDR(signedXdr, NETWORK);
-  if (tx instanceof FeeBumpTransaction) throw new TxError("Send the inner transaction, not a fee-bump.");
-  const inner = tx as Transaction;
-  if (isOnboarding(inner)) {
-    try {
-      return { hash: await submitOnboarding(inner), method: "onboard", args: [] };
-    } catch (e) {
-      throw new TxError(explain(e));
-    }
-  }
+/** What a signed transaction does, if it's one Lonca pays the fee for; throws otherwise. */
+export function inspect(inner: Transaction): { method: string; args: unknown[] } {
   if (inner.operations.length !== 1) throw new TxError("One operation per transaction.");
   const op = inner.operations[0];
 
@@ -338,6 +341,29 @@ export async function send(signedXdr: string): Promise<Sent> {
     throw new TxError("That operation isn't sponsored.");
   }
 
+  return { method, args };
+}
+
+/** Check the signed transaction is one we pay for, fee-bump it and submit. */
+export async function send(signedXdr: string): Promise<Sent> {
+  const tx = TransactionBuilder.fromXDR(signedXdr, NETWORK);
+  if (tx instanceof FeeBumpTransaction) throw new TxError("Send the inner transaction, not a fee-bump.");
+  const inner = tx as Transaction;
+  if (isOnboarding(inner)) {
+    try {
+      return { hash: await submitOnboarding(inner), method: "onboard", args: [] };
+    } catch (e) {
+      throw new TxError(explain(e));
+    }
+  }
+  if (isSetup(inner)) {
+    try {
+      return { hash: await submitSetup(inner), method: "multisig", args: [] };
+    } catch (e) {
+      throw new TxError(explain(e));
+    }
+  }
+  const { method, args } = inspect(inner);
   try {
     const hash = await feeBumpAndSubmit(signedXdr);
     let returned: unknown;
