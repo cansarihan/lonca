@@ -5,6 +5,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Pending } from "./multisig";
+import type { Review } from "./review";
+import { contractId } from "./lonca";
 
 export type BountyMeta = {
   sponsorName: string;
@@ -45,6 +47,8 @@ type Db = {
   profiles?: Record<string, Profile>;
   /** Shared-account transactions waiting for co-signers. */
   pending?: Record<string, Pending>;
+  /** AI reviews, one per bounty on the current contract. */
+  reviews?: Record<string, Review>;
 };
 
 const FILE = path.join(process.cwd(), "data", "lonca.json");
@@ -94,6 +98,15 @@ export const store = {
     const db = await load();
     db.profiles ??= {};
     db.profiles[address] = profile;
+    await save(db);
+  },
+  async review(id: number) {
+    return (await load()).reviews?.[bKey(contractId(), id)];
+  },
+  async setReview(id: number, review: Review) {
+    const db = await load();
+    db.reviews ??= {};
+    db.reviews[bKey(contractId(), id)] = review;
     await save(db);
   },
   async pending(id: string) {
