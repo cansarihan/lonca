@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, useWallet } from "./wallet";
 import { Identicon } from "./bits";
@@ -7,21 +8,21 @@ import { GhostRows } from "./Ghost";
 import { Bazaar, socialOf } from "./Bazaar";
 import { ForumBoard } from "./Forum";
 
-type TaskKind = "follow" | "join" | "try" | "feedback";
+export type TaskKind = "follow" | "join" | "try" | "feedback";
 type Mine = "open" | "checking" | "done" | "rejected";
-type Task = { id: string; kind: TaskKind; label: string; url?: string; points: number; done: number; mine: Mine };
+export type Task = { id: string; kind: TaskKind; label: string; url?: string; points: number; done: number; mine: Mine };
 type Claim = { id: string; supporter: string; at: number; note?: string; hold?: "reciprocal" | "owner"; autoAt?: number; taskLabel: string; points: number };
-type Project = { id: string; owner: string; name: string; blurb: string; kind: number; links: string[]; tasks: Task[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; backers: string[]; review: Claim[] };
-type Me = { earned: number; waiting: number; today: number; spent: number; available: number; verified: boolean; given: number; received: number; cap: number };
-type View = { projects: Project[]; me: Me | null; recent: { supporter: string; project: string; name: string; points: number; at: number }[]; rules: { cap: number; featureCost: number; featureHours: number; boostCost: number; boostHours: number; stalls: number; points: Record<TaskKind, number> } };
-type Faces = Record<string, { name?: string; avatar?: string }>;
+export type Project = { id: string; owner: string; name: string; blurb: string; kind: number; links: string[]; tasks: Task[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; backers: string[]; review: Claim[] };
+export type Me = { earned: number; waiting: number; today: number; spent: number; available: number; verified: boolean; given: number; received: number; cap: number };
+export type View = { projects: Project[]; me: Me | null; recent: { supporter: string; project: string; name: string; points: number; at: number }[]; rules: { cap: number; featureCost: number; featureHours: number; boostCost: number; boostHours: number; stalls: number; points: Record<TaskKind, number> } };
+export type Faces = Record<string, { name?: string; avatar?: string }>;
 
-const BRANCH = ["Content", "Design", "Code", "Bug bounty"];
-const SLUG = ["content", "design", "code", "bug"];
-const KIND_HINT: Record<TaskKind, string> = { follow: "Follow an account", join: "Join a community", try: "Try the app on testnet", feedback: "Write honest feedback" };
+export const BRANCH = ["Content", "Design", "Code", "Bug bounty"];
+export const SLUG = ["content", "design", "code", "bug"];
+export const KIND_HINT: Record<TaskKind, string> = { follow: "Follow an account", join: "Join a community", try: "Try the app on testnet", feedback: "Write honest feedback" };
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
-const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-const ago = (t: number) => { const s = Date.now() / 1000 - t; return s < 3600 ? `${Math.max(1, Math.round(s / 60))}m ago` : s < 86_400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86_400)}d ago`; };
+export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+export const ago = (t: number) => { const s = Date.now() / 1000 - t; return s < 3600 ? `${Math.max(1, Math.round(s / 60))}m ago` : s < 86_400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86_400)}d ago`; };
 const left = (t: number) => {
   const s = t - Date.now() / 1000;
   if (s <= 0) return "ending";
@@ -31,7 +32,7 @@ const left = (t: number) => {
 };
 
 /** A star, not a seal: points are reputation, kept visually apart from prizes. */
-function Spark({ size = 16 }: { size?: number }) {
+export function Spark({ size = 16 }: { size?: number }) {
   return <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" /></svg>;
 }
 
@@ -40,11 +41,11 @@ type Threads = Parameters<typeof ForumBoard>[0]["initial"];
 /** The Forum: the bazaar of rented stalls on top, then projects to back and the help desk. */
 export function SquareBoard({ initial, faces, threads }: { initial: View; faces: Faces; threads: Threads }) {
   const w = useWallet();
+  const router = useRouter();
   const [view, setView] = useState<View>(initial);
   const [branch, setBranch] = useState(-1);
   const [sort, setSort] = useState<"top" | "new" | "backed" | "fewest">("top");
   const [tab, setTab] = useState<"projects" | "help">("projects");
-  const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -79,9 +80,9 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
   const mine = view.projects.filter((p) => p.owner === w.address);
   const me = view.me;
   const nameOf = (a: string) => faces[a]?.name ?? short(a);
-  const openProject = (id: string) => { setTab("projects"); setOpen(id); setTimeout(() => document.getElementById(`p-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
-  // A link like /forum#p-kumbara (from a profile) opens that project.
-  useEffect(() => { const m = /^#p-(.+)$/.exec(window.location.hash); if (m) openProject(decodeURIComponent(m[1])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const openProject = (id: string) => router.push(`/forum/p/${encodeURIComponent(id)}`);
+  // Older links like /forum#p-kumbara go to the project's own page.
+  useEffect(() => { const m = /^#p-(.+)$/.exec(window.location.hash); if (m) router.replace(`/forum/p/${m[1]}`); }, [router]);
   const rent = () => {
     if (!w.address) return w.openSignIn();
     if (mine.length) return document.getElementById("sq-mine")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -213,9 +214,7 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
           {list.length > 0 && (
             <ul className="sq-list">
               {list.map((p) => (
-                <ProjectCard key={p.id} p={p} faces={faces} me={me} self={p.owner === w.address} expanded={open === p.id}
-                  toggle={() => setOpen(open === p.id ? null : p.id)} busy={busy}
-                  claim={(task, note) => act(`c${task}`, { op: "claim", claim: { project: p.id, task, note } }, "Recorded. Points show once the task is checked.")} />
+                <ProjectCard key={p.id} p={p} faces={faces} self={p.owner === w.address} />
               ))}
             </ul>
           )}
@@ -228,12 +227,12 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
   );
 }
 
-function ProjectCard({ p, faces, me, self, expanded, toggle, busy, claim }: { p: Project; faces: Faces; me: Me | null; self: boolean; expanded: boolean; toggle: () => void; busy: string | null; claim: (task: string, note: string) => Promise<unknown> }) {
+function ProjectCard({ p, faces, self }: { p: Project; faces: Faces; self: boolean }) {
   const doneCount = p.tasks.filter((t) => t.mine === "done").length;
   const pts = p.tasks.filter((t) => t.mine === "open").reduce((a, t) => a + t.points, 0);
   return (
-    <li id={`p-${p.id}`} className={`sq-card${expanded ? " is-open" : ""}${(p.boostedUntil ?? 0) > Date.now() / 1000 ? " is-boosted" : ""}`}>
-      <button type="button" className="sq-card-head" onClick={toggle} aria-expanded={expanded}>
+    <li id={`p-${p.id}`} className={`sq-card${(p.boostedUntil ?? 0) > Date.now() / 1000 ? " is-boosted" : ""}`}>
+      <Link className="sq-card-head" href={`/forum/p/${encodeURIComponent(p.id)}`}>
         <span className={`sq-mono dal-${SLUG[p.kind]}`}>{p.name.slice(0, 1).toUpperCase()}</span>
         <span className="sq-card-body">
           <span className="order-sponsor">{faces[p.owner]?.name ?? short(p.owner)}{(p.boostedUntil ?? 0) > Date.now() / 1000 && <span className="sq-boosted"><Spark size={11} /> Boosted</span>}</span>
@@ -247,22 +246,12 @@ function ProjectCard({ p, faces, me, self, expanded, toggle, busy, claim }: { p:
           </span>
         </span>
         <span className="sq-earn">{self ? <><b>Yours</b><small>manage above</small></> : <><b><Spark size={14} /> {pts}</b><small>points open</small></>}</span>
-      </button>
-      {expanded && (
-        <div className="sq-detail">
-          {p.links.length > 0 && (
-            <div className="sq-links">{p.links.map((l) => { const so = socialOf(l); return <a key={l} href={l} target="_blank" rel="noreferrer noopener"><b>{so.label}</b> {so.host} <span aria-hidden>↗</span><span className="sr"> (opens {l})</span></a>; })}</div>
-          )}
-          <ul className="sq-tasks">
-            {p.tasks.map((t) => <TaskRow key={t.id} t={t} self={self} me={me} busy={busy === `c${t.id}`} claim={(note) => claim(t.id, note)} />)}
-          </ul>
-        </div>
-      )}
+      </Link>
     </li>
   );
 }
 
-function TaskRow({ t, self, me, busy, claim }: { t: Task; self: boolean; me: Me | null; busy: boolean; claim: (note: string) => Promise<unknown> }) {
+export function TaskRow({ t, self, me, busy, claim }: { t: Task; self: boolean; me: Me | null; busy: boolean; claim: (note: string) => Promise<unknown> }) {
   const [note, setNote] = useState("");
   const needsNote = t.kind === "feedback" || t.kind === "try";
   const state = { open: "Open", checking: "Checking", done: "Done", rejected: "Rejected" }[t.mine];

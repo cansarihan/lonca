@@ -95,8 +95,8 @@ export default async function Profile({ params }: { params: Promise<{ address: s
             <section className="block">
               <h2>In the Forum</h2>
               <ul className="me-list">
-                {projects.map((p) => <li key={p.id}><Link href={`/forum#p-${p.id}`}>{p.name}</Link><span className="muted">their project</span></li>)}
-                {[...backed].map(([id, n]) => square.projects[id] && <li key={`b-${id}`}><Link href={`/forum#p-${id}`}>{square.projects[id].name}</Link><span className="muted">backed · {n} {n === 1 ? "task" : "tasks"}</span></li>)}
+                {projects.map((p) => <li key={p.id}><Link href={`/forum/p/${p.id}`}>{p.name}</Link><span className="muted">their project</span></li>)}
+                {[...backed].map(([id, n]) => square.projects[id] && <li key={`b-${id}`}><Link href={`/forum/p/${id}`}>{square.projects[id].name}</Link><span className="muted">backed · {n} {n === 1 ? "task" : "tasks"}</span></li>)}
                 {threads.map((t) => <li key={t.id}><Link href={`/forum/${t.id}`}>{t.title}</Link><span className="muted">{t.author === address ? "asked" : "answered"}</span></li>)}
               </ul>
             </section>
