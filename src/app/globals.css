@@ -989,7 +989,7 @@ details[open] > summary::after { transform: rotate(180deg); }
 .pill-link { height: 32px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
 .pill-ghost { height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .pill-ghost[aria-pressed="true"] { background: var(--gold); color: #0b0c0b; border-color: var(--gold); }
-@media (max-width: 1020px) { .guild { flex-direction: column; } .guild-side { position: static; flex: none; width: 100%; } }
+@media (max-width: 1020px) { .guild { flex-direction: column; align-items: stretch; } .guild-main { width: 100%; } .guild-side { position: static; flex: none; width: 100%; } }
 
 /* Purse */
 .purse { position: relative; padding-top: 54px; }
@@ -1314,3 +1314,17 @@ button.inline-link { border: 0; background: none; padding: 0; font: inherit; fon
 .pod-step small { font-size: 12px; opacity: .75; }
 .pod:hover .pod-name { text-decoration: underline; }
 @media (max-width: 620px) { .podium { gap: 8px; } .pod-name { font-size: 15px; } .pod-step b { font-size: 13px; } .pod-1 .pod-step { min-height: 140px; } }
+
+/* Phones: one-line landing nav, contained runners, swipeable app nav */
+.runners { overflow: hidden; }
+.guild-main, .greet { min-width: 0; }
+.greet > div { min-width: 0; }
+@media (max-width: 640px) {
+  .l-nav { flex-wrap: nowrap; padding: 18px 20px; }
+  .l-nav nav { gap: 0; flex-wrap: nowrap; }
+  .l-nav nav > a { display: none; }
+  .gnav-seg { overflow-x: auto; scrollbar-width: none; max-width: 100%; flex-wrap: nowrap; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .gnav-seg::-webkit-scrollbar { display: none; }
+  .gnav-seg a { flex: none; }
+  .greet .btn { width: 100%; }
+}
