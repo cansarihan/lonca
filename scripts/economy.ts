@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
 import { Lonca } from "../packages/lonca-sdk/src/index";
 const { store } = await import("../src/lib/server/store");
-const { friendbot, trustAndBuyUsdc } = await import("../src/lib/server/testnet");
+const { friendbot, trustAndBuyUsdc, usdcBalance } = await import("../src/lib/server/testnet");
 const { dripUsdc } = await import("../src/lib/server/platform");
 
 const base = process.argv[2] ?? "http://127.0.0.1:3100";
@@ -38,7 +38,8 @@ for (const [who, p] of Object.entries(PEOPLE) as [Who, (typeof PEOPLE)[Who]][]) 
   const kp = fresh ? Keypair.random() : Keypair.fromSecret(keys[k]);
   keys[k] = kp.secret(); save();
   if (fresh) { await friendbot(kp.publicKey()); await trustAndBuyUsdc(kp, "1"); }
-  await dripUsdc(kp.publicKey(), "4");
+  const have = await usdcBalance(kp.publicKey());
+  if (have < 4) await dripUsdc(kp.publicKey(), (4 - have).toFixed(2));
   await store.setProfile(kp.publicKey(), { name: p.name, bio: p.bio, skills: [...p.skills], updated: new Date().toISOString() });
   signers[who] = Lonca.keypairSigner(kp);
   console.log(`builder ${p.name} ${kp.publicKey()}`);
@@ -48,7 +49,8 @@ const sponsor = {
   lonca: { kp: Keypair.fromSecret(keys["sponsor:Lonca"]), name: "Lonca", url: "https://loncaapp.live" },
   payper: { kp: Keypair.fromSecret(keys["sponsor:payper"]), name: "payper", url: "https://payper.live" },
 };
-const MINUTES = Number(process.env.MINUTES ?? 6);
+// Listed bounties close after 10 minutes at the shortest (the live-demo setting).
+const MINUTES = 10;
 
 const ROUND = [
   { by: "lonca", title: "Explain Soroban storage TTL in a short thread", category: "content", prizes: [40, 20, 10], skills: ["Writing", "Soroban"],
@@ -80,7 +82,11 @@ const ROUND = [
 
 const need = { lonca: 0, payper: 0 };
 for (const b of ROUND) need[b.by] += b.prizes.reduce((a, p) => a + p, 0);
-for (const s of ["lonca", "payper"] as const) { await dripUsdc(sponsor[s].kp.publicKey(), String(need[s])); console.log(`${sponsor[s].name} funded with ${need[s]} USDC`); }
+for (const s of ["lonca", "payper"] as const) {
+  const short = need[s] - await usdcBalance(sponsor[s].kp.publicKey());
+  if (short > 0) await dripUsdc(sponsor[s].kp.publicKey(), short.toFixed(2));
+  console.log(`${sponsor[s].name} has the ${need[s]} USDC its prizes need`);
+}
 
 const posted: { id: number; b: (typeof ROUND)[number] }[] = [];
 for (const b of ROUND) {
