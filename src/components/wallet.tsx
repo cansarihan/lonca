@@ -132,7 +132,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         network: "testnet",
         appSalt: "lonca",
         // One fixed OAuth callback, registered in the Cavos dashboard; the default (the current page) changes per page.
-        redirectUri: typeof window === "undefined" ? undefined : `${window.location.origin}/app`,
+        redirectUri: typeof window === "undefined" ? undefined : `${window.location.origin}${CAVOS_PAGE}`,
       }}
       modal={{ appName: "Lonca", providers: ["google", "email"], primaryColor: "#121110", theme: "light", radius: 14 }}
     >
@@ -140,6 +140,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     </CavosProvider>
   );
 }
+
+const CAVOS_PAGE = "/app";
+const CAVOS_RETURN = "lonca:cavos-return";
 
 function Inner({ children }: { children: ReactNode }) {
   const cavos = useCavos();
@@ -160,6 +163,22 @@ function Inner({ children }: { children: ReactNode }) {
     if (s) { try { setBurner(Keypair.fromSecret(s)); } catch { localStorage.removeItem(BURNER_KEY); } }
     try { const pk = JSON.parse(localStorage.getItem(PASSKEY) ?? "null"); if (pk?.id && pk?.address) setPasskey(pk); } catch {}
   }, []);
+
+  // Arriving from another page to sign in with Cavos: open the modal here, then go back once signed in.
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.pathname !== CAVOS_PAGE || u.searchParams.get("signin") !== "cavos") return;
+    u.searchParams.delete("signin");
+    window.history.replaceState(null, "", u.pathname + u.search);
+    cavos.openModal();
+  }, [cavos]);
+  useEffect(() => {
+    if (!cavos.isAuthenticated) return;
+    const back = sessionStorage.getItem(CAVOS_RETURN);
+    if (!back) return;
+    sessionStorage.removeItem(CAVOS_RETURN);
+    if (back.startsWith("/") && !back.startsWith("//") && back !== window.location.pathname) window.location.assign(back);
+  }, [cavos.isAuthenticated]);
 
   const cavosAddress = cavos.isAuthenticated && cavos.wallet?.chain === "stellar" ? cavos.address : null;
   const address = cavosAddress ?? freighter ?? kitAddr ?? passkey?.address ?? burner?.publicKey() ?? null;
@@ -304,7 +323,13 @@ function Inner({ children }: { children: ReactNode }) {
       setKitAddr(s.address);
     },
     walletName: via === "kit" ? kitWalletName() : null,
-    signInWithCavos: () => { setSignInOpen(false); cavos.openModal(); },
+    signInWithCavos: () => {
+      setSignInOpen(false);
+      // The Cavos modal returns OAuth to the page it was opened on, and only /app is registered with Cavos.
+      if (window.location.pathname === CAVOS_PAGE) return cavos.openModal();
+      sessionStorage.setItem(CAVOS_RETURN, window.location.pathname + window.location.search);
+      window.location.assign(`${CAVOS_PAGE}?signin=cavos`);
+    },
     startTestnetKey: () => {
       const kp = Keypair.random();
       localStorage.setItem(BURNER_KEY, kp.secret());
