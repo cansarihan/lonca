@@ -31,7 +31,8 @@
     "seed-square": "tsx scripts/seed-square.ts",
     "square-flow": "tsx scripts/square-flow.ts",
     "forum-flow": "tsx scripts/forum-flow.ts",
-    "seed-forum": "tsx scripts/seed-forum.ts"
+    "seed-forum": "tsx scripts/seed-forum.ts",
+    "economy": "tsx scripts/economy.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
