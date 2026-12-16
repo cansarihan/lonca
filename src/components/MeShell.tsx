@@ -7,6 +7,7 @@ import { Identicon } from "./bits";
 
 const TABS = [
   { href: "/me", label: "Overview" },
+  { href: "/me/notifications", label: "Notifications" },
   { href: "/me/transfers", label: "Transfers" },
   { href: "/me/sponsor", label: "Sponsor dashboard" },
   { href: "/me/profile", label: "Edit profile" },
