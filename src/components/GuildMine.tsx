@@ -55,18 +55,44 @@ export function BalanceStack() {
   }
   const earned = (mine?.wins ?? []).reduce((a, x) => a + x.amount, 0);
   const waiting = (mine?.entries ?? []).filter((e) => e.status === 0 && !e.rejected).length;
-  const [whole, cents] = money(earned).split(".");
   const short = `${w.address.slice(0, 4)}…${w.address.slice(-4)}`;
+  const wins = mine ? `${mine.wins.length} ${mine.wins.length === 1 ? "win" : "wins"} paid by the contract` : "Reading the contract…";
+  const cards: PurseCard[] = [
+    { key: "earned", label: "You earned", amount: money(earned), unit: "USDC", line: wins, tone: "lime" },
+    { key: "wallet", label: "Wallet", amount: money(w.account?.usdc ?? 0), unit: "USDC", line: `${money(w.account?.xlm ?? 0)} XLM for network fees`, tone: "content" },
+    { key: "entries", label: "Entries in play", amount: String(waiting), unit: waiting === 1 ? "entry" : "entries", line: waiting ? "Waiting for the sponsor's pick" : "Enter a bounty to see it here", tone: "design" },
+  ];
+  return <PurseStack cards={cards} foot={short} />;
+}
+
+type PurseCard = { key: string; label: string; amount: string; unit: string; line: string; tone: "lime" | "content" | "design" };
+
+/** Three cards in a stack. Tap a card behind to bring it forward; tap the front one to send it to the back. */
+function PurseStack({ cards, foot }: { cards: PurseCard[]; foot: string }) {
+  const [order, setOrder] = useState(() => cards.map((_, i) => i));
+  const [flip, setFlip] = useState(0);
+  const bring = (i: number) => {
+    setOrder((o) => (o[0] === i ? [...o.slice(1), i] : [i, ...o.filter((x) => x !== i)]));
+    setFlip((f) => f + 1);
+  };
   return (
-    <div className="purse">
-      <div className="purse-tab purse-tab-1"><span>Entries in play</span><span>{waiting}</span></div>
-      <div className="purse-tab purse-tab-2"><span>Wallet</span><span>{money(w.account?.usdc ?? 0)} USDC · {money(w.account?.xlm ?? 0)} XLM</span></div>
-      <div className="purse-main">
-        <span className="purse-label">You earned <Mark size={22} color="#0b0c0b" /></span>
-        <b className="purse-big">{whole}<small>.{cents} USDC</small></b>
-        <span>{mine ? `${mine.wins.length} ${mine.wins.length === 1 ? "win" : "wins"} paid by the contract` : "Reading the contract…"}</span>
-        <span className="purse-foot"><span className="mono">{short}</span><span>Stellar testnet</span></span>
-      </div>
+    <div className="purse purse-stack">
+      {cards.map((c, i) => {
+        const depth = order.indexOf(i);
+        const [whole, cents] = c.amount.split(".");
+        return (
+          <button type="button" key={c.key} className={`pcard pcard-${c.tone} pcard-d${depth}`} onClick={() => bring(i)}
+            aria-label={depth === 0 ? `${c.label}: ${c.amount} ${c.unit}. Show the next card` : `Show ${c.label}`}>
+            <span key={depth === 0 ? flip : undefined} className={depth === 0 ? "pcard-in" : undefined}>
+              <span className="purse-label">{c.label} {depth === 0 ? <Mark size={22} color="currentColor" /> : <span className="pcard-peek">{c.amount} {c.unit}</span>}</span>
+              <b className="purse-big">{whole}{cents !== undefined ? <small>.{cents} {c.unit}</small> : <small> {c.unit}</small>}</b>
+              <span>{c.line}</span>
+            </span>
+            <span className="purse-foot"><span className="mono">{foot}</span><span>Stellar testnet</span></span>
+          </button>
+        );
+      })}
+      <span className="pcard-dots" aria-hidden>{cards.map((c, i) => <span key={c.key} className={order[0] === i ? "on" : undefined} />)}</span>
     </div>
   );
 }
