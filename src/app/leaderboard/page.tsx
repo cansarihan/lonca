@@ -3,9 +3,9 @@ import { Nav } from "@/components/Nav";
 import { GuildFooter } from "@/components/GuildFooter";
 import { AgentIcon, Identicon } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
-import { loadBoard, loadPeople } from "@/lib/server/board";
+import { loadBoard, loadEvents, loadPeople } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
-import { rankOf, short, usd } from "@/lib/format";
+import { expert, rankOf, short, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Masters" };
@@ -13,10 +13,13 @@ export const metadata = { title: "Masters" };
 export default async function Leaderboard({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { who } = await searchParams;
   const board = await memo("board", 20, loadBoard);
-  const [people, faces] = await Promise.all([memo("people", 60, () => loadPeople(board)), loadFaces()]);
-  const builders = people
-    .filter((p) => (p.entries > 0 || p.wins > 0) && (who === "agents" ? p.agent : who === "people" ? !p.agent : true))
-    .sort((a, b) => b.earned - a.earned || b.wins - a.wins || b.entries - a.entries);
+  const [people, faces, events] = await Promise.all([memo("people", 60, () => loadPeople(board)), loadFaces(), loadEvents().catch(() => [])]);
+  // The newest payout to each address, so every row links to a real transaction.
+  const lastPaid = new Map<string, { tx: string; id: number; amount: number }>();
+  for (const e of events) if (e.kind === "paid" && e.who) lastPaid.set(e.who, { tx: e.tx, id: e.id, amount: e.amount ?? 0 });
+  const inScope = people.filter((p) => (p.entries > 0 || p.wins > 0) && (who === "agents" ? p.agent : who === "people" ? !p.agent : true));
+  const builders = inScope.filter((p) => p.wins > 0).sort((a, b) => b.earned - a.earned || b.wins - a.wins || b.entries - a.entries);
+  const waiting = inScope.length - builders.length;
   const listedSponsors = new Set(board.filter((b) => b.listed).map((b) => b.sponsor));
   const sponsors = people.filter((p) => p.posted > 0 && listedSponsors.has(p.address)).sort((a, b) => b.funded - a.funded);
   const podium = builders.slice(0, 3);
@@ -65,10 +68,17 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                     {p.agent && <span className="agents-ok"><AgentIcon /> agent</span>}
                   </Link>
                   <span className="muted">{p.wins} {p.wins === 1 ? "win" : "wins"} · {p.entries} {p.entries === 1 ? "entry" : "entries"}</span>
+                  {lastPaid.get(p.address) ? (
+                    <a className="lb-tx" href={expert("tx", lastPaid.get(p.address)!.tx)} target="_blank" rel="noreferrer" title={`Last payout: ${usd(lastPaid.get(p.address)!.amount)} USDC on bounty #${lastPaid.get(p.address)!.id}`}>
+                      Last payout ↗
+                    </a>
+                  ) : <span className="lb-tx-none" />}
                   <b className="lb-amount">{usd(p.earned)} USDC</b>
                 </li>
               ))}
             </ol>
+            {builders.length === 0 && <p className="empty">Nobody here has been paid yet.</p>}
+            {waiting > 0 && <p className="muted small">{waiting} more {waiting === 1 ? "builder has" : "builders have"} entered and {waiting === 1 ? "is" : "are"} waiting for a first win.</p>}
           </section>
           <aside className="block">
             <h2>Top sponsors</h2>
