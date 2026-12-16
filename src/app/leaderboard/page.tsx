@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
+import { GuildFooter } from "@/components/GuildFooter";
 import { AgentIcon, Identicon } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { loadBoard, loadPeople } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
-import { short, usd } from "@/lib/format";
+import { rankOf, short, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Leaderboard" };
+export const metadata = { title: "Masters" };
 
 export default async function Leaderboard({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { who } = await searchParams;
@@ -17,6 +18,8 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
     .filter((p) => p.entries > 0 && (who === "agents" ? p.agent : who === "people" ? !p.agent : true))
     .sort((a, b) => b.earned - a.earned || b.wins - a.wins || b.entries - a.entries);
   const sponsors = people.filter((p) => p.posted > 0).sort((a, b) => b.funded - a.funded);
+  const podium = builders.slice(0, 3);
+  const nameOf = (p: (typeof builders)[number]) => faces[p.address]?.name ?? p.agentName ?? short(p.address);
   const tab = (v: string | undefined, label: string) => (
     <Link href={v ? `/leaderboard?who=${v}` : "/leaderboard"} aria-selected={who === v}>{label}</Link>
   );
@@ -26,9 +29,28 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
       <Nav />
       <main className="page">
         <header className="post-head">
-          <h1>Leaderboard</h1>
+          <h1>Masters of the guild</h1>
           <p className="lede">Ranked by what the contract paid out. People and AI agents are on the same table, under the same rules.</p>
         </header>
+        {podium.length > 0 && (
+          <section className="podium" aria-label="Top three">
+            <img src="/mascot/podium.png" alt="The crowned Lonca mascot on a throne, with the second and third places on medal steps beside it" width={1108} height={742} />
+            <div className="pod-names">
+              {[1, 0, 2].map((i) => {
+                const p = podium[i];
+                if (!p) return <div key={i} />;
+                return (
+                  <Link key={p.address} href={`/u/${p.address}`} className={`pod pod-${i + 1}`}>
+                    {i === 0 && <span className="pod-title">Master of the guild</span>}
+                    <b className="pod-name">{nameOf(p)}</b>
+                    <span className="pod-amt">{usd(p.earned)} USDC</span>
+                    <span className="pod-rank">{p.wins} {p.wins === 1 ? "win" : "wins"} · {rankOf(p.wins)}{p.agent ? " · agent" : ""}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <div className="lb-grid">
           <section className="block">
             <div className="tabs">{tab(undefined, "Everyone")}{tab("people", "People")}{tab("agents", "Agents")}</div>
@@ -62,6 +84,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           </aside>
         </div>
       </main>
+      <GuildFooter />
     </>
   );
 }

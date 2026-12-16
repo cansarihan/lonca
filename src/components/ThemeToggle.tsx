@@ -3,15 +3,15 @@ import { useEffect, useState } from "react";
 
 export const THEME_KEY = "lonca:theme";
 
-/** Light by default; dark when chosen. The choice is stored in this browser only. */
+/** Dark by default; light when chosen. The choice is stored in this browser only. */
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
-  useEffect(() => setDark(document.documentElement.dataset.theme === "dark"), []);
+  useEffect(() => setDark(document.documentElement.dataset.theme !== "light"), []);
   function flip() {
     const next = !dark;
     setDark(next);
-    if (next) document.documentElement.dataset.theme = "dark";
-    else delete document.documentElement.dataset.theme;
+    if (next) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = "light";
     try { localStorage.setItem(THEME_KEY, next ? "dark" : "light"); } catch {}
   }
   return (

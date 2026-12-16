@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { JetBrains_Mono, Urbanist } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { WalletProvider } from "@/components/wallet";
 
-const sans = Urbanist({ subsets: ["latin", "latin-ext"], variable: "--f-sans" });
+const sans = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], weight: ["500", "700", "800"], variable: "--f-sans" });
+const body = Instrument_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], variable: "--f-body" });
 const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--f-mono" });
 
 const DESCRIPTION =
@@ -19,14 +20,14 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fafaf8" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b0c0b" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        {/* Apply a stored dark-theme choice before the first paint, so the page never flashes light. */}
-        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("lonca:theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}` }} />
+        {/* Apply a stored light-theme choice before the first paint, so the page never flashes dark. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("lonca:theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}` }} />
       </head>
       <body>
         <WalletProvider>{children}</WalletProvider>

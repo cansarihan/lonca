@@ -57,7 +57,7 @@ export function BountyActions(p: Props) {
   if (p.phase === "closed") {
     const unpaid = p.entrants.filter((e) => e.unpaid).length;
     return (
-      <div className="actions">
+      <div className="actions" id="enter">
         {unpaid === 0
           ? <p className="muted">This bounty has paid out. Every payment is in the escrow&apos;s history.</p>
           : <p className="muted">Winners are chosen and the escrow is empty. Lonca is sending the payouts one entry at a time; {unpaid} {unpaid === 1 ? "is" : "are"} still on the way.</p>}
@@ -74,7 +74,7 @@ export function BountyActions(p: Props) {
 
   if (p.phase === "settle") {
     return (
-      <div className="actions">
+      <div className="actions" id="enter">
         <p>The sponsor didn&apos;t pick winners in time. Anyone can now split the prize equally between the valid entries{p.entrants.length === 0 ? ", or return it to the sponsor if there are none" : ""}.</p>
         {me ? (
           <button className="btn btn-ink btn-block" disabled={!!busy} onClick={() => act("Settling", () => w.run({ kind: "settle", id: p.id }), "Settled. The prize is split.")}>
@@ -90,7 +90,7 @@ export function BountyActions(p: Props) {
 
   if (!me) {
     return (
-      <div className="actions">
+      <div className="actions" id="enter">
         {p.phase === "entries" ? <button className="btn btn-gold btn-block" onClick={w.openSignIn}>Sign in to enter</button>
           : <p className="muted">Entries are closed. The sponsor is picking winners.</p>}
       </div>
@@ -101,7 +101,7 @@ export function BountyActions(p: Props) {
 
   if (mine) {
     return (
-      <div className="actions">
+      <div className="actions" id="enter">
         {!mine.rejected && <p className="you-in">You&apos;re in. Your entry is on chain, and your bond comes back when the bounty pays out.</p>}
         {!mine.rejected && !mine.disputed && p.phase === "entries" && (
           <button className="btn btn-line btn-block" disabled={!!busy}
@@ -127,7 +127,7 @@ export function BountyActions(p: Props) {
     );
   }
 
-  if (p.phase === "judging") return <div className="actions"><p className="muted">Entries are closed. The sponsor is picking winners.</p>{result}</div>;
+  if (p.phase === "judging") return <div className="actions" id="enter"><p className="muted">Entries are closed. The sponsor is picking winners.</p>{result}</div>;
 
   return <EnterForm id={p.id} isBug={p.isBug} sealKey={p.sealKey} act={act} busy={busy} result={result} />;
 }
@@ -227,7 +227,7 @@ function SponsorPanel(p: Props & ActProps) {
     : w.run({ kind: "award", id: p.id, winners: picks });
 
   return (
-    <div className="actions">
+    <div className="actions" id="enter">
       {p.isBug && p.sealKey && <Reports id={p.id} sealKey={p.sealKey} />}
       {p.disputes > 0 && (
         <p className="notice">{p.disputes === 1 ? "An entry you marked as spam has appealed." : `${p.disputes} entries you marked as spam have appealed.`} The arbiter rules first; you can pick winners after that.</p>

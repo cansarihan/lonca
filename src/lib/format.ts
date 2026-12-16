@@ -20,3 +20,8 @@ export function relative(unix: number, now = Date.now() / 1000) {
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const expert = (kind: "contract" | "tx" | "account", id: string) =>
   `https://stellar.expert/explorer/testnet/${kind}/${id}`;
+
+/** Guild rank from paid wins: Apprentice, then Journeyman after the first, Master from five. */
+export function rankOf(wins: number) {
+  return wins >= 5 ? "Master" : wins >= 1 ? "Journeyman" : "Apprentice";
+}
