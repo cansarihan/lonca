@@ -1,0 +1,113 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api, useWallet } from "./wallet";
+import { GRANTS, MILESTONES } from "@/lib/grants";
+
+type Application = { id: string; program: string; project: string; at: number; status: "received" | "shortlisted" | "approved" | "declined" };
+const STATUS = { received: "Received", shortlisted: "Shortlisted", approved: "Approved", declined: "Declined" };
+
+export function Grants() {
+  const w = useWallet();
+  const [active, setActive] = useState(0);
+  const [project, setProject] = useState("");
+  const [plan, setPlan] = useState("");
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [mine, setMine] = useState<Application[]>([]);
+  const n = GRANTS.length;
+  const g = GRANTS[active];
+  const go = (i: number) => setActive((i + n) % n);
+
+  useEffect(() => {
+    if (!w.address) return setMine([]);
+    api<{ applications: Application[] }>(`/api/grants?address=${w.address}`).then((r) => setMine(r.applications)).catch(() => {});
+  }, [w.address]);
+
+  async function apply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!w.address) return w.openSignIn();
+    setBusy(true); setMsg(null);
+    try {
+      const r = await w.signedPost<{ application: Application }>("/api/grants", { grant: { program: g.slug, project, plan, link } });
+      setMine([r.application, ...mine]);
+      setProject(""); setPlan(""); setLink("");
+      setMsg({ tone: "ok", text: `Application sent to ${g.title}. You'll hear back on your notifications page.` });
+    } catch (err) {
+      setMsg({ tone: "bad", text: err instanceof Error ? err.message : String(err) });
+    } finally { setBusy(false); }
+  }
+
+  const applied = mine.find((a) => a.program === g.slug && a.status !== "declined");
+
+  return (
+    <main className="grants">
+      <header className="grants-head">
+        <h1>Build it on Stellar. Grow it with a grant.</h1>
+        <p>Ask for support for what you&apos;re building. Grants pay in three milestones: finish a stage and its share comes to your wallet.</p>
+      </header>
+
+      <section className="carousel" aria-label="Grant programs" aria-roledescription="carousel">
+        <div className="carousel-track" style={{ transform: `translateX(${-(active * 296 + 140)}px)` }}>
+          {GRANTS.map((p, i) => (
+            <article key={p.slug} className={`gcard${i === active ? " is-active" : ""}${Math.abs(i - active) > 1 ? " is-far" : ""}`}
+              aria-hidden={i !== active} style={{ background: p.tint }}>
+              <img src={p.image} alt={p.alt} />
+              <div className="gcard-glass">
+                <div className="gcard-top"><h2>{p.title}</h2><span className="gcard-max">{p.max}</span></div>
+                <p>{p.blurb}</p>
+                <div className="gcard-tags"><span>{p.open ? `Apply by ${p.due}` : p.due}</span><span>3 milestones</span></div>
+                <button type="button" tabIndex={i === active ? 0 : -1}
+                  onClick={() => (i === active ? document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "start" }) : go(i))}>
+                  {i === active ? (p.open ? "Apply" : "Opens soon") : "Look closer"}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+      <div className="carousel-nav">
+        <button type="button" onClick={() => go(active - 1)} aria-label="Previous program">‹</button>
+        <div className="carousel-dots">
+          {GRANTS.map((p, i) => <button key={p.slug} type="button" aria-label={p.title} aria-pressed={i === active} onClick={() => go(i)} />)}
+        </div>
+        <button type="button" onClick={() => go(active + 1)} aria-label="Next program">›</button>
+      </div>
+
+      <section className="grant-apply" id="apply">
+        <div className="grant-terms">
+          <h2>{g.title}</h2>
+          <p className="muted">{g.blurb}</p>
+          <dl>
+            <div><dt>Up to, per project</dt><dd>{g.max}</dd></div>
+            <div><dt>Apply by</dt><dd>{g.due}</dd></div>
+            {MILESTONES.map((m) => <div key={m.label}><dt>{m.label}</dt><dd>{m.share}%</dd></div>)}
+          </dl>
+          <p className="muted small">Lonca&apos;s team reads every application. Grants run on Stellar testnet while Lonca is in its hackathon phase.</p>
+          {mine.length > 0 && (
+            <div className="grant-mine">
+              <h3>Your applications</h3>
+              <ul>{mine.map((a) => <li key={a.id}><span>{a.project}<small> · {GRANTS.find((p) => p.slug === a.program)?.title}</small></span><b className={`gstat gstat-${a.status}`}>{STATUS[a.status]}</b></li>)}</ul>
+            </div>
+          )}
+        </div>
+        {g.open ? (
+          applied ? (
+            <div className="grant-note">You applied to this program with <b>{applied.project}</b>. Its status is <b>{STATUS[applied.status].toLowerCase()}</b>.</div>
+          ) : (
+            <form className="grant-form" onSubmit={apply}>
+              <label>Project name<input value={project} onChange={(e) => setProject(e.target.value)} maxLength={80} required /></label>
+              <label>What will you build?<textarea rows={5} value={plan} onChange={(e) => setPlan(e.target.value)} maxLength={1500} required placeholder="What it does, who it's for, and what each milestone delivers." /></label>
+              <label>Code or demo link<input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" required /></label>
+              <button className="btn btn-gold btn-block" disabled={busy}>{busy ? "Signing…" : w.address ? "Sign and send application" : "Sign in to apply"}</button>
+              <p className="muted small">Your wallet signs the application. It isn&apos;t a payment and costs no fee.</p>
+              {msg && <p className={`sq-msg sq-${msg.tone}`} role="status">{msg.text}</p>}
+            </form>
+          )
+        ) : (
+          <div className="grant-note">This program isn&apos;t taking applications yet. Turn on &quot;New bounties that match my skills&quot; in your notifications and we&apos;ll tell you when it opens.</div>
+        )}
+      </section>
+    </main>
+  );
+}

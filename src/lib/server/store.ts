@@ -74,6 +74,12 @@ type Db = {
   reviews?: Record<string, Review>;
   /** The Square: shared projects, the support claimed on them, and points spent on the showcase. */
   square?: SquareDb;
+  grants?: Record<string, GrantApplication>;
+};
+
+export type GrantApplication = {
+  id: string; program: string; applicant: string; project: string; plan: string; link: string;
+  at: number; status: "received" | "shortlisted" | "approved" | "declined";
 };
 
 export type SquareTaskKind = "follow" | "join" | "try" | "feedback";
@@ -208,6 +214,21 @@ export const store = {
     db.events ??= {};
     db.events[e.slug] = e;
     await save(db);
+  },
+  async grants(): Promise<GrantApplication[]> {
+    return Object.values((await load()).grants ?? {});
+  },
+  async addGrant(a: GrantApplication, check: (all: GrantApplication[]) => void) {
+    const run = squareQueue.then(async () => {
+      const db = await load();
+      db.grants ??= {};
+      check(Object.values(db.grants));
+      db.grants[a.id] = a;
+      await save(db);
+      return a;
+    });
+    squareQueue = run.catch(() => {});
+    return run;
   },
   async square(): Promise<SquareDb> {
     return (await load()).square ?? { projects: {}, claims: {}, spends: [] };
