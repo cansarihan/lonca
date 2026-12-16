@@ -82,7 +82,7 @@ export type ForumTag = "feedback" | "testing" | "code" | "design" | "show";
 export type ForumReply = { id: string; author: string; body: string; link?: string; at: number; helpful: string[] };
 export type ForumThread = {
   id: string; author: string; title: string; body: string; tag: ForumTag; link?: string; at: number;
-  replies: ForumReply[]; helpful: string[]; solved?: string;
+  replies: ForumReply[]; helpful: string[]; solved?: string; sample?: boolean;
 };
 
 export type GrantApplication = {
