@@ -36,7 +36,7 @@ export function Questions({ bounty, sponsor, sponsorName, initial, names }: {
   return (
     <section className="block qa">
       <h2>Questions <span className="count">{list.length}</span></h2>
-      <p className="muted small">Ask before you start. {sponsorName} answers here, so everyone works from the same brief.</p>
+      <p className="muted small">{sponsorName} answers here, for everyone.</p>
       {list.length > 0 && (
         <ul className="qa-list">
           {list.map((q) => (

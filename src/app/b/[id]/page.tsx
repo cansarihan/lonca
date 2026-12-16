@@ -14,6 +14,7 @@ import { faces as loadFaces } from "@/lib/server/profile";
 import { BountyActions } from "@/components/BountyActions";
 import { escrowBalance, loadDetail, loadHistory, type Activity, type Detail } from "@/lib/server/board";
 import { Timeline } from "@/components/Timeline";
+import { DetailTabs } from "@/components/DetailTabs";
 import { Countdown, Share } from "@/components/Live";
 import { Kind, Status, fromUnits } from "@/lib/server/lonca";
 import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
@@ -92,8 +93,17 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
           <Share title={d.title} total={usd(d.total)} />
         </header>
 
+        <dl className="dstats">
+          <div><dt>Prize</dt><dd>{usd(d.total)} <small>USDC</small></dd></div>
+          <div><dt>Entries</dt><dd>{entries.length}</dd></div>
+          <div><dt>{phase === "entries" ? "Closes" : "Closed"}</dt><dd>{new Date(d.deadline * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</dd></div>
+          <div title="Returned when your entry isn't marked as spam"><dt>Bond</dt><dd>1 <small>USDC, refunded</small></dd></div>
+        </dl>
+
         <div className="detail-grid">
           <div className="detail-main">
+            <DetailTabs tabs={[
+              { id: "brief", label: "Brief", body: (<>
             {d.meta?.description && (
               <section className="block">
                 <h2>About this bounty</h2>
@@ -109,11 +119,12 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 )}
               </section>
             )}
-
+            {!d.meta && <p className="empty">This bounty was posted without a brief on Lonca.</p>}
+              </>) },
+              { id: "entries", label: "Entries", count: entries.length, body: (
             <section className="block">
-              <h2>Entries <span className="count">{entries.length}</span></h2>
-              {sealedUntilClose && entries.length > 0 && <p className="muted small">Entries are hidden until {new Date(d.deadline * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC, so nobody can copy them. Each entry&apos;s hash is already on chain, and its content opens only if it matches.</p>}
-              {isBug && <p className="muted small">{d.meta?.sealKey ? "Reports are sealed in the reporter's browser to the sponsor's key, so only the sponsor can read them; Lonca stores ciphertext." : "Bug reports stay private."} Each report&apos;s hash and the ledger it landed in are public, which is enough to prove who found it first.</p>}
+              {sealedUntilClose && entries.length > 0 && <p className="note-chip" title="Each entry's hash is already on chain, and its content opens only if it matches.">🔒 Hidden until {new Date(d.deadline * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC, so nobody can copy them</p>}
+              {isBug && <p className="note-chip" title="Each report's hash and the ledger it landed in are public, which is enough to prove who found it first.">🔒 {d.meta?.sealKey ? "Reports are encrypted to the sponsor's key" : "Reports stay private"}; the hash proves who was first</p>}
               {entries.length === 0 ? (
                 <p className="empty">No entries yet. The prize is already in escrow, so the first good entry has the field to itself.</p>
               ) : (
@@ -128,7 +139,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                           {i === 0 && <span className="first">First in</span>}
                         </div>
                         <div className="entry-meta">
-                          Entered {relative(Number(e.submission.at))}, ledger {e.submission.ledger.toLocaleString("en-US")}
+                          <span title={`Ledger ${e.submission.ledger.toLocaleString("en-US")}`}>{relative(Number(e.submission.at))}</span>
                           <span className="mono hash" title={Buffer.from(e.submission.hash).toString("hex")}>
                             #{Buffer.from(e.submission.hash).toString("hex").slice(0, 10)}
                           </span>
@@ -157,12 +168,16 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 </ol>
               )}
             </section>
-
+              ) },
+              { id: "questions", label: "Questions", count: questions.length, body: (
             <Questions bounty={d.id} sponsor={d.sponsor} sponsorName={d.sponsorName} initial={questions}
               names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
-
+              ) },
+              { id: "history", label: "History", count: history.length, body: (
             <Timeline history={history} deadline={d.deadline} judgeEnd={d.judgeEnd} open={open}
               names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
+              ) },
+            ]} />
           </div>
 
           <aside className="detail-side">
@@ -183,23 +198,15 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                   <li key={i}><span>{placeName(i, isBug)}{isBug ? "" : " place"}</span><b>{d.quote ? `${usd(d.quote.local[i])} ${d.quote.currency} · ` : ""}{usd(p)} USDC</b></li>
                 ))}
               </ol>
-              {d.quote && (
-                <p className="held">Set in {d.quote.currency}. The contract read Reflector&apos;s on-chain price ({when(d.quote.at)}) and locked the USDC equivalent.</p>
-              )}
-              <div className="escrow-box">
-              <a className="escrow-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">
-                <LockIcon /> {open ? "Locked in escrow" : "Released from escrow"} <span className="mono">{short(d.escrow)}</span>
-              </a>
-              {held !== null && (
-                <p className="held">
-                  Escrow holds <b>{usd(held)} USDC</b> right now, read from the USDC contract{open && held + 0.0001 < d.total ? ". That is less than the prize." : "."}
-                </p>
-              )}
-              </div>
               <dl className="facts">
+                <div><dt><LockIcon /> In escrow now</dt><dd>
+                  <a className="inline-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer" title="Read live from the USDC contract">
+                    {held === null ? short(d.escrow) : `${usd(held)} USDC`}</a>
+                  {open && held !== null && held + 0.0001 < d.total && <span className="spam"> less than the prize</span>}
+                </dd></div>
+                {d.quote && <div title={`Priced with Reflector's on-chain rate on ${when(d.quote.at)}`}><dt>Set in</dt><dd>{d.quote.currency}, via Reflector</dd></div>}
                 <div><dt>Entries close</dt><dd>{when(d.deadline)}</dd></div>
-                <div><dt>Sponsor picks winners by</dt><dd>{when(d.judgeEnd)}</dd></div>
-                <div><dt>Bond to enter</dt><dd>1 USDC, returned unless spam</dd></div>
+                <div><dt>Winners picked by</dt><dd>{when(d.judgeEnd)}</dd></div>
               </dl>
               <BountyActions
                 id={d.id}

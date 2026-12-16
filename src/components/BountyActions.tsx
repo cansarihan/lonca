@@ -208,7 +208,7 @@ function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBu
         {team.length > 0 && <p className={`small${teamOk ? " muted" : " form-error"}`}>Shares add up to {Math.round(teamTotal)}%{teamOk ? "." : "; they need to add up to 100%, with a valid address for each member."}</p>}
       </details>
       <button className="btn btn-gold btn-block" disabled={!!busy || (sealed ? note.trim().length < 20 : !link) || !teamOk}>{sealed ? "Seal and enter with a 1 USDC bond" : "Enter with a 1 USDC bond"}</button>
-      {!sealed && <p className="muted small">Your link is stored with Lonca; the chain keeps its hash and the time it landed. New accounts get test USDC for the bond.</p>}
+      {!sealed && <p className="muted small" title="Your link is stored with Lonca; the chain keeps its hash and the time it landed.">New accounts get test USDC for the bond.</p>}
       {step && <p className="status" role="status"><span className="spinner" aria-hidden /> {step}…</p>}
       {!step && result}
     </form>
@@ -260,7 +260,7 @@ function SponsorPanel(p: Props & ActProps) {
       {valid.length > 0 && (
         <details className="spam-list">
           <summary>Mark an entry as spam</summary>
-          <p className="muted small">If the mark stands, its 1 USDC bond goes to the Lonca treasury, not to you, so there&apos;s nothing to gain from it. The entrant can appeal once to a neutral arbiter.</p>
+          <p className="muted small" title="If the mark stands, its 1 USDC bond goes to the Lonca treasury, not to you.">The entrant can appeal once to a neutral arbiter.</p>
           {valid.map((e) => (
             <button key={e.address} className="btn btn-line btn-sm" disabled={!!p.busy}
               onClick={() => p.act("Marking as spam", () => w.run({ kind: "reject", id: p.id, submitter: e.address }), "Marked as spam.")}>
@@ -353,7 +353,7 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
   if (!review) {
     return (
       <div className="ai-review">
-        <p className="muted small">Claude can read every entry (and the public page it links to) against your brief and suggest an order. You still pick; the contract pays whoever you choose.</p>
+        <p className="muted small">Claude reads each entry against your brief and suggests an order. You still pick.</p>
         <button className="btn btn-line btn-block" disabled={busy} onClick={run}>{busy ? "Reading the entries… (about a minute)" : "Ask Claude to review the entries"}</button>
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>

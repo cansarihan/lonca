@@ -55,8 +55,8 @@ export function Timeline({ history, deadline, judgeEnd, open, names }: {
   return (
     <section className="block">
       <h2>On-chain history</h2>
-      <p className="muted small">Read from the Lonca contract&apos;s events. Every step links to the transaction that made it.</p>
-      {older && <p className="muted small">The RPC keeps about a week of events, so older steps aren&apos;t shown; the bounty&apos;s state above is read straight from the contract.</p>}
+      <p className="muted small">Contract events, each linked to its transaction.</p>
+      {older && <p className="muted small" title="The RPC keeps about a week of events; the bounty's state is read straight from the contract.">Older steps aren&apos;t shown.</p>}
       <ol className="timeline">
         {steps.map((s) => (
           <li key={s.key} className={`tl${s.future ? " tl-future" : ""}${s.tone ? ` tl-${s.tone}` : ""}`}>
