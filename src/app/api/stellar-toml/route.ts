@@ -18,7 +18,7 @@ ${accounts.map((a) => `  "${a}",`).join("\n")}
 [DOCUMENTATION]
 ORG_NAME="Lonca"
 ORG_URL="${origin}"
-ORG_LOGO="${origin}/brand/icon-512.png"
+ORG_LOGO="${origin}/brand/logo-mascot-512.png"
 ORG_DESCRIPTION="Bounties on Stellar. The prize is locked in escrow before anyone starts."
 ORG_GITHUB="cansarihan/lonca"
 `;
