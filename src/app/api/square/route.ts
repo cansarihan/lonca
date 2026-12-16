@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAccount } from "@/lib/server/tx";
 import { checkSigned, proofFor, SignedError } from "@/lib/server/signed";
-import { claimTask, cleanClaim, cleanProject, featureProject, reviewClaim, SQUARE_PURPOSE, SquareError, saveProject, squareView, type ClaimInput, type ProjectInput } from "@/lib/server/square";
+import { boostProject, claimTask, cleanClaim, cleanProject, featureProject, reviewClaim, SQUARE_PURPOSE, SquareError, saveProject, squareView, type ClaimInput, type ProjectInput } from "@/lib/server/square";
 
 export async function GET(req: Request) {
   const address = new URL(req.url).searchParams.get("address");
@@ -12,7 +12,8 @@ type Body =
   | { op: "project"; id?: string; project: ProjectInput }
   | { op: "claim"; claim: ClaimInput }
   | { op: "review"; claim: string; approve: boolean }
-  | { op: "feature"; project: string };
+  | { op: "feature"; project: string }
+  | { op: "boost"; project: string };
 
 /** Signed writes. Without `signed`: the proof to sign for this exact change. With it: apply the change. */
 export async function POST(req: Request) {
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
       body.op === "project" ? { op: body.op, id: body.id ? String(body.id) : undefined, project: cleanProject(body.project ?? {}) }
       : body.op === "claim" ? { op: body.op, claim: cleanClaim(body.claim ?? {}) }
       : body.op === "review" ? { op: body.op, claim: String(body.claim), approve: Boolean(body.approve) }
-      : body.op === "feature" ? { op: body.op, project: String(body.project) }
+      : body.op === "feature" || body.op === "boost" ? { op: body.op, project: String(body.project) }
       : null;
     if (!value) return NextResponse.json({ error: "Unknown change." }, { status: 400 });
     if (!body.signed) return NextResponse.json({ xdr: proofFor(address, SQUARE_PURPOSE, value) });
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       value.op === "project" ? await saveProject(address, value.project, value.id)
       : value.op === "claim" ? await claimTask(address, value.claim)
       : value.op === "review" ? await reviewClaim(address, value.claim, value.approve)
+      : value.op === "boost" ? await boostProject(address, value.project)
       : await featureProject(address, value.project);
     return NextResponse.json({ ok: true, result });
   } catch (e) {

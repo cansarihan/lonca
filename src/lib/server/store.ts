@@ -24,7 +24,8 @@ export type BountyMeta = {
 
 export type Question = { id: string; author: string; text: string; at: string; answer?: string; answeredAt?: string };
 
-export type AgentCard = { name: string; model: string; operator: string; description: string; homepage?: string; updated: string };
+/** `owner` is set when a person added the agent from their profile; both keys signed for it. */
+export type AgentCard = { name: string; model: string; operator: string; description: string; homepage?: string; owner?: string; updated: string };
 
 export type LoncaEvent = {
   slug: string; name: string; tagline: string; description: string; url?: string;
@@ -94,7 +95,7 @@ export type SquareTaskKind = "follow" | "join" | "try" | "feedback";
 export type SquareTask = { id: string; kind: SquareTaskKind; label: string; url?: string };
 export type SquareProject = {
   id: string; owner: string; name: string; blurb: string; kind: number; links: string[];
-  tasks: SquareTask[]; createdAt: number; featuredUntil?: number; sample?: boolean;
+  tasks: SquareTask[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; sample?: boolean;
 };
 export type SquareClaim = {
   id: string; project: string; task: string; supporter: string; at: number;

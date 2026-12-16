@@ -1,7 +1,7 @@
 /**
  * The Square: builders share a project, list small support tasks, and earn points for doing
  * other people's tasks. Points are off-chain reputation, never tokens. They buy a day in the
- * showcase for your own project.
+ * stall in the bazaar for your own project, or a boost up the project list.
  *
  * Abuse rules, all enforced here:
  * - Only accounts with a verified GitHub (the builder check) earn points.
@@ -20,6 +20,10 @@ export const TASK_LABEL: Record<SquareTaskKind, string> = { follow: "Follow", jo
 export const DAILY_CAP = 40;
 export const FEATURE_COST = 60;
 export const FEATURE_HOURS = 24;
+export const BOOST_COST = 20;
+export const BOOST_HOURS = 48;
+/** The bazaar has this many stalls; when they're taken, the earliest to expire frees first. */
+export const STALLS = 3;
 const HOLD_HOURS = 24;
 const RECIPROCAL_DAYS = 7;
 const MAX_PROJECTS = 3;
@@ -50,7 +54,7 @@ export function cleanProject(p: ProjectInput) {
   if (name.length < 2) throw new SquareError("Give the project a name.");
   if (blurb.length < 10) throw new SquareError("Say in a sentence what the project does.");
   const kind = [0, 1, 2, 3].includes(Number(p.kind)) ? Number(p.kind) : 2;
-  const links = (p.links ?? []).filter((l) => String(l ?? "").trim()).slice(0, 4).map(cleanLink);
+  const links = [...new Set((p.links ?? []).filter((l) => String(l ?? "").trim()).slice(0, 6).map(cleanLink))];
   const tasks = (p.tasks ?? []).slice(0, 6).map((t) => {
     const k = String(t.kind) as SquareTaskKind;
     if (!(k in POINTS)) throw new SquareError("Unknown task type.");
@@ -160,9 +164,26 @@ export async function featureProject(owner: string, projectId: string) {
     const p = sq.projects[projectId];
     if (!p || p.owner !== owner) throw new SquareError("You can only feature your own project.");
     const at = now();
-    if (ledger(sq, owner, at).available < FEATURE_COST) throw new SquareError(`A day in the showcase costs ${FEATURE_COST} points.`);
+    if (ledger(sq, owner, at).available < FEATURE_COST) throw new SquareError(`A day in the bazaar costs ${FEATURE_COST} points.`);
+    const taken = Object.values(sq.projects).filter((o) => o.id !== p.id && (o.featuredUntil ?? 0) > at);
+    if (taken.length >= STALLS && (p.featuredUntil ?? 0) <= at) {
+      const free = Math.min(...taken.map((o) => o.featuredUntil!));
+      throw new SquareError(`All ${STALLS} stalls are taken. The next one frees in ${Math.ceil((free - at) / 3600)} hours.`);
+    }
     sq.spends.push({ address: owner, project: p.id, points: FEATURE_COST, at });
     p.featuredUntil = Math.max(p.featuredUntil ?? 0, at) + FEATURE_HOURS * 3600;
+    return p;
+  });
+}
+
+export async function boostProject(owner: string, projectId: string) {
+  return store.updateSquare((sq) => {
+    const p = sq.projects[projectId];
+    if (!p || p.owner !== owner) throw new SquareError("You can only boost your own project.");
+    const at = now();
+    if (ledger(sq, owner, at).available < BOOST_COST) throw new SquareError(`A boost costs ${BOOST_COST} points.`);
+    sq.spends.push({ address: owner, project: p.id, points: BOOST_COST, at });
+    p.boostedUntil = Math.max(p.boostedUntil ?? 0, at) + BOOST_HOURS * 3600;
     return p;
   });
 }
@@ -175,7 +196,7 @@ export type SquareView = {
   })[];
   me: (ReturnType<typeof ledger> & { verified: boolean; given: number; received: number; cap: number }) | null;
   recent: { supporter: string; project: string; name: string; points: number; at: number }[];
-  rules: { cap: number; featureCost: number; featureHours: number; points: typeof POINTS };
+  rules: { cap: number; featureCost: number; featureHours: number; boostCost: number; boostHours: number; stalls: number; points: typeof POINTS };
 };
 
 /** What the page shows, from one viewer's side (or nobody's). Owners also get their review queue. */
@@ -212,5 +233,5 @@ export async function squareView(viewer?: string | null): Promise<SquareView> {
   }
   const recent = claims.filter((c) => isApproved(c, at)).sort((a, b) => b.at - a.at).slice(0, 6)
     .map((c) => ({ supporter: c.supporter, project: c.project, name: sq.projects[c.project]?.name ?? "", points: pointsOf(sq, c), at: c.at }));
-  return { projects, me, recent, rules: { cap: DAILY_CAP, featureCost: FEATURE_COST, featureHours: FEATURE_HOURS, points: POINTS } };
+  return { projects, me, recent, rules: { cap: DAILY_CAP, featureCost: FEATURE_COST, featureHours: FEATURE_HOURS, boostCost: BOOST_COST, boostHours: BOOST_HOURS, stalls: STALLS, points: POINTS } };
 }
