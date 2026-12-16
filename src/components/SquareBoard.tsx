@@ -20,7 +20,13 @@ const KIND_HINT: Record<TaskKind, string> = { follow: "Follow an account", join:
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const ago = (t: number) => { const s = Date.now() / 1000 - t; return s < 3600 ? `${Math.max(1, Math.round(s / 60))}m ago` : s < 86_400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86_400)}d ago`; };
-const left = (t: number) => { const s = t - Date.now() / 1000; return s <= 0 ? "ending" : s < 3600 ? `${Math.ceil(s / 60)}m left` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m left`; };
+const left = (t: number) => {
+  const s = t - Date.now() / 1000;
+  if (s <= 0) return "ending";
+  if (s < 3600) return `${Math.ceil(s / 60)}m left`;
+  if (s < 2 * 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m left`;
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h left`;
+};
 
 /** A star, not a seal: points are reputation, kept visually apart from prizes. */
 function Spark({ size = 16 }: { size?: number }) {

@@ -12,12 +12,13 @@ const hunters = [...new Set(Object.entries(keys).filter(([k]) => k.startsWith("h
 const now = Math.floor(Date.now() / 1000);
 const H = 3600;
 
-const projects = [
-  { id: "kumbara", owner: hunters[0], name: "Kumbara", kind: 2, blurb: "A USDC savings jar on Stellar: set a goal, sign in with a passkey, and watch it fill.", links: ["https://github.com/example-kumbara/kumbara", "https://kumbara.example.app"], age: 30 * H, featured: 20 * H,
+// Sample showcase slots run through judging and demo day (fixed dates, not relative to the seed).
+const projects: { id: string; owner: string; name: string; kind: number; blurb: string; links: string[]; age: number; featured?: string; tasks: { kind: string; label: string; url?: string }[] }[] = [
+  { id: "kumbara", owner: hunters[0], name: "Kumbara", kind: 2, blurb: "A USDC savings jar on Stellar: set a goal, sign in with a passkey, and watch it fill.", links: ["https://github.com/example-kumbara/kumbara", "https://kumbara.example.app"], age: 30 * H, featured: "2026-12-31T20:00:00Z",
     tasks: [{ kind: "try", label: "Save 1 test USDC into a jar", url: "https://kumbara.example.app/testnet" }, { kind: "feedback", label: "Tell us what confused you" }, { kind: "follow", label: "Follow Kumbara on X", url: "https://x.com/kumbara_example" }] },
-  { id: "pusula", owner: hunters[1], name: "Pusula Docs", kind: 0, blurb: "Plain-language Soroban guides in Turkish and Spanish, written by people who just learned it.", links: ["https://pusula-docs.example.org"], age: 20 * H, featured: 9 * H,
+  { id: "pusula", owner: hunters[1], name: "Pusula Docs", kind: 0, blurb: "Plain-language Soroban guides in Turkish and Spanish, written by people who just learned it.", links: ["https://pusula-docs.example.org"], age: 20 * H, featured: "2026-12-30T22:00:00Z",
     tasks: [{ kind: "feedback", label: "Review the storage TTL guide", url: "https://pusula-docs.example.org/ttl" }, { kind: "join", label: "Join the reader group", url: "https://discord.com/invite/pusula-example" }] },
-  { id: "fener", owner: hunters[2], name: "Fener", kind: 3, blurb: "A watchtower for Soroban contracts: alerts you when a contract you use changes its code.", links: ["https://github.com/example-fener/fener"], age: 10 * H,
+  { id: "fener", owner: hunters[2], name: "Fener", kind: 3, blurb: "A watchtower for Soroban contracts: alerts you when a contract you use changes its code.", links: ["https://github.com/example-fener/fener"], age: 10 * H, featured: "2026-12-30T16:00:00Z",
     tasks: [{ kind: "try", label: "Watch one testnet contract", url: "https://fener.example.dev" }, { kind: "feedback", label: "Which alerts would you want?" }, { kind: "follow", label: "Star the repo", url: "https://github.com/example-fener/fener" }] },
   { id: "kervan", owner: hunters[3], name: "Kervan Stickers", kind: 1, blurb: "An open sticker pack for Stellar meetups. Free to print, free to remix.", links: ["https://kervan-stickers.example.art"], age: 4 * H,
     tasks: [{ kind: "feedback", label: "Pick your favourite sticker and say why" }, { kind: "follow", label: "Follow the artist", url: "https://x.com/kervan_example" }] },
@@ -28,7 +29,7 @@ await store.updateSquare((sq) => {
     sq.projects[p.id] = {
       id: p.id, owner: p.owner, name: p.name, blurb: p.blurb, kind: p.kind, links: p.links, sample: true,
       tasks: p.tasks.map((t, i) => ({ id: `${p.id}-${i}`, kind: t.kind as "try", label: t.label, ...(t.url ? { url: t.url } : {}) })),
-      createdAt: now - p.age, ...(p.featured ? { featuredUntil: now + p.featured } : {}),
+      createdAt: now - p.age, ...(p.featured ? { featuredUntil: Math.floor(Date.parse(p.featured) / 1000) } : {}),
     };
   }
   // A few finished supports, so backers and recent supporters show up.
