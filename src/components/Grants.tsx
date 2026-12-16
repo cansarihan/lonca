@@ -15,20 +15,19 @@ export function Grants() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [mine, setMine] = useState<Application[]>([]);
-  const n = GRANTS.length;
   const g = GRANTS[active];
-  const go = (i: number) => setActive((i + n) % n);
-  // Drag: the cards follow the pointer, and a release past a third of a card moves to the next one.
-  const [drag, setDrag] = useState(0);
-  const start = useRef<{ x: number; id: number; moved: boolean } | null>(null);
-  const dragged = useRef(false);
-  const STEP = 296;
-  /** Where card i sits relative to the active one, wrapping so both sides are always filled. */
-  const slot = (i: number) => {
-    let d = (i - active + n) % n;
-    if (d > n / 2) d -= n;
-    return d;
+  const row = useRef<HTMLDivElement>(null);
+  // Drag to scroll the program row with a mouse; touch scrolls natively.
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const pick = (i: number) => {
+    setActive(i);
+    row.current?.querySelectorAll<HTMLElement>(".gp")[i]?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
   };
+  const pool = GRANTS.reduce((acc, p) => {
+    const [num, unit] = p.max.split(" ");
+    acc[unit] = (acc[unit] ?? 0) + Number(num.replace(/,/g, ""));
+    return acc;
+  }, {} as Record<string, number>);
 
   useEffect(() => {
     if (!w.address) return setMine([]);
@@ -53,68 +52,54 @@ export function Grants() {
 
   return (
     <main className="grants">
-      <header className="grants-head">
-        <h1>Build it on Stellar. Grow it with a grant.</h1>
-        <p>Ask for support for what you&apos;re building. Grants pay in three milestones: finish a stage and its share comes to your wallet.</p>
+      <header className="gh">
+        <div className="gh-copy">
+          <h1>Build it on Stellar. Grow it with a grant.</h1>
+          <p>Ask for support for what you&apos;re building. Every grant pays in three milestones, so a finished stage is a paid stage.</p>
+          <dl className="gh-stats">
+            <div><dt>Programs</dt><dd>{GRANTS.length}</dd></div>
+            <div><dt>Grant pool</dt><dd>{Object.entries(pool).map(([u, v]) => `${v.toLocaleString("en-US")} ${u}`).join(" + ")}</dd></div>
+            <div><dt>Paid in</dt><dd>3 milestones</dd></div>
+          </dl>
+          <a className="btn btn-gold" href="#apply">Apply for a grant</a>
+        </div>
+        <div className="gh-stage" aria-hidden>
+          <div className="gh-tile"><img src="/mascot/still.png" alt="" width={150} height={232} /></div>
+          <div className="gh-chip gh-chip-a"><span className="gh-dot">✓</span><span><b>Milestone 1 paid</b><small>30% · 750 USDC</small></span></div>
+          <div className="gh-chip gh-chip-b"><span><b>Under review</b><small>Read by Lonca&apos;s grant team</small></span></div>
+        </div>
       </header>
 
-      <div className="grants-glow" aria-hidden>
-        {GRANTS.map((p, i) => <img key={p.slug} src={p.image} alt="" className={i === active ? "on" : undefined} />)}
-      </div>
-      <section className={`carousel${start.current?.moved ? " is-dragging" : ""}`} aria-label="Grant programs" aria-roledescription="carousel" tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "ArrowRight") go(active + 1); if (e.key === "ArrowLeft") go(active - 1); }}
-        onPointerDown={(e) => { if (e.button !== 0) return; start.current = { x: e.clientX, id: e.pointerId, moved: false }; }}
-        onPointerMove={(e) => {
-          const st = start.current;
-          if (!st || st.id !== e.pointerId) return;
-          const dx = e.clientX - st.x;
-          if (!st.moved && Math.abs(dx) > 6) { st.moved = true; e.currentTarget.setPointerCapture(e.pointerId); }
-          if (st.moved) setDrag(Math.max(-STEP * 1.5, Math.min(STEP * 1.5, dx)));
-        }}
-        onPointerUp={() => {
-          const st = start.current;
-          start.current = null;
-          dragged.current = Boolean(st?.moved);
-          if (!st?.moved) return setDrag(0);
-          const steps = Math.round(-drag / STEP) || (Math.abs(drag) > STEP / 3 ? -Math.sign(drag) : 0);
-          setDrag(0);
-          if (steps) go(active + steps);
-        }}
-        onPointerCancel={() => { start.current = null; setDrag(0); }}
-        onClickCapture={(e) => { if (dragged.current) { e.stopPropagation(); dragged.current = false; } }}>
-        <div className="carousel-track">
-          {GRANTS.map((p, i) => {
-            const d = slot(i);
-            return (
-            <article key={p.slug} className={`gcard${d === 0 ? " is-active" : d < 0 ? " is-left" : " is-right"}${Math.abs(d) > 1 ? " is-far" : ""}`}
-              aria-hidden={i !== active}
-              style={{ background: p.tint, ["--tint" as string]: p.tint, ["--x" as string]: `${d * STEP + drag}px`, zIndex: 10 - Math.abs(d) }}>
-              <img src={p.image} alt={p.alt} />
-              <div className="gcard-glass">
-                <div className="gcard-top"><h2>{p.title}</h2><span className="gcard-max">{p.max}</span></div>
-                <p>{p.blurb}</p>
-                <div className="gcard-tags"><span>{p.open ? `Apply by ${p.due}` : p.due}</span><span>3 milestones</span></div>
-                <button type="button" tabIndex={i === active ? 0 : -1}
-                  onClick={() => (i === active ? document.getElementById("apply")?.scrollIntoView({ behavior: "smooth", block: "start" }) : go(i))}>
-                  {i === active ? (p.open ? "Apply" : "Opens soon") : "Look closer"}
-                </button>
-              </div>
-            </article>
-            );
-          })}
+      <section className="gp-wrap" aria-label="Grant programs">
+        <div className="gp-head">
+          <h2>Programs</h2>
+          <div className="gp-arrows">
+            <button type="button" onClick={() => pick((active - 1 + GRANTS.length) % GRANTS.length)} aria-label="Previous program">‹</button>
+            <button type="button" onClick={() => pick((active + 1) % GRANTS.length)} aria-label="Next program">›</button>
+          </div>
+        </div>
+        <div className="gp-row" ref={row}
+          onPointerDown={(e) => { if (e.pointerType !== "mouse" || e.button !== 0) return; drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false }; }}
+          onPointerMove={(e) => { const d = drag.current; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 5) { d.moved = true; e.currentTarget.classList.add("is-dragging"); } e.currentTarget.scrollLeft = d.left - dx; }}
+          onPointerUp={(e) => { e.currentTarget.classList.remove("is-dragging"); setTimeout(() => { drag.current = null; }, 0); }}
+          onPointerLeave={(e) => { e.currentTarget.classList.remove("is-dragging"); drag.current = null; }}
+          onClickCapture={(e) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault(); } }}>
+          {GRANTS.map((p, i) => (
+            <button key={p.slug} type="button" className={`gp${i === active ? " on" : ""}`} aria-pressed={i === active} onClick={() => pick(i)}>
+              <span className="gp-art" style={{ background: p.tint }}><img src={p.image} alt={p.alt} draggable={false} /></span>
+              <span className="gp-body">
+                <span className="gp-top"><b>{p.title}</b><span className={`gp-state${p.open ? "" : " soon"}`}>{p.open ? "Open" : "Soon"}</span></span>
+                <span className="gp-blurb">{p.blurb}</span>
+                <span className="gp-foot"><span><small>Up to</small>{p.max}</span><span><small>{p.open ? "Apply by" : "Status"}</small>{p.due}</span></span>
+              </span>
+            </button>
+          ))}
         </div>
       </section>
-      <div className="carousel-nav">
-        <button type="button" onClick={() => go(active - 1)} aria-label="Previous program">‹</button>
-        <div className="carousel-dots">
-          {GRANTS.map((p, i) => <button key={p.slug} type="button" aria-label={p.title} aria-pressed={i === active} onClick={() => go(i)} />)}
-        </div>
-        <button type="button" onClick={() => go(active + 1)} aria-label="Next program">›</button>
-      </div>
 
       <section className="grant-apply" id="apply" style={{ ["--tint" as string]: g.tint }}>
         <div className="grant-terms">
-          <h2>{g.title}</h2>
+          <div className="grant-title"><span className="grant-badge" style={{ background: g.tint }}><img src="/mascot/still.png" alt="" width={26} height={40} /></span><div><small>Applying to</small><h2>{g.title}</h2></div></div>
           <p className="muted">{g.blurb}</p>
           <div className="grant-pills"><span><small>Up to</small>{g.max}</span><span><small>Apply by</small>{g.due}</span></div>
           <h3 className="grant-sub">Paid as you ship</h3>
