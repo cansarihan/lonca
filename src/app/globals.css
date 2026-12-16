@@ -1325,3 +1325,10 @@ button.inline-link { border: 0; background: none; padding: 0; font: inherit; fon
   .greet .btn { width: 100%; }
 }
 .gnav-logo img { width: 18px; height: 25px; object-fit: contain; }
+
+/* Route change: a thin bar runs along the top until the page arrives */
+.page-loading { min-height: 100vh; display: grid; place-items: center; }
+.page-loading-mascot { animation: bob .5s ease-in-out infinite alternate; }
+.page-loading-bar { position: fixed; top: 0; height: 3px; z-index: 100; width: 40%; background: var(--gold); border-radius: 2px; animation: page-load 1s ease-in-out infinite; }
+@keyframes page-load { from { left: -40%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .page-loading-bar { animation: none; left: 0; width: 100%; opacity: .6; } }
