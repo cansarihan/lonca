@@ -34,20 +34,21 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
         </header>
         {podium.length > 0 && (
           <section className="podium" aria-label="Top three">
-            {[1, 0, 2].filter((i) => podium[i]).map((i) => {
-              const p = podium[i];
-              return (
-                <Link key={p.address} href={`/u/${p.address}`} className={`pod pod-${i + 1}`}>
-                  {i === 0 && (
-                    <svg className="crown" aria-hidden width="44" height="30" viewBox="0 0 44 30"><path d="M3 26 6 7l10 9 6-13 6 13 10-9 3 19z" fill="currentColor" stroke="#0b0c0b" strokeWidth="2.5" strokeLinejoin="round" /></svg>
-                  )}
-                  <Identicon address={p.address} agent={p.agent && !faces[p.address]?.avatar} size={i === 0 ? 84 : 64} src={faces[p.address]?.avatar} />
-                  <b className="pod-name">{nameOf(p)}</b>
-                  <span className="pod-rank">{rankOf(p.wins)}{p.agent ? " · agent" : ""}</span>
-                  <span className="pod-step"><span className="pod-place">{i + 1}</span><b>{usd(p.earned)} USDC</b><small>{p.wins} {p.wins === 1 ? "win" : "wins"}</small></span>
-                </Link>
-              );
-            })}
+            <img src="/mascot/podium.png" alt="The crowned Lonca mascot on a throne, with the second and third places on medal steps beside it" width={1108} height={742} />
+            <div className="pod-names">
+              {[1, 0, 2].map((i) => {
+                const p = podium[i];
+                if (!p) return <div key={i} />;
+                return (
+                  <Link key={p.address} href={`/u/${p.address}`} className={`pod pod-${i + 1}`}>
+                    {i === 0 && <span className="pod-title">Master of the guild</span>}
+                    <b className="pod-name">{nameOf(p)}</b>
+                    <span className="pod-amt">{usd(p.earned)} USDC</span>
+                    <span className="pod-rank">{p.wins} {p.wins === 1 ? "win" : "wins"} · {rankOf(p.wins)}{p.agent ? " · agent" : ""}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </section>
         )}
         <div className="lb-grid">

@@ -1297,23 +1297,19 @@ button.inline-link { border: 0; background: none; padding: 0; font: inherit; fon
 .prize-ticket-foot a + a { border-left: 1px solid #333; }
 .prize-ticket-foot a:hover { color: var(--gold); }
 
-/* Masters podium */
-.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 14px; align-items: end; max-width: 860px; margin: 8px auto 28px; }
-.pod { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: var(--ink); position: relative; }
-.pod .ident { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--line-strong); border-radius: 50%; }
-.pod-1 .ident { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--gold); }
-.crown { color: #f2c14e; margin-bottom: -8px; }
-.pod-name { font: 800 19px var(--f-sans), sans-serif; letter-spacing: -0.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pod-rank { font-size: 13px; color: var(--muted); font-weight: 600; }
-.pod-step { margin-top: 8px; width: 100%; border-radius: 22px 22px 8px 8px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 16px 10px; }
-.pod-1 .pod-step { background: var(--lime); color: #0b0c0b; border: 0; min-height: 170px; }
-.pod-2 .pod-step { min-height: 130px; }
-.pod-3 .pod-step { min-height: 104px; }
-.pod-place { font: 800 34px/1 var(--f-sans), sans-serif; }
-.pod-step b { font-size: 16px; }
-.pod-step small { font-size: 12px; opacity: .75; }
+/* Masters podium: the throne art with the top three under it */
+.podium { max-width: 720px; margin: 8px auto 36px; }
+.podium > img { display: block; width: 100%; height: auto; }
+.pod-names { margin-top: 14px; display: grid; grid-template-columns: 27% 46% 27%; text-align: center; }
+.pod { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); min-width: 0; padding: 0 6px; }
+.pod-title { font-size: 14px; font-weight: 700; color: var(--amber); }
+.pod-name { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod-amt { font: 800 22px var(--f-sans), sans-serif; letter-spacing: -0.01em; }
+.pod-1 .pod-name { font-size: 18px; }
+.pod-1 .pod-amt { font-size: 30px; }
+.pod-rank { font-size: 13px; color: var(--muted); }
 .pod:hover .pod-name { text-decoration: underline; }
-@media (max-width: 620px) { .podium { gap: 8px; } .pod-name { font-size: 15px; } .pod-step b { font-size: 13px; } .pod-1 .pod-step { min-height: 140px; } }
+@media (max-width: 620px) { .pod-amt { font-size: 16px; } .pod-1 .pod-amt { font-size: 20px; } .pod-name { font-size: 13px; } .pod-rank { font-size: 11px; } }
 
 /* Phones: one-line landing nav, contained runners, swipeable app nav */
 .runners { overflow: hidden; }
@@ -1328,3 +1324,4 @@ button.inline-link { border: 0; background: none; padding: 0; font: inherit; fon
   .gnav-seg a { flex: none; }
   .greet .btn { width: 100%; }
 }
+.gnav-logo img { width: 18px; height: 25px; object-fit: contain; }
