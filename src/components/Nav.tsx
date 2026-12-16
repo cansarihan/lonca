@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Mark } from "./Mark";
 import { WalletButton } from "./wallet";
 import { ThemeToggle } from "./ThemeToggle";
 import { NavLinks } from "./NavLinks";
@@ -12,7 +11,7 @@ export function Nav() {
   return (
     <header className="gnav">
       <Link href="/" className="gnav-brand" aria-label="Lonca home">
-        <span className="gnav-logo">{still ? <img src={still} alt="" width={18} height={25} /> : <Mark size={24} color="#0b0c0b" />}</span>
+        <span className="gnav-logo"><img src={still ?? "/mascot/still.png"} alt="" width={18} height={25} /></span>
         Lonca
       </Link>
       <NavLinks />

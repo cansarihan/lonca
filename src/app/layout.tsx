@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: { default: "Lonca — bounties with the prize already locked", template: "%s · Lonca" },
   description: DESCRIPTION,
   icons: { icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-192.png", type: "image/png", sizes: "192x192" }], apple: "/apple-icon.png" },
-  openGraph: { title: "Lonca", description: DESCRIPTION, type: "website", images: ["/brand/lockup-on-ink-1040.png"] },
+  openGraph: { title: "Lonca", description: DESCRIPTION, type: "website" },
   twitter: { card: "summary_large_image" },
 };
 

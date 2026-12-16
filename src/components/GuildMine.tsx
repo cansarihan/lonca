@@ -45,7 +45,7 @@ export function BalanceStack() {
     return (
       <div className="purse purse-empty">
         <div className="purse-main">
-          <span className="purse-label">Your purse <Mark size={22} color="#0b0c0b" /></span>
+          <span className="purse-label">Your purse <Mark size={24} /></span>
           <b className="purse-big">0<small>.00 USDC</small></b>
           <span>Sign in to see what you hold and what you have won.</span>
           <button type="button" className="btn btn-ink btn-sm" onClick={w.openSignIn}>Sign in</button>
@@ -84,7 +84,7 @@ function PurseStack({ cards, foot }: { cards: PurseCard[]; foot: string }) {
           <button type="button" key={c.key} className={`pcard pcard-${c.tone} pcard-d${depth}`} onClick={() => bring(i)}
             aria-label={depth === 0 ? `${c.label}: ${c.amount} ${c.unit}. Show the next card` : `Show ${c.label}`}>
             <span key={depth === 0 ? flip : undefined} className={depth === 0 ? "pcard-in" : undefined}>
-              <span className="purse-label">{c.label} {depth === 0 ? <Mark size={22} color="currentColor" /> : <span className="pcard-peek">{c.amount} {c.unit}</span>}</span>
+              <span className="purse-label">{c.label} {depth === 0 ? <Mark size={24} /> : <span className="pcard-peek">{c.amount} {c.unit}</span>}</span>
               <b className="purse-big">{whole}{cents !== undefined ? <small>.{cents} {c.unit}</small> : <small> {c.unit}</small>}</b>
               <span>{c.line}</span>
             </span>

@@ -36,7 +36,7 @@ export default async function Landing() {
     <div className="landing-g">
       <header className="l-nav">
         <Link href="/" className="l-brand" aria-label="Lonca home">
-          {m.still ? <img src={m.still} alt="" width={26} height={42} /> : <Mark size={30} color="#0b0c0b" />}
+          <Mark size={42} tile={false} />
           <span>Lonca</span>
         </Link>
         <nav aria-label="Main">
@@ -87,14 +87,14 @@ export default async function Landing() {
               <p>Connect a wallet and post your first bounty in a few minutes. The prize waits in the contract until you approve a winner.</p>
               <Link href="/new" className="l-btn l-btn-green">Post the first bounty</Link>
             </div>
-            {m.still ? <img src={m.still} alt="Lonca mascot" className="l-cta-mascot" /> : <Mark size={170} color="#7cff97" className="l-cta-mascot" />}
+            <img src="/mascot/still.png" alt="Lonca mascot" className="l-cta-mascot" />
           </div>
         </section>
       </main>
 
       <footer className="l-foot">
         <div className="l-wrap l-foot-row">
-          <span className="l-brand small"><Mark size={20} color="#0b0c0b" /> Lonca</span>
+          <span className="l-brand small"><Mark size={26} tile={false} /> Lonca</span>
           <BuiltOnStellar height={18} />
           <nav><Link href="/agents">Docs for agents</Link><a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a><Link href="/stats">Stats</Link><Link href="/judge">Judge mode</Link></nav>
         </div>

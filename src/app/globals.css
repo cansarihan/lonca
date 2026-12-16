@@ -158,11 +158,7 @@ p, dl, dd { margin: 0; }
 .ticket-foot { margin-top: 16px; font-size: 12.5px; opacity: 0.7; }
 
 /* The one orchestrated moment: the hooks close, then the total settles in. */
-.mark-lock .hook-a { animation: hook-a 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.mark-lock .hook-b { animation: hook-b 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .ticket-amount { animation: settle 0.55s 0.7s ease-out both; }
-@keyframes hook-a { from { transform: translate(-16px, -12px); opacity: 0.3; } }
-@keyframes hook-b { from { transform: translate(16px, 12px); opacity: 0.3; } }
 @keyframes settle { from { opacity: 0; filter: blur(8px); transform: translateY(6px); } }
 
 /* Board */
@@ -1726,3 +1722,6 @@ main.grants { overflow-x: clip; }
 @media (max-width: 600px) { .agent-form { grid-template-columns: 1fr; } .forum-tabs { flex-wrap: wrap; border-radius: 20px; } .forum-tabs-cta { margin-left: 0; } }
 .err-page img { margin-bottom: 12px; }
 .err-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 10px; }
+
+.mark-tile { display: inline-grid; place-items: center; flex: none; overflow: hidden; background: #7cff97; vertical-align: middle; }
+.mark-tile img { margin-top: 18%; }
