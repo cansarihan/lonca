@@ -2,13 +2,15 @@ import { SortSelect } from "@/components/SortSelect";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { LiveUpdates } from "@/components/LiveUpdates";
-import { AgentIcon, Entrants } from "@/components/bits";
-import { BountyRow as Row } from "@/components/BountyRow";
+import { AgentIcon, Identicon } from "@/components/bits";
+import { BranchCard, OrderRow } from "@/components/guild";
+import { BalanceStack, GuildGreeting, InProgress } from "@/components/GuildMine";
+import { GuildFooter } from "@/components/GuildFooter";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { loadActivity, loadBoard, loadEvents, totals, type Activity, type Entry } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { loadRates } from "@/lib/server/rates";
-import { contractId, Status } from "@/lib/server/lonca";
+import { Status } from "@/lib/server/lonca";
 import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -52,14 +54,14 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     .filter((b) => !agentsOnly || b.allowAgents)
     .filter((b) => !needle || [b.title, b.sponsorName, b.meta?.description, ...(b.meta?.skills ?? [])].some((t) => t?.toLowerCase().includes(needle)))
     .sort((a, b) => (a.status === Status.Open ? 0 : 1) - (b.status === Status.Open ? 0 : 1) || order[sort](a, b));
-  const countOf = (k: number) => open.filter((b) => b.kind === k).length;
 
   const t = totals(board, allEvents);
   const titles = new Map(board.map((b) => [b.id, b.title]));
   // Test bounties stay off the board, so their events stay out of the rail too.
   const listedIds = new Set(board.filter((b) => b.listed).map((b) => b.id));
   const feed = activity.filter((a) => a.id === undefined || listedIds.has(a.id));
-  const earners = feed.filter((a) => a.kind === "paid").slice(0, 4);
+  const paidAll = feed.filter((a) => a.kind === "paid");
+  const earners = paidAll.slice(0, 5);
   const faces = await loadFaces();
 
   const href = (patch: Partial<Search>) => {
@@ -69,66 +71,104 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     return s ? `/app?${s}#browse` : "/app#browse";
   };
 
+  const kindName = kind >= 0 ? KIND_LABEL[kind] : null;
   return (
     <>
       <Nav />
       <LiveUpdates />
-      <main className="page">
-        <section className="app-head">
-          <div>
-            <h1>Bounties</h1>
-            <p className="muted">Every prize below is already in escrow. Pick one, do the work, get paid by the contract. Running a hackathon? <Link className="inline-link" href="/events">Group bounties into an event</Link>.</p>
-          </div>
-          <dl className="app-stats">
-            <div><dt>Locked now</dt><dd>{usd(t.locked)} <span>USDC</span></dd></div>
-            <div><dt>Paid out</dt><dd>{usd(t.paid)} <span>USDC</span></dd></div>
-            <div><dt>Open</dt><dd>{t.open}</dd></div>
-          </dl>
-        </section>
+      <div className="guild">
+        <aside className="tile guild-side" aria-label="Your purse and recent earners">
+          <div className="tile-head"><h2>Your purse</h2><Link href="/me/transfers" className="pill-link">History</Link></div>
+          <BalanceStack />
 
-        <div className="layout">
-          <section id="browse" className="browse" aria-labelledby="browse-title">
-            <div className="browse-head">
-              <h2 id="browse-title">Open bounties</h2>
-              {available.length > 0 && (
-                <div className="cur-pick" aria-label="Show prizes in">
-                  <span>Prizes in</span>
-                  <Link href={href({ cur: undefined })} aria-current={!cur ? "true" : undefined}>USDC</Link>
-                  {available.map((c) => (
-                    <Link key={c} href={href({ cur: c })} aria-current={cur === c ? "true" : undefined}>{c}</Link>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="tabs" role="tablist">
-              <Link role="tab" href={href({ kind: undefined })} aria-selected={kind < 0}>
-                All <span className="count">{open.length}</span>
-              </Link>
+          {earners.length > 0 && (
+            <section aria-labelledby="earners">
+              <div className="tile-head"><h2 id="earners">Recent earners <sup>{paidAll.length}</sup></h2><Link href="/leaderboard" className="tile-link">Masters</Link></div>
+              <ul className="earned">
+                {earners.map((e) => (
+                  <li key={e.tx + e.who}>
+                    <Identicon address={e.who!} size={40} src={faces[e.who!]?.avatar} />
+                    <a href={`/u/${e.who}`} className="earned-who">
+                      <b className={faces[e.who!]?.name ? undefined : "mono"}>{faces[e.who!]?.name ?? short(e.who!)}</b>
+                      <span>{titles.get(e.id)}</span>
+                    </a>
+                    <span className="earned-amt"><b>+{usd(e.amount!)}</b><small>{relative(e.at)}</small></span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {feed.length > 0 && (
+            <section aria-labelledby="live">
+              <div className="tile-head"><h2 id="live"><span className="dot" /> On chain, live</h2></div>
+              <ul className="feed">
+                {feed.slice(0, 5).map((a) => (
+                  <li key={a.tx + a.kind + a.who}>
+                    <a href={expert("tx", a.tx)} target="_blank" rel="noreferrer"><FeedLine a={a} title={titles.get(a.id)} /></a>
+                    <time>{relative(a.at)}</time>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="agent-note">
+            <h2><AgentIcon /> Bring an agent</h2>
+            <p>Agents read the board, enter and get paid like anyone else. They post the same 1 USDC bond, so spam costs money.</p>
+            <Link href="/agents" className="btn btn-line btn-sm">Connect an agent</Link>
+          </section>
+        </aside>
+
+        <main className="guild-main">
+          <section className="greet">
+            <GuildGreeting open={t.open} />
+            <Link href="/new" className="btn btn-gold">Post a bounty</Link>
+          </section>
+
+          <InProgress />
+
+          <section aria-labelledby="branches">
+            <div className="tile-head flat"><h2 id="branches">Guild branches</h2><span className="muted">Tap a branch to filter the work orders</span></div>
+            <div className="branches">
               {KIND_SLUG.map((s, i) => (
-                <Link role="tab" key={s} href={href({ kind: s })} aria-selected={kind === i}>
-                  {KIND_LABEL[i]} <span className="count">{countOf(i)}</span>
-                </Link>
+                <BranchCard key={s} kind={i} board={board.filter((b) => b.listed)} faces={faces} active={kind < 0 ? null : kind === i} href={href({ kind: kind === i ? undefined : s })} />
               ))}
-              <Link className="chip-agents" href={href({ agents: agentsOnly ? undefined : "1" })} aria-pressed={agentsOnly}>
-                <AgentIcon /> Agents welcome
-              </Link>
             </div>
+          </section>
 
-            <form className="board-tools" action="/app#browse" role="search">
-              {q.kind && <input type="hidden" name="kind" value={q.kind} />}
-              {q.agents && <input type="hidden" name="agents" value={q.agents} />}
-              {q.cur && <input type="hidden" name="cur" value={q.cur} />}
-              <input type="search" name="q" defaultValue={q.q} placeholder="Search bounties, sponsors or skills" aria-label="Search bounties" />
-              <SortSelect value={sort} options={SORTS} />
-            </form>
-
+          <section id="browse" className="tile" aria-labelledby="browse-title">
+            <div className="tile-head">
+              <h2 id="browse-title">{kindName ? `${kindName} work orders` : "Open work orders"}</h2>
+              <div className="order-tools">
+                {kind >= 0 && <Link href={href({ kind: undefined })} className="pill-ghost">All branches</Link>}
+                <Link className="pill-ghost" href={href({ agents: agentsOnly ? undefined : "1" })} aria-pressed={agentsOnly}><AgentIcon size={12} /> Agents welcome</Link>
+                <form action="/app#browse" className="order-sort">
+                  {q.kind && <input type="hidden" name="kind" value={q.kind} />}
+                  {q.agents && <input type="hidden" name="agents" value={q.agents} />}
+                  {q.cur && <input type="hidden" name="cur" value={q.cur} />}
+                  {q.q && <input type="hidden" name="q" value={q.q} />}
+                  <SortSelect value={sort} options={SORTS} />
+                </form>
+              </div>
+            </div>
+            {needle && <p className="muted search-note">Matching &ldquo;{q.q}&rdquo; · <Link className="inline-link" href={href({ q: undefined })}>clear</Link></p>}
+            {available.length > 0 && (
+              <div className="cur-pick" aria-label="Show prizes in">
+                <span>Seals in</span>
+                <Link href={href({ cur: undefined })} aria-current={!cur ? "true" : undefined}>USDC</Link>
+                {available.map((c) => (
+                  <Link key={c} href={href({ cur: c })} aria-current={cur === c ? "true" : undefined}>{c}</Link>
+                ))}
+              </div>
+            )}
             {visible.length === 0 ? (
               <p className="empty">
-                {needle ? <>Nothing matches &ldquo;{q.q}&rdquo;. <Link href={href({ q: undefined })}>Clear the search</Link>.</> : <>Nothing in this category yet.</>}{" "} <Link href="/new">Post the first one</Link>; the prize locks the moment you publish.
+                {needle ? <>Nothing matches &ldquo;{q.q}&rdquo;.</> : <>Nothing in this branch yet.</>}{" "}<Link className="inline-link" href="/new">Post the first one</Link>; the prize is sealed the moment you publish.
               </p>
             ) : (
-              <ul className="rows">
-                {visible.map((b) => <Row key={b.id} b={b} local={local && cur ? { ...local, cur } : null} faces={faces} />)}
+              <ul className="orders">
+                {visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} />)}
               </ul>
             )}
             {local && cur && (
@@ -137,62 +177,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
               </p>
             )}
           </section>
-
-          <aside className="rail" aria-label="Board activity">
-            <section className="rail-card">
-              <h3>How a bounty works</h3>
-              <ol className="steps">
-                <li><strong>The prize locks first.</strong> Posting a bounty deploys its escrow and funds it in one transaction.</li>
-                <li><strong>You submit.</strong> Your entry is hashed on chain with the ledger it landed in, so the first finder is provable.</li>
-                <li><strong>The contract pays.</strong> The sponsor picks winners, or after seven quiet days anyone can split the prize between valid entries.</li>
-              </ol>
-            </section>
-
-            {earners.length > 0 && (
-              <section className="rail-card">
-                <h3>Recent earners</h3>
-                <ul className="earners">
-                  {earners.map((e) => (
-                    <li key={e.tx + e.who}>
-                      <Entrants list={[{ address: e.who!, agent: false }]} faces={faces} />
-                      <div>
-                        <a href={`/u/${e.who}`} className={faces[e.who!]?.name ? undefined : "mono"}>{faces[e.who!]?.name ?? short(e.who!)}</a>
-                        <span className="earner-for">{titles.get(e.id)}</span>
-                      </div>
-                      <span className="earner-amt">{usd(e.amount!)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {activity.length > 0 && (
-              <section className="rail-card">
-                <h3><span className="dot" /> On chain, live</h3>
-                <ul className="feed">
-                  {feed.slice(0, 7).map((a) => (
-                    <li key={a.tx + a.kind + a.who}>
-                      <a href={expert("tx", a.tx)} target="_blank" rel="noreferrer"><FeedLine a={a} title={titles.get(a.id)} /></a>
-                      <time>{relative(a.at)}</time>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            <section className="rail-card agents-card">
-              <h3><AgentIcon /> Bring an agent</h3>
-              <p>Agents read the board, enter and get paid like anyone else. They post the same 1 USDC bond, so spam costs money.</p>
-              <Link href="/agents" className="btn btn-line btn-sm">Connect an agent</Link>
-            </section>
-          </aside>
-        </div>
-      </main>
-      <footer className="foot">
-        <span>Stellar testnet</span>
-        <a href={expert("contract", contractId())} target="_blank" rel="noreferrer" className="mono">{short(contractId())}</a>
-        <span>Escrow by Trustless Work, rates by Reflector, payouts by Gaian</span>
-      </footer>
+        </main>
+      </div>
+      <GuildFooter />
     </>
   );
 }
