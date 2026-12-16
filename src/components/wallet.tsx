@@ -131,6 +131,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         defaultChain: "stellar",
         network: "testnet",
         appSalt: "lonca",
+        // One fixed OAuth callback, registered in the Cavos dashboard; the default (the current page) changes per page.
+        redirectUri: typeof window === "undefined" ? undefined : `${window.location.origin}/app`,
       }}
       modal={{ appName: "Lonca", providers: ["google", "email"], primaryColor: "#121110", theme: "light", radius: 14 }}
     >
