@@ -93,7 +93,7 @@ for (const [slug, s] of Object.entries(SPONSORS)) {
     await trustAndBuyUsdc(kp, "1");
   }
   const need = PICK.filter((b) => b.sponsor === slug).reduce((t, b) => t + b.prizes.reduce((a, p) => a + p, 0), 0);
-  await dripUsdc(kp.publicKey(), String(need));
+  if (need > 0) await dripUsdc(kp.publicKey(), String(need));
   console.log(`sponsor ${s.name} ${kp.publicKey()} funded with ${need} USDC`);
 }
 
