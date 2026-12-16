@@ -167,9 +167,16 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
 
           <aside className="detail-side">
             <section className="prize-card">
-              <div className="prize-card-top">
-                <span className="prize-big">{usd(d.total)}</span>
-                <span className="prize-unit">USDC</span>
+              <div className="prize-ticket">
+                <div className="prize-ticket-face">
+                  <span>{open ? "Total prize, locked in the contract" : "Total prize, paid by the contract"}</span>
+                  <b>{usd(d.total)}<small>USDC</small></b>
+                  <span>{d.prizes.length === 1 ? "One winner takes it" : `Split between ${d.prizes.length} winners`}</span>
+                </div>
+                <div className="prize-ticket-foot">
+                  <a href="#enter">{open ? "Enter" : "Results"}</a>
+                  <a href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">Escrow <span aria-hidden>↗</span></a>
+                </div>
               </div>
               <ol className="ranks">
                 {d.prizes.map((p, i) => (
