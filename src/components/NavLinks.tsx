@@ -3,20 +3,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/app", label: "Bounties", match: ["/app", "/b/", "/new"] },
-  { href: "/forum", label: "Forum", match: ["/forum", "/square"] },
-  { href: "/grants", label: "Grants", match: ["/grants"] },
-  { href: "/leaderboard", label: "Masters", match: ["/leaderboard", "/u/"] },
-  { href: "/me/sponsor", label: "Sponsor", match: ["/me/sponsor"] },
-];
+  { href: "/app", key: "bounties", match: ["/app", "/b/", "/new"] },
+  { href: "/forum", key: "forum", match: ["/forum", "/square"] },
+  { href: "/grants", key: "grants", match: ["/grants"] },
+  { href: "/leaderboard", key: "masters", match: ["/leaderboard", "/u/"] },
+  { href: "/me/sponsor", key: "sponsor", match: ["/me/sponsor"] },
+] as const;
+type Labels = Record<(typeof LINKS)[number]["key"], string>;
 
 /** Segmented section switcher; the current section is the filled pill. */
-export function NavLinks() {
+export function NavLinks({ labels }: { labels: Labels }) {
   const path = usePathname() ?? "";
   return (
     <nav className="gnav-seg" aria-label="Main">
       {LINKS.map((l) => (
-        <Link key={l.href} href={l.href} aria-current={l.match.some((m) => path === m || path.startsWith(m)) ? "page" : undefined}>{l.label}</Link>
+        <Link key={l.href} href={l.href} aria-current={l.match.some((m) => path === m || path.startsWith(m)) ? "page" : undefined}>{labels[l.key]}</Link>
       ))}
     </nav>
   );
