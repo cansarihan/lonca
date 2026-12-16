@@ -9,7 +9,7 @@ type Note = { id: string; kind: Kind; title: string; sub: string; href: string; 
 const PREFS: { kind: Kind; label: string }[] = [
   { kind: "won", label: "When I win a bounty" },
   { kind: "entry", label: "Updates on my entries" },
-  { kind: "answer", label: "When my question is answered" },
+  { kind: "answer", label: "Answers to my questions and forum posts" },
   { kind: "match", label: "New bounties that match my skills" },
   { kind: "sponsor", label: "Activity on bounties I funded" },
   { kind: "grant", label: "Replies to my grant applications" },

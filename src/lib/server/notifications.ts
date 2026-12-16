@@ -16,8 +16,8 @@ export type Note = { id: string; kind: NoteKind; title: string; sub: string; hre
 const WEEK = 7 * 86_400;
 
 export async function notificationsFor(me: string): Promise<Note[]> {
-  const [board, events, profile, grants, square] = await Promise.all([
-    memo("board", 20, loadBoard), loadEvents(), store.profile(me), store.grants(), store.square(),
+  const [board, events, profile, grants, square, forum] = await Promise.all([
+    memo("board", 20, loadBoard), loadEvents(), store.profile(me), store.grants(), store.square(), store.forum(),
   ]);
   const byId = new Map(board.map((b) => [b.id, b]));
   const title = (id: number) => byId.get(id)?.title ?? `Bounty #${id}`;
@@ -60,6 +60,14 @@ export async function notificationsFor(me: string): Promise<Note[]> {
     const program = GRANTS.find((p) => p.slug === g.program)?.title ?? "a grant";
     const words = { received: "was received", shortlisted: "made the shortlist", approved: "was approved", declined: "wasn't selected this round" }[g.status];
     push({ id: `grant:${g.id}:${g.status}`, kind: "grant", title: `Your grant application ${words}`, sub: `${g.project} · ${program}`, href: "/grants", at: g.at });
+  }
+
+  for (const t of Object.values(forum)) {
+    for (const r of t.replies) {
+      if (t.author === me && r.author !== me) push({ id: `forum:${t.id}:${r.id}`, kind: "answer", title: "New reply on your forum post", sub: t.title, href: `/forum/${t.id}`, at: r.at });
+    }
+    const solved = t.replies.find((r) => r.id === t.solved);
+    if (solved && solved.author === me && t.author !== me) push({ id: `solved:${t.id}:${solved.id}`, kind: "answer", title: "Your reply solved someone's question", sub: t.title, href: `/forum/${t.id}`, at: solved.at });
   }
 
   const myProjects = new Set(Object.values(square.projects).filter((p) => p.owner === me).map((p) => p.id));

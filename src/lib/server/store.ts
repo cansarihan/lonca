@@ -75,6 +75,14 @@ type Db = {
   /** The Square: shared projects, the support claimed on them, and points spent on the showcase. */
   square?: SquareDb;
   grants?: Record<string, GrantApplication>;
+  forum?: Record<string, ForumThread>;
+};
+
+export type ForumTag = "feedback" | "testing" | "code" | "design" | "show";
+export type ForumReply = { id: string; author: string; body: string; link?: string; at: number; helpful: string[] };
+export type ForumThread = {
+  id: string; author: string; title: string; body: string; tag: ForumTag; link?: string; at: number;
+  replies: ForumReply[]; helpful: string[]; solved?: string;
 };
 
 export type GrantApplication = {
@@ -226,6 +234,21 @@ export const store = {
       db.grants[a.id] = a;
       await save(db);
       return a;
+    });
+    squareQueue = run.catch(() => {});
+    return run;
+  },
+  async forum(): Promise<Record<string, ForumThread>> {
+    return (await load()).forum ?? {};
+  },
+  /** Read, change and save the forum in one queued step, like the Square. */
+  async updateForum<T>(change: (threads: Record<string, ForumThread>) => T): Promise<T> {
+    const run = squareQueue.then(async () => {
+      const db = await load();
+      db.forum ??= {};
+      const out = change(db.forum);
+      await save(db);
+      return out;
     });
     squareQueue = run.catch(() => {});
     return run;
