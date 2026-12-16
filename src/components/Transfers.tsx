@@ -17,21 +17,24 @@ const FILTERS = [
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 4 : 2 });
 const when = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function Transfers() {
+/** An account's money movements from Horizon. Without `address`, the signed-in account's. */
+export function Transfers({ address }: { address?: string } = {}) {
   const w = useWallet();
+  const who = address ?? w.address;
+  const own = !address || address === w.address;
   const [list, setList] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [f, setF] = useState<(typeof FILTERS)[number]["key"]>("all");
 
   useEffect(() => {
-    if (!w.address) return;
+    if (!who) return;
     setList(null); setError(null);
-    fetch(`/api/transfers?address=${w.address}`).then((r) => r.json())
+    fetch(`/api/transfers?address=${who}`).then((r) => r.json())
       .then((d) => (d.error ? setError(d.error) : setList(d.transfers)))
-      .catch(() => setError("Couldn't load your transfers. Try again in a moment."));
-  }, [w.address]);
+      .catch(() => setError("Couldn't load the transfers. Try again in a moment."));
+  }, [who]);
 
-  if (!w.address) return null;
+  if (!who) return null;
   const shown = (list ?? []).filter((t) =>
     f === "all" ? true : f === "lonca" ? /Prize|bond|Bond/.test(t.label) : t.dir === f);
   const sum = (d: "in" | "out") => (list ?? []).filter((t) => t.dir === d && t.asset === "USDC").reduce((a, t) => a + t.amount, 0);
@@ -41,7 +44,8 @@ export function Transfers() {
       <dl className="app-stats me-stats">
         <div><dt>USDC in</dt><dd>{fmt(sum("in"))} <span>USDC</span></dd></div>
         <div><dt>USDC out</dt><dd>{fmt(sum("out"))} <span>USDC</span></dd></div>
-        <div><dt>Balance now</dt><dd>{fmt(w.account?.usdc ?? 0)} <span>USDC</span></dd></div>
+        {own ? <div><dt>Balance now</dt><dd>{fmt(w.account?.usdc ?? 0)} <span>USDC</span></dd></div>
+          : <div><dt>Transfers</dt><dd>{list?.length ?? "…"}</dd></div>}
       </dl>
 
       <div className="seg" role="tablist" aria-label="Filter transfers">
@@ -51,9 +55,9 @@ export function Transfers() {
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
-      {!list && !error && <p className="muted">Reading your history from the network…</p>}
+      {!list && !error && <p className="muted">Reading the history from the network…</p>}
       {list && !shown.length && (
-        <p className="muted empty-note">{list.length ? "Nothing here with this filter." : <>No transfers yet. <Link className="inline-link" href="/app">Enter a bounty</Link> or <Link className="inline-link" href="/new">post one</Link>.</>}</p>
+        <p className="muted empty-note">{list.length ? "Nothing here with this filter." : own ? <>No transfers yet. <Link className="inline-link" href="/app">Enter a bounty</Link> or <Link className="inline-link" href="/new">post one</Link>.</> : "No transfers yet."}</p>
       )}
 
       {!!shown.length && (

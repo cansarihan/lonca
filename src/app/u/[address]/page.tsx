@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { AgentIcon, Identicon } from "@/components/bits";
-import { loadBoard, loadMine, loadPeople } from "@/lib/server/board";
+import { loadBoard, loadEvents, loadMine, loadPeople } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { store } from "@/lib/server/store";
 import { avatarUrl } from "@/lib/server/profile";
 import { isAccount } from "@/lib/server/tx";
+import { Transfers } from "@/components/Transfers";
 import { expert, short, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,8 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   const { address } = await params;
   if (!isAccount(address)) notFound();
   const board = await memo("board", 20, loadBoard);
-  const [mine, people] = await Promise.all([loadMine(address, board), memo("people", 60, () => loadPeople(board))]);
+  const [mine, people, events] = await Promise.all([loadMine(address, board), memo("people", 60, () => loadPeople(board)), loadEvents().catch(() => [])]);
+  const payTx = new Map(events.filter((e) => e.kind === "paid" && e.who === address).map((e) => [e.id, e.tx]));
   const me = people.find((p) => p.address === address);
   const ranked = people.filter((p) => p.earned > 0).sort((a, b) => b.earned - a.earned);
   const rank = ranked.findIndex((p) => p.address === address);
@@ -66,7 +68,9 @@ export default async function Profile({ params }: { params: Promise<{ address: s
           <section className="block">
             <h2>Wins</h2>
             {mine.wins.length ? (
-              <ul className="me-list">{mine.wins.map((w) => <li key={`${w.id}-${w.rank}`}><Link href={`/b/${w.id}`}>{w.title}</Link><span className="won">{RANK[w.rank]} · {usd(w.amount)} USDC</span><Link className="share-win" href={`/win/${w.id}/${address}`}>Share</Link></li>)}</ul>
+              <ul className="me-list">{mine.wins.map((w) => <li key={`${w.id}-${w.rank}`}><Link href={`/b/${w.id}`}>{w.title}</Link>{payTx.get(w.id)
+                ? <a className="won" href={expert("tx", payTx.get(w.id)!)} target="_blank" rel="noreferrer" title="Open the payment on stellar.expert">{RANK[w.rank]} · {usd(w.amount)} USDC ↗</a>
+                : <span className="won">{RANK[w.rank]} · {usd(w.amount)} USDC</span>}<Link className="share-win" href={`/win/${w.id}/${address}`}>Share</Link></li>)}</ul>
             ) : <p className="muted">No wins yet.</p>}
           </section>
           <section className="block">
@@ -82,6 +86,11 @@ export default async function Profile({ params }: { params: Promise<{ address: s
             </section>
           )}
         </div>
+        <section className="block profile-transfers">
+          <h2>Transfers</h2>
+          <p className="muted small">Every payment this account sent or received, read from the Stellar network. Each one opens on stellar.expert.</p>
+          <Transfers address={address} />
+        </section>
       </main>
     </>
   );
