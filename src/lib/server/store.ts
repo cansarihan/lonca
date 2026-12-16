@@ -89,6 +89,9 @@ export type ForumThread = {
 export type GrantApplication = {
   id: string; program: string; applicant: string; project: string; plan: string; link: string;
   at: number; status: "received" | "shortlisted" | "approved" | "declined";
+  /** Milestone payments a reviewer sent, each checked on Horizon before it was recorded. */
+  paid?: { milestone: number; amount: number; tx: string; by: string; at: number }[];
+  reviewedBy?: string;
 };
 
 export type SquareTaskKind = "follow" | "join" | "try" | "feedback";
@@ -233,6 +236,19 @@ export const store = {
       db.grants ??= {};
       check(Object.values(db.grants));
       db.grants[a.id] = a;
+      await save(db);
+      return a;
+    });
+    squareQueue = run.catch(() => {});
+    return run;
+  },
+  /** Change one application in a queued step; `fn` may throw to refuse. */
+  async updateGrant(id: string, fn: (a: GrantApplication) => void) {
+    const run = squareQueue.then(async () => {
+      const db = await load();
+      const a = db.grants?.[id];
+      if (!a) throw new Error("No such application.");
+      fn(a);
       await save(db);
       return a;
     });

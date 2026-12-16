@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, useWallet } from "./wallet";
 import { GRANTS, MILESTONES } from "@/lib/grants";
 
-type Application = { id: string; program: string; project: string; at: number; status: "received" | "shortlisted" | "approved" | "declined" };
+type Application = { id: string; program: string; project: string; at: number; status: "received" | "shortlisted" | "approved" | "declined"; paid?: { milestone: number; amount: number; tx: string }[] };
 const STATUS = { received: "Received", shortlisted: "Shortlisted", approved: "Approved", declined: "Declined" };
 
 export function Grants() {
@@ -131,7 +131,7 @@ export function Grants() {
           {mine.length > 0 && (
             <div className="grant-mine">
               <h3>Your applications</h3>
-              <ul>{mine.map((a) => <li key={a.id}><span>{a.project}<small> · {GRANTS.find((p) => p.slug === a.program)?.title}</small></span><b className={`gstat gstat-${a.status}`}>{STATUS[a.status]}</b></li>)}</ul>
+              <ul>{mine.map((a) => <li key={a.id}><span>{a.project}<small> · {GRANTS.find((p) => p.slug === a.program)?.title}</small></span><b className={`gstat gstat-${a.status}`}>{STATUS[a.status]}</b>{(a.paid ?? []).map((p) => <a key={p.tx} className="grant-paid" href={`https://stellar.expert/explorer/testnet/tx/${p.tx}`} target="_blank" rel="noreferrer">Milestone {p.milestone + 1}: {p.amount} USDC ↗</a>)}</li>)}</ul>
             </div>
           )}
         </div>
