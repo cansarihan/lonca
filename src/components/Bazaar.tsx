@@ -29,11 +29,29 @@ export function socialOf(url: string): { label: string; host: string } {
  * for a day with points earned by backing others; it costs no money. Empty stalls stay visible
  * as ghosts, so it's clear the space is open.
  */
+/** Leans a stall a few degrees toward the pointer; flat again when it leaves. */
+function tilt(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+  e.currentTarget.style.setProperty("--ry", `${(x * 10).toFixed(2)}deg`);
+  e.currentTarget.style.setProperty("--rx", `${(-y * 8).toFixed(2)}deg`);
+}
+function untilt(e: React.PointerEvent<HTMLElement>) {
+  e.currentTarget.style.removeProperty("--ry");
+  e.currentTarget.style.removeProperty("--rx");
+}
+
+/**
+ * The top of the Forum: a small market with a fixed number of stalls. Builders rent a stall
+ * for a day with points earned by backing others; it costs no money. Empty stalls stay visible
+ * as ghosts, so it's clear the space is open.
+ */
 export function Bazaar({ stalls, count, cost, faces, onOpen, onRent }: {
   stalls: Stall[]; count: number; cost: number; faces: Faces; onOpen: (id: string) => void; onRent: () => void;
 }) {
   const slots: (Stall | null)[] = Array.from({ length: count }, (_, i) => stalls[i] ?? null);
-  // The busiest stall stands in the middle.
+  // The longest-rented stall stands in the middle, raised.
   const order = count === 3 ? [slots[1], slots[0], slots[2]] : slots;
   return (
     <section className="bazaar" aria-labelledby="bz-title">
@@ -46,44 +64,43 @@ export function Bazaar({ stalls, count, cost, faces, onOpen, onRent }: {
         </div>
       </div>
       <div className="bz-scene" aria-label={`${stalls.length} of ${count} stalls taken`}>
-        <div className="bz-floor" aria-hidden />
         <div className="bz-row">
           {order.map((s, i) => {
-            const pos = count === 3 ? ["left", "mid", "right"][i] : "mid";
+            const pos = count === 3 ? ["side", "mid", "side"][i] : "mid";
             if (!s) {
               return (
-                <button type="button" key={`free-${i}`} className={`stall stall-${pos} stall-free`} onClick={onRent}>
-                  <span className="stall-awning" aria-hidden />
-                  <span className="stall-board">
-                    <span className="ghost ghost-art" aria-hidden />
+                <button type="button" key={`free-${i}`} className={`stall stall-${pos} stall-free`} onClick={onRent} onPointerMove={tilt} onPointerLeave={untilt}>
+                  <span className="stall-awning"><span className="ghost ghost-art" aria-hidden /></span>
+                  <span className="stall-body">
                     <span className="ghost ghost-line w70" aria-hidden />
                     <span className="ghost ghost-line w90" aria-hidden />
-                    <span className="stall-free-cta">This stall is free<small>{cost} points rents it for a day</small></span>
+                    <span className="ghost ghost-line w60" aria-hidden />
+                    <span className="stall-free-cta"><b>+</b> This stall is free<small>{cost} points rents it for a day</small></span>
                   </span>
-                  <span className="stall-counter" aria-hidden />
                 </button>
               );
             }
             return (
-              <button type="button" key={s.id} className={`stall stall-${pos} dal-${SLUG[s.kind]}`} onClick={() => onOpen(s.id)}>
-                <span className="stall-awning" aria-hidden />
-                <span className="stall-board">
-                  <span className="stall-top"><span className="stall-tag">{BRANCH[s.kind]}</span>{s.featuredUntil && <span className="stall-time">{left(s.featuredUntil)}</span>}</span>
-                  <span className="stall-art" aria-hidden><BranchArt kind={s.kind} size={64} /></span>
+              <button type="button" key={s.id} className={`stall stall-${pos} dal-${SLUG[s.kind]}`} onClick={() => onOpen(s.id)} onPointerMove={tilt} onPointerLeave={untilt}>
+                <span className="stall-awning">
+                  <span className="stall-pills"><span className="stall-tag">{BRANCH[s.kind]}</span>{s.featuredUntil && <span className="stall-time">{left(s.featuredUntil)}</span>}</span>
+                  <span className="stall-art" aria-hidden><BranchArt kind={s.kind} size={74} /></span>
+                </span>
+                <span className="stall-body">
                   <span className="stall-name">{s.name}</span>
                   <span className="stall-blurb">{s.blurb}</span>
+                  {s.links.length > 0 && <span className="stall-socials">{s.links.slice(0, 3).map((l) => <span key={l}>{socialOf(l).label}</span>)}</span>}
                   <span className="stall-foot">
-                    <span className="stall-backers">{s.backers.slice(0, 3).map((a) => <Identicon key={a} address={a} size={20} src={faces[a]?.avatar} />)}</span>
-                    {s.backers.length} {s.backers.length === 1 ? "backer" : "backers"}
-                    {s.links.length > 0 && <span className="stall-socials">{s.links.slice(0, 3).map((l) => socialOf(l).label).join(" · ")}</span>}
+                    <span className="stall-backers">{s.backers.slice(0, 3).map((a) => <Identicon key={a} address={a} size={22} src={faces[a]?.avatar} />)}</span>
+                    <span>{s.backers.length} {s.backers.length === 1 ? "backer" : "backers"}</span>
+                    <span className="stall-open">Visit</span>
                   </span>
                 </span>
-                <span className="stall-counter" aria-hidden />
               </button>
             );
           })}
         </div>
-        <img src="/mascot/still.png" alt="" className="bz-mascot" width={70} height={100} aria-hidden />
+        <div className="bz-floor" aria-hidden />
       </div>
     </section>
   );
