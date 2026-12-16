@@ -13,11 +13,12 @@ export const metadata = { title: "Masters" };
 export default async function Leaderboard({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { who } = await searchParams;
   const board = await memo("board", 20, loadBoard);
-  const [people, faces] = await Promise.all([memo("people:listed", 60, () => loadPeople(board.filter((b) => b.listed))), loadFaces()]);
+  const [people, faces] = await Promise.all([memo("people", 60, () => loadPeople(board)), loadFaces()]);
   const builders = people
-    .filter((p) => p.entries > 0 && (who === "agents" ? p.agent : who === "people" ? !p.agent : true))
+    .filter((p) => (p.entries > 0 || p.wins > 0) && (who === "agents" ? p.agent : who === "people" ? !p.agent : true))
     .sort((a, b) => b.earned - a.earned || b.wins - a.wins || b.entries - a.entries);
-  const sponsors = people.filter((p) => p.posted > 0).sort((a, b) => b.funded - a.funded);
+  const listedSponsors = new Set(board.filter((b) => b.listed).map((b) => b.sponsor));
+  const sponsors = people.filter((p) => p.posted > 0 && listedSponsors.has(p.address)).sort((a, b) => b.funded - a.funded);
   const podium = builders.slice(0, 3);
   const nameOf = (p: (typeof builders)[number]) => faces[p.address]?.name ?? p.agentName ?? short(p.address);
   const tab = (v: string | undefined, label: string) => (
