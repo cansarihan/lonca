@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 type Tab = { id: string; label: string; count?: number; body: ReactNode };
 
 /** The bounty page's main column as tabs. The hash (#entries, #questions…) opens a tab directly. */
-export function DetailTabs({ tabs }: { tabs: Tab[] }) {
+export function DetailTabs({ tabs, label = "Bounty sections" }: { tabs: Tab[]; label?: string }) {
   const [active, setActive] = useState(tabs[0].id);
   useEffect(() => {
     const pick = () => { const h = location.hash.slice(1); if (tabs.some((t) => t.id === h)) setActive(h); };
@@ -15,7 +15,7 @@ export function DetailTabs({ tabs }: { tabs: Tab[] }) {
   const go = (id: string) => { setActive(id); history.replaceState(null, "", `#${id}`); };
   return (
     <div className="dtabs">
-      <div className="dtabs-bar" role="tablist" aria-label="Bounty sections">
+      <div className="dtabs-bar" role="tablist" aria-label={label}>
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={active === t.id} aria-controls={`panel-${t.id}`} onClick={() => go(t.id)}>
             {t.label}{t.count !== undefined && <span className="dtabs-count">{t.count}</span>}
