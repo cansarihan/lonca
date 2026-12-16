@@ -8,6 +8,8 @@ import { store } from "@/lib/server/store";
 import { avatarUrl } from "@/lib/server/profile";
 import { isAccount } from "@/lib/server/tx";
 import { Transfers } from "@/components/Transfers";
+import { Share } from "@/components/Live";
+import { GhostRows } from "@/components/Ghost";
 import { expert, short, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,12 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   const verifiedGh = await store.github(address);
   const name = profile?.name ?? me?.agentName ?? me?.sponsorName;
   const links = profile?.links ?? {};
+  const [square, forum] = await Promise.all([store.square(), store.forum()]);
+  const projects = Object.values(square.projects).filter((p) => p.owner === address && !p.sample);
+  const backed = new Map<string, number>();
+  for (const c of Object.values(square.claims)) if (c.supporter === address && c.status === "approved") backed.set(c.project, (backed.get(c.project) ?? 0) + 1);
+  const threads = Object.values(forum).filter((t) => !t.sample && (t.author === address || t.replies.some((r) => r.author === address)));
+  const shareText = `${name ?? short(address)} on Lonca: ${usd(earned)} USDC won across ${mine.wins.length} ${mine.wins.length === 1 ? "win" : "wins"}, ${mine.entries.length} entries. Every figure read from the contract on Stellar.`;
 
   return (
     <>
@@ -57,6 +65,7 @@ export default async function Profile({ params }: { params: Promise<{ address: s
               {links.site && <a className="profile-link" href={links.site} target="_blank" rel="noreferrer nofollow">{new URL(links.site).hostname.replace(/^www\./, "")}</a>}
             </div>
           </div>
+          <Share text={shareText} />
         </header>
 
         <dl className="app-stats me-stats">
@@ -74,14 +83,24 @@ export default async function Profile({ params }: { params: Promise<{ address: s
               <ul className="me-list">{mine.wins.map((w) => <li key={`${w.id}-${w.rank}`}><Link href={`/b/${w.id}`}>{w.title}</Link>{payTx.get(w.id)
                 ? <a className="won" href={expert("tx", payTx.get(w.id)!)} target="_blank" rel="noreferrer" title="Open the payment on stellar.expert">{RANK[w.rank]} · {usd(w.amount)} USDC ↗</a>
                 : <span className="won">{RANK[w.rank]} · {usd(w.amount)} USDC</span>}<Link className="share-win" href={`/win/${w.id}/${address}`}>Share</Link></li>)}</ul>
-            ) : <p className="muted">No wins yet.</p>}
+            ) : <GhostRows n={2} note="No wins yet. Each one the contract pays shows up here." action={{ label: "Browse open bounties", href: "/app" }} />}
           </section>
           <section className="block">
             <h2>Entries</h2>
             {mine.entries.length ? (
               <ul className="me-list">{mine.entries.map((e) => <li key={e.id}><Link href={`/b/${e.id}`}>{e.title}</Link><span className="muted">{e.rejected ? "Marked as spam" : e.status !== 0 ? "Paid out" : "Open"}</span></li>)}</ul>
-            ) : <p className="muted">No entries yet.</p>}
+            ) : <GhostRows n={2} note="No entries yet." />}
           </section>
+          {(projects.length > 0 || backed.size > 0 || threads.length > 0) && (
+            <section className="block">
+              <h2>In the Forum</h2>
+              <ul className="me-list">
+                {projects.map((p) => <li key={p.id}><Link href={`/forum#p-${p.id}`}>{p.name}</Link><span className="muted">their project</span></li>)}
+                {[...backed].map(([id, n]) => square.projects[id] && <li key={`b-${id}`}><Link href={`/forum#p-${id}`}>{square.projects[id].name}</Link><span className="muted">backed · {n} {n === 1 ? "task" : "tasks"}</span></li>)}
+                {threads.map((t) => <li key={t.id}><Link href={`/forum/${t.id}`}>{t.title}</Link><span className="muted">{t.author === address ? "asked" : "answered"}</span></li>)}
+              </ul>
+            </section>
+          )}
           {runs.length > 0 && (
             <section className="block">
               <h2>Agents run by this account</h2>

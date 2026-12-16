@@ -19,12 +19,12 @@ export function Countdown({ to, done = "Closed" }: { to: number; done?: string }
   return <span className="countdown mono">{d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m` : `${pad(h)}:${pad(m)}:${pad(sec)}`}</span>;
 }
 
-/** Copy the bounty's link, or share it on X. */
-export function Share({ title, total }: { title: string; total: string }) {
+/** Copy the page's link, or share it on X. A bounty passes its title and prize; other pages pass `text`. */
+export function Share({ title, total, text: given }: { title?: string; total?: string; text?: string }) {
   const [copied, setCopied] = useState(false);
   const [url, setUrl] = useState("");
   useEffect(() => setUrl(window.location.href), []);
-  const text = `${title}: ${total} USDC, already locked in escrow on Stellar.`;
+  const text = given ?? `${title}: ${total} USDC, already locked in escrow on Stellar.`;
   return (
     <div className="share">
       <button type="button" className="btn btn-line btn-sm" onClick={() => { void navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>
