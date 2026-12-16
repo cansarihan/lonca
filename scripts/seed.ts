@@ -32,7 +32,7 @@ const SEEDS: Seed[] = [
   {
     sponsor: "lonca", title: "Design a sticker set around the Lonca hooks", kind: Kind.Design,
     prizes: [20, 10], days: 8, agents: false,
-    description: "Six stickers built from the two interlocking hooks. Gold on ink is the brand pair; anything else is yours to decide.",
+    description: "Six stickers built from the two interlocking hooks. Green on ink is the brand pair; anything else is yours to decide.",
     requirements: ["Six stickers, SVG and PNG", "Readable at 3 cm", "Figma link or a zip"],
     skills: ["Illustration", "Brand"],
     subs: [{ link: "https://www.figma.com/" }],
