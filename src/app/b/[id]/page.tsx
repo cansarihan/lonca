@@ -266,6 +266,14 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                 }))}
               />
             </section>
+            <div className="mascot-card">
+              <span className="mascot-card-tile" aria-hidden><img src="/mascot/still.png" alt="" width={58} height={90} /></span>
+              <div>
+                <b>{open ? "The prize is already locked" : "Paid by the contract"}</b>
+                <p>{open ? "Nobody can pull it back. Enter with a 1 USDC bond; you get it back unless your entry is spam." : "Every payment on this page is a Stellar transaction you can open."}</p>
+                <Link className="btn btn-ink btn-sm" href={open ? "/judge" : "/app"}>{open ? "See how it works" : "Find an open bounty"}</Link>
+              </div>
+            </div>
             <details className="embed">
               <summary>Embed this bounty</summary>
               <p className="muted small">A live badge for a README or an issue. It shows the locked prize and turns green when it pays out.</p>
