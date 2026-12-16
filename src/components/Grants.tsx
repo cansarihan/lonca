@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, useWallet } from "./wallet";
 import { GRANTS, MILESTONES } from "@/lib/grants";
 
@@ -18,6 +18,17 @@ export function Grants() {
   const n = GRANTS.length;
   const g = GRANTS[active];
   const go = (i: number) => setActive((i + n) % n);
+  // Drag: the cards follow the pointer, and a release past a third of a card moves to the next one.
+  const [drag, setDrag] = useState(0);
+  const start = useRef<{ x: number; id: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  const STEP = 296;
+  /** Where card i sits relative to the active one, wrapping so both sides are always filled. */
+  const slot = (i: number) => {
+    let d = (i - active + n) % n;
+    if (d > n / 2) d -= n;
+    return d;
+  };
 
   useEffect(() => {
     if (!w.address) return setMine([]);
@@ -50,12 +61,34 @@ export function Grants() {
       <div className="grants-glow" aria-hidden>
         {GRANTS.map((p, i) => <img key={p.slug} src={p.image} alt="" className={i === active ? "on" : undefined} />)}
       </div>
-      <section className="carousel" aria-label="Grant programs" aria-roledescription="carousel"
-        onKeyDown={(e) => { if (e.key === "ArrowRight") go(active + 1); if (e.key === "ArrowLeft") go(active - 1); }}>
-        <div className="carousel-track" style={{ transform: `translateX(${-(active * 296 + 140)}px)` }}>
-          {GRANTS.map((p, i) => (
-            <article key={p.slug} className={`gcard${i === active ? " is-active" : i < active ? " is-left" : " is-right"}${Math.abs(i - active) > 1 ? " is-far" : ""}`}
-              aria-hidden={i !== active} style={{ background: p.tint, ["--tint" as string]: p.tint }}>
+      <section className={`carousel${start.current?.moved ? " is-dragging" : ""}`} aria-label="Grant programs" aria-roledescription="carousel" tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "ArrowRight") go(active + 1); if (e.key === "ArrowLeft") go(active - 1); }}
+        onPointerDown={(e) => { if (e.button !== 0) return; start.current = { x: e.clientX, id: e.pointerId, moved: false }; }}
+        onPointerMove={(e) => {
+          const st = start.current;
+          if (!st || st.id !== e.pointerId) return;
+          const dx = e.clientX - st.x;
+          if (!st.moved && Math.abs(dx) > 6) { st.moved = true; e.currentTarget.setPointerCapture(e.pointerId); }
+          if (st.moved) setDrag(Math.max(-STEP * 1.5, Math.min(STEP * 1.5, dx)));
+        }}
+        onPointerUp={() => {
+          const st = start.current;
+          start.current = null;
+          dragged.current = Boolean(st?.moved);
+          if (!st?.moved) return setDrag(0);
+          const steps = Math.round(-drag / STEP) || (Math.abs(drag) > STEP / 3 ? -Math.sign(drag) : 0);
+          setDrag(0);
+          if (steps) go(active + steps);
+        }}
+        onPointerCancel={() => { start.current = null; setDrag(0); }}
+        onClickCapture={(e) => { if (dragged.current) { e.stopPropagation(); dragged.current = false; } }}>
+        <div className="carousel-track">
+          {GRANTS.map((p, i) => {
+            const d = slot(i);
+            return (
+            <article key={p.slug} className={`gcard${d === 0 ? " is-active" : d < 0 ? " is-left" : " is-right"}${Math.abs(d) > 1 ? " is-far" : ""}`}
+              aria-hidden={i !== active}
+              style={{ background: p.tint, ["--tint" as string]: p.tint, ["--x" as string]: `${d * STEP + drag}px`, zIndex: 10 - Math.abs(d) }}>
               <img src={p.image} alt={p.alt} />
               <div className="gcard-glass">
                 <div className="gcard-top"><h2>{p.title}</h2><span className="gcard-max">{p.max}</span></div>
@@ -67,7 +100,8 @@ export function Grants() {
                 </button>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
       <div className="carousel-nav">
