@@ -30,7 +30,7 @@ export function GuildGreeting({ open }: { open: number }) {
   return (
     <div>
       <p className="hello">
-        {w.address ? <>Hi {w.profile?.name ?? "there"}, your place in the guild: <b>{rankOf(mine?.wins.length ?? 0)}</b></> : <>Every prize here is sealed in escrow before anyone starts.</>}
+        {w.address ? <>Hi {w.profile?.name ?? "there"}, your place in the guild: <b>{rankOf(mine?.wins.length ?? 0)}</b>{!w.profile?.name && <> · <Link href="/welcome" className="inline-link">Finish setting up</Link></>}</> : <>Every prize here is sealed in escrow before anyone starts.</>}
       </p>
       <h1>{open === 1 ? "One bounty is" : `${open} bounties are`} waiting in the guild today.</h1>
     </div>

@@ -305,7 +305,7 @@ function ForYou({ address }: { address: string }) {
 }
 
 /** GitHub check for the faucet: a public gist with this address. One GitHub account, one Lonca address. */
-function VerifyGitHub({ address }: { address: string }) {
+export function VerifyGitHub({ address }: { address: string }) {
   const [login, setLogin] = useState<string | null | undefined>(undefined);
   const [gist, setGist] = useState("");
   const [busy, setBusy] = useState(false);
