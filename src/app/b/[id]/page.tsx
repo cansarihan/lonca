@@ -198,6 +198,20 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                   <li key={i}><span>{placeName(i, isBug)}{isBug ? "" : " place"}</span><b>{d.quote ? `${usd(d.quote.local[i])} ${d.quote.currency} · ` : ""}{usd(p)} USDC</b></li>
                 ))}
               </ol>
+              {history.some((e) => e.kind === "paid") && (
+                <div className="payouts">
+                  <h3>Paid out</h3>
+                  <ul>
+                    {history.filter((e) => e.kind === "paid").map((e) => (
+                      <li key={`${e.tx}${e.who}`}>
+                        <Link href={`/u/${e.who}`}>{(e.who && faces[e.who]?.name) ?? short(e.who ?? "")}</Link>
+                        {e.rank !== undefined && <span className="muted">{winName(e.rank, isBug)}</span>}
+                        <a href={expert("tx", e.tx)} target="_blank" rel="noreferrer" title="Open the payment on stellar.expert">{usd(e.amount ?? 0)} USDC ↗</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <dl className="facts">
                 <div><dt><LockIcon /> In escrow now</dt><dd>
                   <a className="inline-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer" title="Read live from the USDC contract">
