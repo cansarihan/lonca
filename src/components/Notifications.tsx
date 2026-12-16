@@ -91,7 +91,7 @@ export function NotificationsPage() {
           <button type="button" role="tab" aria-selected={tab === "unread"} onClick={() => setTab("unread")}>Unread ({unread})</button>
         </div>
         {notes === null ? <p className="muted">Loading…</p> : list.length === 0 ? (
-          <div className="notes-empty"><img src="/mascot/still.png" alt="" width={44} height={62} /><p>{tab === "unread" ? "No unread notifications." : "Nothing yet. Enter a bounty or post one and updates land here."}</p></div>
+          <div className="notes-empty"><img src="/mascot/still.png" alt="" width={44} height={62} /><p>{tab === "unread" ? "No unread notifications." : "Nothing yet. Enter a bounty or post one and updates land here."}</p>{tab !== "unread" && <Link href="/app" className="btn btn-gold btn-sm">Browse bounties</Link>}</div>
         ) : (
           <ul className="note-list">
             {list.map((n) => (

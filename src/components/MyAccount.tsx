@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { GhostRows } from "./Ghost";
 import { useWallet, ApprovalNeeded } from "./wallet";
 import { SharedControl } from "./SharedControl";
 import { MyAgents } from "./MyAgents";
@@ -53,7 +54,7 @@ export function MyAccount() {
                   <li key={`${x.id}-${x.rank}`}><Link href={`/b/${x.id}`}>{x.title}</Link><span className="won">{RANK[x.rank]} · {fmt(x.amount, 3)} USDC</span><Link className="share-win" href={`/win/${x.id}/${w.address}`}>Share</Link></li>
                 ))}
               </ul>
-            ) : <p className="muted">No wins yet. Every one you get is recorded by the contract against this address.</p>}
+            ) : <GhostRows n={2} note="No wins yet. Every one you get is recorded by the contract against this address." />}
           </section>
 
           <section className="block" id="entries">
@@ -67,7 +68,7 @@ export function MyAccount() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="muted">You haven&apos;t entered anything yet. <Link href="/app" className="inline-link">Find a bounty</Link>.</p>}
+            ) : <GhostRows n={2} note="You haven't entered anything yet." action={{ label: "Find your first bounty", href: "/app" }} />}
           </section>
 
           <section className="block" id="posted">

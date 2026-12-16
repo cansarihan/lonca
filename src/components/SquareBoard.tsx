@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, useWallet } from "./wallet";
 import { Identicon } from "./bits";
+import { GhostRows } from "./Ghost";
 import { Bazaar, socialOf } from "./Bazaar";
 import { ForumBoard } from "./Forum";
 
@@ -79,6 +80,8 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
   const me = view.me;
   const nameOf = (a: string) => faces[a]?.name ?? short(a);
   const openProject = (id: string) => { setTab("projects"); setOpen(id); setTimeout(() => document.getElementById(`p-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+  // A link like /forum#p-kumbara (from a profile) opens that project.
+  useEffect(() => { const m = /^#p-(.+)$/.exec(window.location.hash); if (m) openProject(decodeURIComponent(m[1])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const rent = () => {
     if (!w.address) return w.openSignIn();
     if (mine.length) return document.getElementById("sq-mine")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -216,27 +219,12 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
               ))}
             </ul>
           )}
-          {list.length < 4 && <GhostRows n={4 - list.length} big note={list.length ? "Room for more projects. Share yours and it lands here." : "No projects here yet. Share yours and it lands here."} />}
+          {list.length < 4 && <GhostRows n={4 - list.length} big note={list.length ? "Room for more projects. Share yours and it lands here." : "No projects here yet. Share yours and it lands here."} action={{ label: "Share your project", onClick: () => (w.address ? setSharing(true) : w.openSignIn()) }} />}
         </section>
         )}
       </main>
     </div>
     </>
-  );
-}
-
-/** Placeholder rows for empty space: clearly empty, shaped like what will fill it. */
-export function GhostRows({ n, note, big = false }: { n: number; note?: string; big?: boolean }) {
-  return (
-    <div className={`ghost-rows${big ? " big" : ""}`}>
-      {Array.from({ length: n }, (_, i) => (
-        <div key={i} className="ghost-row" aria-hidden>
-          <span className="ghost ghost-dot" />
-          <span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span>
-        </div>
-      ))}
-      {note && <p className="ghost-note">{note}</p>}
-    </div>
   );
 }
 

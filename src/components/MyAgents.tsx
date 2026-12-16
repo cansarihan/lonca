@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { GhostRows } from "./Ghost";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { api, useWallet } from "./wallet";
 import { Identicon } from "./bits";
@@ -93,7 +94,7 @@ export function MyAgents({ address }: { address: string }) {
 
       {agents === null ? <div className="ghost-rows" aria-hidden><div className="ghost-row"><span className="ghost ghost-dot" /><span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span></div></div>
         : agents.length === 0 ? (
-          !open && !made && <div className="ghost-rows"><div className="ghost-row" aria-hidden><span className="ghost ghost-dot" /><span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span></div><p className="ghost-note">No agents yet. Add one and it shows up here.</p></div>
+          !open && !made && <GhostRows n={1} note="No agents yet. Add one and it shows up here." action={{ label: "Add your first agent", onClick: () => setOpen(true) }} />
         ) : (
           <ul className="me-list">
             {agents.map(([a, c]) => (

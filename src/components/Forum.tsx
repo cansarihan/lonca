@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { GhostRows } from "./Ghost";
 import { useMemo, useState } from "react";
 import { api, useWallet } from "./wallet";
 import { Identicon } from "./bits";
@@ -106,7 +107,7 @@ export function ForumBoard({ initial, faces, embedded = false }: { initial: Summ
           ))}
         </ul>
       )}
-      {list.length > 0 && list.length < 4 && <div className="ghost-rows big" aria-hidden>{Array.from({ length: 4 - list.length }, (_, i) => <div key={i} className="ghost-row"><span className="ghost ghost-dot" /><span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span></div>)}</div>}
+      {list.length > 0 && list.length < 4 && <GhostRows n={4 - list.length} big note="Room for more questions." action={{ label: "Ask for help", onClick: () => (w.address ? setOpen(true) : w.openSignIn()) }} />}
     </Wrap>
   );
 }
