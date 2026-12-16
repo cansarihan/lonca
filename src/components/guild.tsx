@@ -41,11 +41,14 @@ export function Seal({ amount, unit = "USDC", tilt = 0, dim = false, size = 88 }
 const TILT = [-7, 4, -3, 6, -5, 2, -6, 5, -2, 7, -4];
 
 /** One work order: seal, sponsor, title, branch chip, entries, and the days left. */
-export function OrderRow({ b, i, local }: { b: Entry; i: number; local: { rate: number; cur: string } | null }) {
+/** An order on the board. `start` (when it was posted, from the contract's event) drives the time bar. */
+export function OrderRow({ b, i, local, start }: { b: Entry; i: number; local: { rate: number; cur: string } | null; start?: number }) {
   const now = Date.now() / 1000;
   const open = b.status === Status.Open;
   const ended = b.deadline < now;
   const days = Math.max(0, Math.ceil((b.deadline - now) / 86_400));
+  // How much of the entry window has gone, 0 to 1; shown only while entries are open.
+  const spent = open && !ended && start && b.deadline > start ? Math.min(1, Math.max(0, (now - start) / (b.deadline - start))) : null;
   const amount = local ? fiat(b.total * local.rate, local.cur).replace(/\s?[A-Z]{3}$/, "") : usd(b.total);
   return (
     <li>
@@ -69,6 +72,7 @@ export function OrderRow({ b, i, local }: { b: Entry; i: number; local: { rate: 
           ) : (
             <><b className={days <= 2 ? "due-hot" : undefined}>{days} {days === 1 ? "day" : "days"}</b><small>left</small></>
           )}
+          {spent !== null && <span className={`order-time${spent > 0.8 ? " hot" : ""}`} title={`${Math.round(spent * 100)}% of the entry window has passed`}><i style={{ width: `${Math.max(4, spent * 100)}%` }} /></span>}
         </span>
       </Link>
     </li>

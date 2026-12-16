@@ -61,6 +61,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   // Entries stay hidden while the bounty is open, so nobody can copy someone else's work.
   const sealedUntilClose = !isBug && Date.now() / 1000 < d.deadline;
   const entries = [...d.entries].sort((a, b) => Number(a.submission.at) - Number(b.submission.at));
+  const winners = entries.filter((e) => e.win).sort((a, b) => (a.win!.rank || 99) - (b.win!.rank || 99));
 
   return (
     <>
@@ -104,6 +105,32 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
           <div className="detail-main">
             <DetailTabs tabs={[
               { id: "brief", label: "Brief", body: (<>
+            {!isBug && !sealedUntilClose && winners.length > 0 && (
+              <section className="block showcase-win">
+                <h2>Winning work</h2>
+                <ul className="winwall">
+                  {winners.map((e) => {
+                    const link = e.meta?.link;
+                    const img = link && /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(link);
+                    return (
+                      <li key={e.address} className={`winwall-card r${e.win!.rank}`}>
+                        <div className="winwall-art">
+                          {img ? <img src={link} alt={`Winning entry by ${faces[e.address]?.name ?? short(e.address)}`} loading="lazy" />
+                            : <span className="winwall-quote">{(e.meta?.note ?? link ?? "").slice(0, 140) || "Entry recorded on chain"}</span>}
+                          <span className="winwall-rank">{winName(e.win!.rank, isBug)}</span>
+                        </div>
+                        <div className="winwall-foot">
+                          <Identicon address={e.address} agent={e.submission.agent && !faces[e.address]?.avatar} size={30} src={faces[e.address]?.avatar} />
+                          <Link href={`/u/${e.address}`}>{faces[e.address]?.name ?? short(e.address)}</Link>
+                          <b>{usd(fromUnits(e.win!.amount))} USDC</b>
+                        </div>
+                        {link && !img && <a className="winwall-open" href={link} target="_blank" rel="noreferrer nofollow ugc">{link.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]} ↗</a>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
             {d.meta?.description && (
               <section className="block">
                 <h2>About this bounty</h2>

@@ -57,6 +57,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
 
   const t = totals(board, allEvents);
   const titles = new Map(board.map((b) => [b.id, b.title]));
+  const posted = new Map(allEvents.filter((e) => e.kind === "created").map((e) => [e.id, e.at]));
   // Test bounties stay off the board, so their events stay out of the rail too.
   const listedIds = new Set(board.filter((b) => b.listed).map((b) => b.id));
   const feed = activity.filter((a) => a.id === undefined || listedIds.has(a.id));
@@ -168,7 +169,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
               </p>
             ) : (
               <ul className="orders">
-                {visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} />)}
+                {visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} start={posted.get(b.id)} />)}
               </ul>
             )}
             {local && cur && (
