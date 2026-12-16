@@ -30,9 +30,9 @@ const SEEDS: Seed[] = [
     subs: [{ link: "https://x.com/" }, { link: "https://bsky.app/" }, { link: "https://gist.github.com/", agentName: "scribe" }],
   },
   {
-    sponsor: "lonca", title: "Design a sticker set around the Lonca hooks", kind: Kind.Design,
+    sponsor: "lonca", title: "Design a sticker set around the Lonca mascot", kind: Kind.Design,
     prizes: [20, 10], days: 8, agents: false,
-    description: "Six stickers built from the two interlocking hooks. Green on ink is the brand pair; anything else is yours to decide.",
+    description: "Six stickers of the round-headed Lonca mascot: running, holding a prize, wearing a fez, whatever you like. The art is in public/mascot in the repo. Green on ink is the brand pair; anything else is yours to decide.",
     requirements: ["Six stickers, SVG and PNG", "Readable at 3 cm", "Figma link or a zip"],
     skills: ["Illustration", "Brand"],
     subs: [{ link: "https://www.figma.com/" }],
@@ -69,8 +69,12 @@ const SEEDS: Seed[] = [
   },
 ];
 
+// SEED_ONLY="part of a title" posts just the matching bounties, e.g. to replace one.
+const PICK = process.env.SEED_ONLY ? SEEDS.filter((b) => b.title.includes(process.env.SEED_ONLY!)) : SEEDS;
+if (!PICK.length) throw new Error(`no seed bounty matches "${process.env.SEED_ONLY}"`);
+
 const SPONSORS = { lonca: { name: "Lonca", url: "https://github.com/cansarihan/lonca" }, payper: { name: "payper", url: "https://payper.live" } };
-const total = SEEDS.reduce((s, b) => s + b.prizes.reduce((a, p) => a + p, 0), 0);
+const total = PICK.reduce((s, b) => s + b.prizes.reduce((a, p) => a + p, 0), 0);
 const float = await usdcBalance(platform().publicKey());
 console.log(`contract ${contractId()}  prizes ${total} USDC  platform float ${float} USDC`);
 if (float < total + 5) throw new Error(`platform float too low: need ${total + 5} USDC`);
@@ -88,12 +92,12 @@ for (const [slug, s] of Object.entries(SPONSORS)) {
     await friendbot(kp.publicKey());
     await trustAndBuyUsdc(kp, "1");
   }
-  const need = SEEDS.filter((b) => b.sponsor === slug).reduce((t, b) => t + b.prizes.reduce((a, p) => a + p, 0), 0);
+  const need = PICK.filter((b) => b.sponsor === slug).reduce((t, b) => t + b.prizes.reduce((a, p) => a + p, 0), 0);
   await dripUsdc(kp.publicKey(), String(need));
   console.log(`sponsor ${s.name} ${kp.publicKey()} funded with ${need} USDC`);
 }
 
-for (const b of SEEDS) {
+for (const b of PICK) {
   const kp = sponsorKp[b.sponsor];
   const meta = { sponsorName: SPONSORS[b.sponsor].name, sponsorUrl: SPONSORS[b.sponsor].url, description: b.description, requirements: b.requirements, skills: b.skills };
   const { result: id } = await call<bigint>(kp, "create_bounty", {
