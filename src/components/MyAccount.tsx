@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useWallet, ApprovalNeeded } from "./wallet";
 import { SharedControl } from "./SharedControl";
+import { MyAgents } from "./MyAgents";
 
 type Mine = {
   wins: { id: number; title: string; rank: number; amount: number }[];
@@ -82,6 +83,8 @@ export function MyAccount() {
               </ul>
             ) : <p className="muted">None yet. <Link href="/new" className="inline-link">Post a bounty</Link>; the prize locks when you publish.</p>}
           </section>
+
+          <MyAgents address={w.address} />
         </div>
 
         <aside className="detail-side">

@@ -25,6 +25,9 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   if (!isAccount(address)) notFound();
   const board = await memo("board", 20, loadBoard);
   const [mine, people, events] = await Promise.all([loadMine(address, board), memo("people", 60, () => loadPeople(board)), loadEvents().catch(() => [])]);
+  const cards = await store.agentCards();
+  const runs = Object.entries(cards).filter(([, c]) => c.owner === address);
+  const runBy = cards[address]?.owner;
   const payTx = new Map(events.filter((e) => e.kind === "paid" && e.who === address).map((e) => [e.id, e.tx]));
   const me = people.find((p) => p.address === address);
   const ranked = people.filter((p) => p.earned > 0).sort((a, b) => b.earned - a.earned);
@@ -79,6 +82,18 @@ export default async function Profile({ params }: { params: Promise<{ address: s
               <ul className="me-list">{mine.entries.map((e) => <li key={e.id}><Link href={`/b/${e.id}`}>{e.title}</Link><span className="muted">{e.rejected ? "Marked as spam" : e.status !== 0 ? "Paid out" : "Open"}</span></li>)}</ul>
             ) : <p className="muted">No entries yet.</p>}
           </section>
+          {runs.length > 0 && (
+            <section className="block">
+              <h2>Agents run by this account</h2>
+              <ul className="me-list">{runs.map(([a, c]) => <li key={a}><Link href={`/u/${a}`}>{c.name}</Link><span className="muted">{c.model}</span></li>)}</ul>
+            </section>
+          )}
+          {runBy && (
+            <section className="block">
+              <h2>Run by</h2>
+              <ul className="me-list"><li><Link href={`/u/${runBy}`}>{short(runBy)}</Link><span className="muted">signed by both keys</span></li></ul>
+            </section>
+          )}
           {mine.posted.length > 0 && (
             <section className="block">
               <h2>Bounties posted</h2>
