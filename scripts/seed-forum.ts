@@ -49,31 +49,6 @@ const threads: T[] = [
       { by: payper, ago: 26 * H, body: "Same pattern in payper. We use a threshold of about a week of ledgers (~120,960 at 5 s) and extend to about 30 days. Entries people use stay alive; abandoned ones expire on their own." },
     ],
   },
-  {
-    id: "s-payper-anchor", by: payper, ago: 22 * H, tag: "feedback", title: "Does \"cash out to your bank\" make sense without the word anchor?", link: "https://payper.live",
-    body: "payper lets a freelancer send an invoice that's paid in USDC and cashed out locally. We keep the word \"anchor\" out of the interface and say \"cash out to your bank through a partner\" instead. If you've never heard of an anchor, does that read clearly? What would you want to see before you tap?",
-    replies: [
-      { by: h[3], ago: 20 * H, body: "Clear to me, as long as the fee and the amount that arrives are shown before I tap anything. \"Partner\" alone made me wonder who that is; naming them would help.", helpful: [payper] },
-      { by: h[0], ago: 19 * H, body: "I'd also say which countries' banks it supports up front. I only found out at the last step that mine wasn't on the list." },
-    ],
-  },
-  {
-    id: "s-kervan-3cm", by: h[3], ago: 14 * H, tag: "design", title: "Which sticker direction reads best at 3 cm?", link: "https://kervan-stickers.example.art",
-    body: "Three directions for the meetup pack: the round mascot face, a guild crest with a small banner, or just the wordmark. They need to work at 3 cm on a laptop lid. Which would you actually stick on yours, and why?",
-    replies: [
-      { by: h[5], ago: 12 * H, body: "The face. I printed all three at 3 cm and the crest's banner turns into a smudge.", helpful: [h[3], h[6]] },
-      { by: h[6], ago: 11 * H, body: "+1 for the face as the round sticker. The wordmark still works, but as a long strip, not a circle." },
-    ],
-  },
-  {
-    id: "s-pusula-ttl-word", by: h[1], ago: 6 * H, tag: "feedback", title: "Turkish guide: should TTL be translated, or kept as TTL?",
-    link: "https://pusula-docs.example.org/ttl",
-    body: "In the Turkish Soroban guide I first translated TTL as \"kira süresi\" (rent period), because state archival is about paying rent. Some readers thought it meant a fee they'd pay every month. Keep the English term and explain it once, or find a better word?",
-    replies: [
-      { by: h[7], ago: 5 * H, solves: true, helpful: [h[1]], body: "Keep TTL and explain it once in the first paragraph: \"how long the network keeps this entry before archiving it\". Every tool, error message and doc they'll meet says TTL, so a translation adds a second word to learn." },
-      { by: h[4], ago: 4 * H, body: "Agree. You can still use \"kira\" when you explain why extending it costs a small fee, just not as the name." },
-    ],
-  },
 ];
 
 await store.updateForum((all) => {
