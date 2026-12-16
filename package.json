@@ -27,7 +27,9 @@
     "seed-event": "tsx scripts/seed-event.ts",
     "community-flow": "tsx scripts/community-flow.ts",
     "v3-flow": "tsx scripts/v3-flow.ts",
-    "tiers-flow": "tsx scripts/tiers-flow.ts"
+    "tiers-flow": "tsx scripts/tiers-flow.ts",
+    "seed-square": "tsx scripts/seed-square.ts",
+    "square-flow": "tsx scripts/square-flow.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
