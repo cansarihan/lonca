@@ -72,7 +72,26 @@ type Db = {
   events?: Record<string, LoncaEvent>;
   /** AI reviews, one per bounty on the current contract. */
   reviews?: Record<string, Review>;
+  /** The Square: shared projects, the support claimed on them, and points spent on the showcase. */
+  square?: SquareDb;
 };
+
+export type SquareTaskKind = "follow" | "join" | "try" | "feedback";
+export type SquareTask = { id: string; kind: SquareTaskKind; label: string; url?: string };
+export type SquareProject = {
+  id: string; owner: string; name: string; blurb: string; kind: number; links: string[];
+  tasks: SquareTask[]; createdAt: number; featuredUntil?: number; sample?: boolean;
+};
+export type SquareClaim = {
+  id: string; project: string; task: string; supporter: string; at: number;
+  status: "pending" | "approved" | "rejected"; note?: string;
+  /** Why a person must look at it: the two accounts back each other, or the task can't be checked by Lonca. */
+  hold?: "reciprocal" | "owner";
+  /** Unverifiable tasks (follow, join) approve themselves after this time unless the owner rejects them. */
+  autoAt?: number;
+};
+export type SquareSpend = { address: string; project: string; points: number; at: number };
+export type SquareDb = { projects: Record<string, SquareProject>; claims: Record<string, SquareClaim>; spends: SquareSpend[] };
 
 const FILE = path.join(process.cwd(), "data", "lonca.json");
 
@@ -93,6 +112,9 @@ async function save(db: Db) {
 
 const bKey = (contract: string, id: bigint | number) => `${contract}:${id}`;
 const sKey = (contract: string, id: bigint | number, who: string) => `${contract}:${id}:${who}`;
+
+/** Square writes run one after another in this process. */
+let squareQueue: Promise<unknown> = Promise.resolve();
 
 export const store = {
   async bounty(contract: string, id: bigint | number) {
@@ -186,6 +208,21 @@ export const store = {
     db.events ??= {};
     db.events[e.slug] = e;
     await save(db);
+  },
+  async square(): Promise<SquareDb> {
+    return (await load()).square ?? { projects: {}, claims: {}, spends: [] };
+  },
+  /** Read, change and save the Square in one step, so two writes don't overwrite each other's reads. */
+  async updateSquare<T>(change: (sq: SquareDb) => T): Promise<T> {
+    const run = squareQueue.then(async () => {
+      const db = await load();
+      db.square ??= { projects: {}, claims: {}, spends: [] };
+      const out = change(db.square);
+      await save(db);
+      return out;
+    });
+    squareQueue = run.catch(() => {});
+    return run;
   },
   async pending(id: string) {
     return (await load()).pending?.[id];
