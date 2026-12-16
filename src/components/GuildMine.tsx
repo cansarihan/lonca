@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { rankOf } from "@/lib/format";
 import { api, useWallet } from "./wallet";
 import { Mark } from "./Mark";
 
@@ -11,10 +12,6 @@ type Mine = {
 };
 
 /** Guild rank from what the contract paid you: apprentice, journeyman after a first win, master after five. */
-export function rankOf(wins: number) {
-  return wins >= 5 ? "Master" : wins >= 1 ? "Journeyman" : "Apprentice";
-}
-
 function useMine() {
   const { address } = useWallet();
   const [mine, setMine] = useState<Mine | null>(null);
