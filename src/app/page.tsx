@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { existsSync } from "node:fs";
-import path from "node:path";
+import { mascot } from "@/lib/server/mascot";
 import { Mark } from "@/components/Mark";
 import { Runners } from "@/components/Runners";
 import { LandingConnect } from "@/components/LandingConnect";
@@ -11,15 +10,6 @@ import { Status } from "@/lib/server/lonca";
 import { KIND_LABEL, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-/** Mascot frames, if they have been added to public/mascot; otherwise the mark runs. */
-function mascot() {
-  const has = (f: string) => existsSync(path.join(process.cwd(), "public", "mascot", f));
-  return {
-    still: has("still.png") ? "/mascot/still.png" : undefined,
-    run: ["run-1.png", "run-2.png", "run-3.png"].every(has) ? ["/mascot/run-1.png", "/mascot/run-2.png", "/mascot/run-3.png"] : undefined,
-  };
-}
 
 export default async function Landing() {
   const [board, allEvents] = await Promise.all([
