@@ -36,6 +36,14 @@ export type Action =
   | { kind: "withdraw"; to: string; amount: number; memo?: string }
   | { kind: "cosigners"; cosigners: string[]; threshold: number };
 
+/** What a confirmed transaction says in the corner toast, by action. */
+const DONE: Record<Action["kind"], string> = {
+  submit: "Entry recorded", award: "Winners paid", claim: "Split paid", reject: "Marked as spam", settle: "Prize settled",
+  domain: "Domain linked", dispute: "Appeal filed", unenter: "Entry withdrawn, bond back", extend: "Deadline moved",
+  withdraw: "USDC sent", cosigners: "Co-signers saved",
+};
+type Toast = { id: number; text: string; tx?: string };
+
 export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
   brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[]; sealKey?: string; buildersOnly?: boolean };
@@ -239,6 +247,13 @@ function Inner({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, via, sign]);
 
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toast = useCallback((text: string, tx?: string) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-2), { id, text, tx }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+  }, []);
+
   const run = useCallback(async (action: Action) => {
     if (!address) throw new Error("Sign in first.");
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action });
@@ -247,8 +262,9 @@ function Inner({ children }: { children: ReactNode }) {
     const r = await api<Sent>("/api/tx/send", { xdr: signed, entry });
     void refresh();
     if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2); }
+    toast(DONE[action.kind], r.hash);
     return r.hash!;
-  }, [address, sign, refresh]);
+  }, [address, sign, refresh, toast]);
 
   const post = useCallback(async (bounty: NewBounty) => {
     if (!address) throw new Error("Sign in first.");
@@ -257,15 +273,17 @@ function Inner({ children }: { children: ReactNode }) {
     const r = await api<Sent>("/api/tx/send", { xdr: signed, bounty });
     void refresh();
     if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2); }
+    toast(`Prize locked · bounty #${r.id}`, r.hash);
     return { hash: r.hash!, id: r.id! };
-  }, [address, sign, refresh]);
+  }, [address, sign, refresh, toast]);
 
   const saveProfile = useCallback(async (draft: ProfileDraft) => {
     if (!address) throw new Error("Sign in first.");
     const { xdr } = await api<{ xdr: string }>("/api/profile", { address, profile: draft });
     const saved = await api<MyProfile>("/api/profile", { address, profile: draft, signed: await sign(xdr) });
     setProfile(saved);
-  }, [address, sign]);
+    toast("Profile saved");
+  }, [address, sign, toast]);
 
   const value = useMemo<Wallet>(() => ({
     address, via, account, signInOpen,
@@ -328,6 +346,16 @@ function Inner({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       {children}
       {signInOpen && <SignInDialog />}
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="toast">
+            <span className="toast-check" aria-hidden>✓</span>
+            <span>{t.text}</span>
+            {t.tx && <a href={`https://stellar.expert/explorer/testnet/tx/${t.tx}`} target="_blank" rel="noreferrer">View tx ↗</a>}
+            <button type="button" aria-label="Dismiss" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>×</button>
+          </div>
+        ))}
+      </div>
       {approval && <ApprovalDialog id={approval} onClose={() => setApproval(null)} />}
     </Ctx.Provider>
   );
