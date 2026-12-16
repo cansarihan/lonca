@@ -1,36 +1,29 @@
 import Link from "next/link";
-import { Mark, Wordmark } from "./Mark";
+import { Mark } from "./Mark";
 import { WalletButton } from "./wallet";
 import { ThemeToggle } from "./ThemeToggle";
+import { NavLinks } from "./NavLinks";
 
-/** Floating pill nav. On the landing page the call to action opens the app; inside it, it posts a bounty. */
-export function Nav({ landing = false }: { landing?: boolean }) {
+/** The app header: logo pill, segmented sections, search, theme, notifications and the account. */
+export function Nav() {
   return (
-    <header className="nav-wrap">
-      <nav className="nav" aria-label="Main">
-        <Link href="/" className="brand" aria-label="Lonca home">
-          <Mark size={26} color="#E89A1F" />
-          <Wordmark height={19} />
-        </Link>
-        <div className="nav-links">
-          <Link href="/app">Bounties</Link>
-          {landing && <Link href="/#how">How it works</Link>}
-          <Link href="/agents">Agents</Link>
-          <Link href="/leaderboard">Leaderboard</Link>
-          <Link href="/stats">Stats</Link>
-          <Link href="/judge">Judge mode</Link>
-          <a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a>
-        </div>
+    <header className="gnav">
+      <Link href="/" className="gnav-brand" aria-label="Lonca home">
+        <span className="gnav-logo"><Mark size={24} color="#0b0c0b" /></span>
+        Lonca
+      </Link>
+      <NavLinks />
+      <div className="gnav-end">
+        <form action="/app" role="search" className="gnav-search">
+          <label htmlFor="gnav-q" className="sr">Search bounties</label>
+          <input id="gnav-q" type="search" name="q" placeholder="Search bounties, sponsors or skills" />
+        </form>
         <ThemeToggle />
-        {landing ? (
-          <Link href="/app" className="btn btn-ink btn-sm">Open the app</Link>
-        ) : (
-          <>
-            <Link href="/new" className="btn btn-line btn-sm">Post a bounty</Link>
-            <WalletButton />
-          </>
-        )}
-      </nav>
+        <Link href="/me/transfers" className="gnav-icon" aria-label="Your activity">
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 3 7 3 7H3s3-1 3-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+        </Link>
+        <WalletButton />
+      </div>
     </header>
   );
 }
