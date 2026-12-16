@@ -25,7 +25,8 @@ function Who({ address, faces, verified }: { address: string; faces: Faces; veri
 }
 
 /** The list of posts, a tag filter, and the form to ask for help. */
-export function ForumBoard({ initial, faces }: { initial: Summary[]; faces: Faces }) {
+/** With `embedded`, it renders as a section inside the Forum page instead of a page of its own. */
+export function ForumBoard({ initial, faces, embedded = false }: { initial: Summary[]; faces: Faces; embedded?: boolean }) {
   const w = useWallet();
   const [threads, setThreads] = useState(initial);
   const [tag, setTag] = useState<ForumTagId | "all" | "open">("all");
@@ -47,10 +48,10 @@ export function ForumBoard({ initial, faces }: { initial: Summary[]; faces: Face
   }
 
   return (
-    <main className="page forum">
+    <Wrap embedded={embedded}>
       <header className="forum-head">
         <div>
-          <h1>Ask the guild</h1>
+          {embedded ? <h2>Help desk</h2> : <h1>Ask the guild</h1>}
           <p className="muted">Share what you&apos;re building and ask for free help: feedback, a tester, a code or design review. Builders answer here, in the open.</p>
         </div>
         <button type="button" className="btn btn-gold" onClick={() => (w.address ? setOpen(!open) : w.openSignIn())} aria-expanded={open}>{open ? "Close" : "Ask for help"}</button>
@@ -105,8 +106,13 @@ export function ForumBoard({ initial, faces }: { initial: Summary[]; faces: Face
           ))}
         </ul>
       )}
-    </main>
+      {list.length > 0 && list.length < 4 && <div className="ghost-rows big" aria-hidden>{Array.from({ length: 4 - list.length }, (_, i) => <div key={i} className="ghost-row"><span className="ghost ghost-dot" /><span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span></div>)}</div>}
+    </Wrap>
   );
+}
+
+function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
+  return embedded ? <section className="forum forum-embedded">{children}</section> : <main className="page forum">{children}</main>;
 }
 
 /** One post with its replies, "this helped" marks, and the author's "solved" pick. */

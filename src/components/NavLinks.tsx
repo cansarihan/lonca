@@ -4,11 +4,9 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/app", label: "Bounties", match: ["/app", "/b/", "/new"] },
-  { href: "/square", label: "Square", match: ["/square"] },
-  { href: "/forum", label: "Forum", match: ["/forum"] },
+  { href: "/forum", label: "Forum", match: ["/forum", "/square"] },
   { href: "/grants", label: "Grants", match: ["/grants"] },
   { href: "/leaderboard", label: "Masters", match: ["/leaderboard", "/u/"] },
-  { href: "/agents", label: "Agents", match: ["/agents"] },
   { href: "/me/sponsor", label: "Sponsor", match: ["/me/sponsor"] },
 ];
 

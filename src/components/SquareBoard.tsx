@@ -3,15 +3,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, useWallet } from "./wallet";
 import { Identicon } from "./bits";
-import { BranchArt } from "./guild";
+import { Bazaar, socialOf } from "./Bazaar";
+import { ForumBoard } from "./Forum";
 
 type TaskKind = "follow" | "join" | "try" | "feedback";
 type Mine = "open" | "checking" | "done" | "rejected";
 type Task = { id: string; kind: TaskKind; label: string; url?: string; points: number; done: number; mine: Mine };
 type Claim = { id: string; supporter: string; at: number; note?: string; hold?: "reciprocal" | "owner"; autoAt?: number; taskLabel: string; points: number };
-type Project = { id: string; owner: string; name: string; blurb: string; kind: number; links: string[]; tasks: Task[]; createdAt: number; featuredUntil?: number; backers: string[]; review: Claim[] };
+type Project = { id: string; owner: string; name: string; blurb: string; kind: number; links: string[]; tasks: Task[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; backers: string[]; review: Claim[] };
 type Me = { earned: number; waiting: number; today: number; spent: number; available: number; verified: boolean; given: number; received: number; cap: number };
-type View = { projects: Project[]; me: Me | null; recent: { supporter: string; project: string; name: string; points: number; at: number }[]; rules: { cap: number; featureCost: number; featureHours: number; points: Record<TaskKind, number> } };
+type View = { projects: Project[]; me: Me | null; recent: { supporter: string; project: string; name: string; points: number; at: number }[]; rules: { cap: number; featureCost: number; featureHours: number; boostCost: number; boostHours: number; stalls: number; points: Record<TaskKind, number> } };
 type Faces = Record<string, { name?: string; avatar?: string }>;
 
 const BRANCH = ["Content", "Design", "Code", "Bug bounty"];
@@ -33,11 +34,15 @@ function Spark({ size = 16 }: { size?: number }) {
   return <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" /></svg>;
 }
 
-export function SquareBoard({ initial, faces }: { initial: View; faces: Faces }) {
+type Threads = Parameters<typeof ForumBoard>[0]["initial"];
+
+/** The Forum: the bazaar of rented stalls on top, then projects to back and the help desk. */
+export function SquareBoard({ initial, faces, threads }: { initial: View; faces: Faces; threads: Threads }) {
   const w = useWallet();
   const [view, setView] = useState<View>(initial);
   const [branch, setBranch] = useState(-1);
-  const [sort, setSort] = useState<"new" | "backed" | "fewest">("new");
+  const [sort, setSort] = useState<"top" | "new" | "backed" | "fewest">("top");
+  const [tab, setTab] = useState<"projects" | "help">("projects");
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -66,21 +71,31 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
   const showcase = view.projects.filter((p) => (p.featuredUntil ?? 0) > now).sort((a, b) => (b.featuredUntil ?? 0) - (a.featuredUntil ?? 0));
   const list = useMemo(() => {
     const l = view.projects.filter((p) => branch < 0 || p.kind === branch);
-    const by = { new: (a: Project, b: Project) => b.createdAt - a.createdAt, backed: (a: Project, b: Project) => b.backers.length - a.backers.length, fewest: (a: Project, b: Project) => a.backers.length - b.backers.length };
+    const boost = (p: Project) => ((p.boostedUntil ?? 0) > Date.now() / 1000 ? p.boostedUntil! : 0);
+    const by = { top: (a: Project, b: Project) => boost(b) - boost(a) || b.backers.length - a.backers.length || b.createdAt - a.createdAt, new: (a: Project, b: Project) => b.createdAt - a.createdAt, backed: (a: Project, b: Project) => b.backers.length - a.backers.length, fewest: (a: Project, b: Project) => a.backers.length - b.backers.length };
     return l.sort(by[sort]);
   }, [view.projects, branch, sort]);
   const mine = view.projects.filter((p) => p.owner === w.address);
   const me = view.me;
   const nameOf = (a: string) => faces[a]?.name ?? short(a);
+  const openProject = (id: string) => { setTab("projects"); setOpen(id); setTimeout(() => document.getElementById(`p-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+  const rent = () => {
+    if (!w.address) return w.openSignIn();
+    if (mine.length) return document.getElementById("sq-mine")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setSharing(true);
+    setTimeout(() => document.querySelector(".sq-share")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   return (
+    <>
+    <Bazaar stalls={showcase.slice(0, view.rules.stalls)} count={view.rules.stalls} cost={view.rules.featureCost} faces={faces} onOpen={openProject} onRent={rent} />
     <div className="guild">
       <aside className="tile guild-side" aria-label="Your points and recent supporters">
         <div className="tile-head"><h2>Your points</h2><button type="button" className="pill-link" onClick={() => (w.address ? setSharing(true) : w.openSignIn())}>Share a project</button></div>
         <div className="points-card">
           <span className="points-label"><Spark /> Guild points <span className="points-note">reputation, not money</span></span>
           <b className="points-big">{me?.available ?? 0}</b>
-          <span>{me ? `${me.waiting} waiting · ${me.spent} spent on the showcase` : "Sign in to collect points"}</span>
+          <span>{me ? `${me.waiting} waiting · ${me.spent} spent on stalls and boosts` : "Sign in to collect points"}</span>
           <div className="points-cap" aria-label={`Today ${me?.today ?? 0} of ${view.rules.cap} points`}>
             <span className="points-cap-label"><span>Today</span><span>{me?.today ?? 0} / {view.rules.cap}</span></span>
             <span className="points-bar"><span style={{ width: `${Math.min(100, ((me?.today ?? 0) / view.rules.cap) * 100)}%` }} /></span>
@@ -92,9 +107,9 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
         </div>
         {me && <p className="mutual">You backed <b>{me.given}</b> {me.given === 1 ? "project" : "projects"}; yours got <b>{me.received}</b> {me.received === 1 ? "backer" : "backers"}.</p>}
 
-        {view.recent.length > 0 && (
-          <section aria-labelledby="sq-recent">
+        <section aria-labelledby="sq-recent">
             <div className="tile-head"><h2 id="sq-recent">Recent supporters</h2></div>
+            {view.recent.length === 0 && <GhostRows n={3} note="Supporters show up here as people back projects." />}
             <ul className="earned">
               {view.recent.map((r) => (
                 <li key={r.supporter + r.project + r.at}>
@@ -105,7 +120,6 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
               ))}
             </ul>
           </section>
-        )}
 
         <section className="sq-rules">
           <h2>How points stay honest</h2>
@@ -114,20 +128,12 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
             <li>Follow and join tasks wait 24 hours; the owner can reject them.</li>
             <li>Two accounts that keep backing each other go to the owner for a check.</li>
             <li>At most {view.rules.cap} points a day per person.</li>
-            <li>A day in the showcase costs {view.rules.featureCost} points.</li>
+            <li>A day in a bazaar stall costs {view.rules.featureCost} points; a {view.rules.boostHours}-hour boost up the list costs {view.rules.boostCost}.</li>
           </ul>
         </section>
       </aside>
 
       <main className="guild-main">
-        <section className="greet">
-          <div>
-            <p className="hello">The Square: share a project, back other builders, earn points.</p>
-            <h1>Back the builders who back you.</h1>
-          </div>
-          <button type="button" className="btn btn-gold" onClick={() => (w.address ? setSharing(true) : w.openSignIn())}>Share your project</button>
-        </section>
-
         {msg && <p className={`sq-msg sq-${msg.tone}`} role="status">{msg.text}</p>}
 
         {sharing && w.address && (
@@ -141,12 +147,19 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
               {mine.map((p) => (
                 <div key={p.id} className="sq-mine-row">
                   <span className={`sq-mono dal-${SLUG[p.kind]}`}>{p.name.slice(0, 1).toUpperCase()}</span>
-                  <span className="sq-mine-body"><b>{p.name}</b><span className="muted">{p.backers.length} backers · {p.review.length} to review{(p.featuredUntil ?? 0) > now ? ` · in the showcase, ${left(p.featuredUntil!)}` : ""}</span></span>
-                  <button type="button" className="btn btn-line btn-sm" disabled={busy === `f${p.id}` || (me?.available ?? 0) < view.rules.featureCost}
-                    onClick={() => act(`f${p.id}`, { op: "feature", project: p.id }, `${p.name} is in the showcase for ${view.rules.featureHours} hours.`)}
-                    title={(me?.available ?? 0) < view.rules.featureCost ? `Needs ${view.rules.featureCost} points` : undefined}>
-                    <Spark size={13} /> Showcase for {view.rules.featureCost}
-                  </button>
+                  <span className="sq-mine-body"><b>{p.name}</b><span className="muted">{p.backers.length} backers · {p.review.length} to review{(p.featuredUntil ?? 0) > now ? ` · in the bazaar, ${left(p.featuredUntil!)}` : ""}{(p.boostedUntil ?? 0) > now ? ` · boosted, ${left(p.boostedUntil!)}` : ""}</span></span>
+                  <span className="sq-mine-actions">
+                    <button type="button" className="btn btn-line btn-sm" disabled={busy === `b${p.id}` || (me?.available ?? 0) < view.rules.boostCost}
+                      onClick={() => act(`b${p.id}`, { op: "boost", project: p.id }, `${p.name} moves up the list for ${view.rules.boostHours} hours.`)}
+                      title={(me?.available ?? 0) < view.rules.boostCost ? `Needs ${view.rules.boostCost} points` : undefined}>
+                      <Spark size={13} /> Boost · {view.rules.boostCost}
+                    </button>
+                    <button type="button" className="btn btn-line btn-sm" disabled={busy === `f${p.id}` || (me?.available ?? 0) < view.rules.featureCost}
+                      onClick={() => act(`f${p.id}`, { op: "feature", project: p.id }, `${p.name} has a bazaar stall for ${view.rules.featureHours} hours.`)}
+                      title={(me?.available ?? 0) < view.rules.featureCost ? `Needs ${view.rules.featureCost} points` : undefined}>
+                      <Spark size={13} /> Stall · {view.rules.featureCost}
+                    </button>
+                  </span>
                 </div>
               ))}
             </div>
@@ -173,23 +186,13 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
           </section>
         )}
 
-        {showcase.length > 0 && (
-          <section aria-labelledby="sq-show">
-            <div className="tile-head flat"><h2 id="sq-show">Showcase</h2><span className="muted">Put here with points earned by backing others</span></div>
-            <div className="showcase">
-              {showcase.map((p) => (
-                <button type="button" key={p.id} className={`show-card dal-${SLUG[p.kind]}`} onClick={() => setOpen(p.id)}>
-                  <BranchArt kind={p.kind} size={88} />
-                  <span className="show-time">{left(p.featuredUntil!)}</span>
-                  <span className="show-name">{p.name}</span>
-                  <span className="show-blurb">{p.blurb}</span>
-                  <span className="show-foot">{p.backers.length} backers · {p.tasks.length} tasks</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+        <div className="forum-tabs" role="tablist" aria-label="Forum sections" id="projects">
+          <button type="button" role="tab" aria-selected={tab === "projects"} onClick={() => setTab("projects")}>Projects <span className="dtabs-count">{view.projects.length}</span></button>
+          <button type="button" role="tab" aria-selected={tab === "help"} onClick={() => setTab("help")}>Help desk <span className="dtabs-count">{threads.length}</span></button>
+          <button type="button" className="btn btn-gold btn-sm forum-tabs-cta" onClick={() => (w.address ? setSharing(true) : w.openSignIn())}>Share your project</button>
+        </div>
 
+        {tab === "help" ? <ForumBoard initial={threads} faces={faces} embedded /> : (
         <section className="tile" aria-labelledby="sq-feed">
           <div className="tile-head">
             <h2 id="sq-feed">{branch < 0 ? "Projects" : `${BRANCH[branch]} projects`}</h2>
@@ -200,13 +203,11 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
               </div>
               <label className="sr" htmlFor="sq-sort">Sort</label>
               <select id="sq-sort" className="sq-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-                <option value="new">Newest</option><option value="backed">Most backed</option><option value="fewest">Needs backers</option>
+                <option value="top">Top</option><option value="new">Newest</option><option value="backed">Most backed</option><option value="fewest">Needs backers</option>
               </select>
             </div>
           </div>
-          {list.length === 0 ? (
-            <p className="empty">No projects here yet. <button type="button" className="inline-link" onClick={() => (w.address ? setSharing(true) : w.openSignIn())}>Share the first one</button>.</p>
-          ) : (
+          {list.length > 0 && (
             <ul className="sq-list">
               {list.map((p) => (
                 <ProjectCard key={p.id} p={p} faces={faces} me={me} self={p.owner === w.address} expanded={open === p.id}
@@ -215,8 +216,26 @@ export function SquareBoard({ initial, faces }: { initial: View; faces: Faces })
               ))}
             </ul>
           )}
+          {list.length < 4 && <GhostRows n={4 - list.length} big note={list.length ? "Room for more projects. Share yours and it lands here." : "No projects here yet. Share yours and it lands here."} />}
         </section>
+        )}
       </main>
+    </div>
+    </>
+  );
+}
+
+/** Placeholder rows for empty space: clearly empty, shaped like what will fill it. */
+export function GhostRows({ n, note, big = false }: { n: number; note?: string; big?: boolean }) {
+  return (
+    <div className={`ghost-rows${big ? " big" : ""}`}>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="ghost-row" aria-hidden>
+          <span className="ghost ghost-dot" />
+          <span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span>
+        </div>
+      ))}
+      {note && <p className="ghost-note">{note}</p>}
     </div>
   );
 }
@@ -225,15 +244,16 @@ function ProjectCard({ p, faces, me, self, expanded, toggle, busy, claim }: { p:
   const doneCount = p.tasks.filter((t) => t.mine === "done").length;
   const pts = p.tasks.filter((t) => t.mine === "open").reduce((a, t) => a + t.points, 0);
   return (
-    <li className={`sq-card${expanded ? " is-open" : ""}`}>
+    <li id={`p-${p.id}`} className={`sq-card${expanded ? " is-open" : ""}${(p.boostedUntil ?? 0) > Date.now() / 1000 ? " is-boosted" : ""}`}>
       <button type="button" className="sq-card-head" onClick={toggle} aria-expanded={expanded}>
         <span className={`sq-mono dal-${SLUG[p.kind]}`}>{p.name.slice(0, 1).toUpperCase()}</span>
         <span className="sq-card-body">
-          <span className="order-sponsor">{faces[p.owner]?.name ?? short(p.owner)}{p.links[0] && <> · <span className="sq-host">{host(p.links[0])}</span></>}</span>
+          <span className="order-sponsor">{faces[p.owner]?.name ?? short(p.owner)}{(p.boostedUntil ?? 0) > Date.now() / 1000 && <span className="sq-boosted"><Spark size={11} /> Boosted</span>}</span>
           <span className="order-title">{p.name}</span>
           <span className="sq-blurb">{p.blurb}</span>
           <span className="order-tags">
             <span className={`dal-chip dal-${SLUG[p.kind]}`}>{BRANCH[p.kind]}</span>
+            {p.links.length > 0 && <span className="sq-socials">{p.links.map((l) => socialOf(l).label).join(" · ")}</span>}
             <span className="muted">{p.tasks.length} tasks · {doneCount}/{p.tasks.length} done by you</span>
             <span className="sq-backers">{p.backers.slice(0, 4).map((a) => <Identicon key={a} address={a} size={22} src={faces[a]?.avatar} />)} <span className="muted">{p.backers.length} backers</span></span>
           </span>
@@ -243,7 +263,7 @@ function ProjectCard({ p, faces, me, self, expanded, toggle, busy, claim }: { p:
       {expanded && (
         <div className="sq-detail">
           {p.links.length > 0 && (
-            <div className="sq-links">{p.links.map((l) => <a key={l} href={l} target="_blank" rel="noreferrer noopener">{host(l)} <span aria-hidden>↗</span><span className="sr"> (opens {l})</span></a>)}</div>
+            <div className="sq-links">{p.links.map((l) => { const so = socialOf(l); return <a key={l} href={l} target="_blank" rel="noreferrer noopener"><b>{so.label}</b> {so.host} <span aria-hidden>↗</span><span className="sr"> (opens {l})</span></a>; })}</div>
           )}
           <ul className="sq-tasks">
             {p.tasks.map((t) => <TaskRow key={t.id} t={t} self={self} me={me} busy={busy === `c${t.id}`} claim={(note) => claim(t.id, note)} />)}
@@ -287,11 +307,11 @@ function ShareForm({ busy, onCancel, onSave }: { busy: boolean; onCancel: () => 
   const [name, setName] = useState("");
   const [blurb, setBlurb] = useState("");
   const [kind, setKind] = useState(2);
-  const [links, setLinks] = useState("");
+  const [social, setSocial] = useState({ site: "", x: "", github: "", discord: "", telegram: "" });
   const [tasks, setTasks] = useState<{ kind: TaskKind; label: string; url: string }[]>([{ kind: "try", label: "Try it on testnet", url: "" }, { kind: "feedback", label: "Tell us what confused you", url: "" }]);
   const set = (i: number, patch: Partial<(typeof tasks)[number]>) => setTasks(tasks.map((t, j) => (j === i ? { ...t, ...patch } : t)));
   return (
-    <form className="tile sq-share" onSubmit={(e) => { e.preventDefault(); onSave({ name, blurb, kind, links: links.split("\n").map((s) => s.trim()).filter(Boolean), tasks }); }}>
+    <form className="tile sq-share" onSubmit={(e) => { e.preventDefault(); onSave({ name, blurb, kind, links: Object.values(social).map((s) => s.trim()).filter(Boolean), tasks }); }}>
       <div className="tile-head"><h2>Share your project</h2><button type="button" className="tile-link" onClick={onCancel}>Cancel</button></div>
       <div className="sq-grid">
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required placeholder="Kumbara Wallet" /></label>
@@ -299,7 +319,14 @@ function ShareForm({ busy, onCancel, onSave }: { busy: boolean; onCancel: () => 
           <select value={kind} onChange={(e) => setKind(Number(e.target.value))}>{BRANCH.map((b, i) => <option key={b} value={i}>{b}</option>)}</select>
         </label>
         <label className="span2">What it does<textarea value={blurb} onChange={(e) => setBlurb(e.target.value)} maxLength={240} rows={2} required placeholder="A savings jar for USDC on Stellar, with passkey sign-in." /></label>
-        <label className="span2">Links (one per line, full https address)<textarea value={links} onChange={(e) => setLinks(e.target.value)} rows={2} placeholder={"https://github.com/you/project\nhttps://yourproject.app"} /></label>
+        <fieldset className="span2 sq-social-edit">
+          <legend>Where people find you <span className="muted">full https links, all optional</span></legend>
+          <label>Website<input value={social.site} onChange={(e) => setSocial({ ...social, site: e.target.value })} placeholder="https://yourproject.app" /></label>
+          <label>X<input value={social.x} onChange={(e) => setSocial({ ...social, x: e.target.value })} placeholder="https://x.com/yourproject" /></label>
+          <label>GitHub<input value={social.github} onChange={(e) => setSocial({ ...social, github: e.target.value })} placeholder="https://github.com/you/project" /></label>
+          <label>Discord<input value={social.discord} onChange={(e) => setSocial({ ...social, discord: e.target.value })} placeholder="https://discord.gg/…" /></label>
+          <label>Telegram<input value={social.telegram} onChange={(e) => setSocial({ ...social, telegram: e.target.value })} placeholder="https://t.me/…" /></label>
+        </fieldset>
       </div>
       <h3>Support tasks</h3>
       <p className="muted small">Points are fixed by type: follow and join 5, feedback 15, testnet try 20. You can&apos;t set your own, so nobody can print points.</p>

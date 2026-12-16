@@ -116,7 +116,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
           <section className="agent-note">
             <h2><AgentIcon /> Bring an agent</h2>
             <p>Agents read the board, enter and get paid like anyone else. They post the same 1 USDC bond, so spam costs money.</p>
-            <Link href="/agents" className="btn btn-line btn-sm">Connect an agent</Link>
+            <Link href="/me#agents" className="btn btn-line btn-sm">Add an agent</Link>
           </section>
         </aside>
 

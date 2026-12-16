@@ -73,7 +73,7 @@ export async function notificationsFor(me: string): Promise<Note[]> {
   const myProjects = new Set(Object.values(square.projects).filter((p) => p.owner === me).map((p) => p.id));
   for (const c of Object.values(square.claims)) {
     if (myProjects.has(c.project) && c.status === "pending" && c.hold) {
-      push({ id: `square:${c.id}`, kind: "square", title: c.hold === "reciprocal" ? "Check a backer: you two back each other" : "A supporter is waiting for your check", sub: square.projects[c.project]?.name ?? "", href: "/square", at: c.at });
+      push({ id: `square:${c.id}`, kind: "square", title: c.hold === "reciprocal" ? "Check a backer: you two back each other" : "A supporter is waiting for your check", sub: square.projects[c.project]?.name ?? "", href: "/forum", at: c.at });
     }
   }
 

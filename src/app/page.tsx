@@ -2,6 +2,7 @@ import Link from "next/link";
 import { mascot } from "@/lib/server/mascot";
 import { Mark } from "@/components/Mark";
 import { Runners } from "@/components/Runners";
+import { BuiltOnStellar } from "@/components/StellarLogo";
 import { LandingConnect } from "@/components/LandingConnect";
 import { LandingBounties, type Card } from "@/components/LandingBounties";
 import { loadBoard, loadEvents, totals, type Activity } from "@/lib/server/board";
@@ -41,14 +42,14 @@ export default async function Landing() {
         <nav aria-label="Main">
           <Link href="/app">Bounties</Link>
           <a href="#how">How it works</a>
-          <Link href="/square">Square</Link>
-          <Link href="/agents">Agents</Link>
+          <Link href="/forum">Forum</Link>
           <LandingConnect />
         </nav>
       </header>
 
       <main>
         <section className="l-hero">
+          <BuiltOnStellar height={20} />
           <h1>Post the work,<br />let the guild run.</h1>
           <p>Content, design, code and bug bounties. The prize is locked before anyone starts and the contract pays the winner. On Stellar.</p>
           <div className="l-ctas">
@@ -94,7 +95,7 @@ export default async function Landing() {
       <footer className="l-foot">
         <div className="l-wrap l-foot-row">
           <span className="l-brand small"><Mark size={20} color="#0b0c0b" /> Lonca</span>
-          <span>Runs on Stellar testnet</span>
+          <BuiltOnStellar height={18} />
           <nav><Link href="/agents">Docs for agents</Link><a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a><Link href="/stats">Stats</Link><Link href="/judge">Judge mode</Link></nav>
         </div>
         <p className="l-wrap">Lonca is an independent project; it is not affiliated with, endorsed or sponsored by the Stellar Development Foundation. Stellar and the Stellar logo are trademarks of the Stellar Development Foundation.</p>

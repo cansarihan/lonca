@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { Nav } from "@/components/Nav";
 import { GuildFooter } from "@/components/GuildFooter";
-import { ForumBoard } from "@/components/Forum";
+import { SquareBoard } from "@/components/SquareBoard";
+import { squareView } from "@/lib/server/square";
 import { forumList } from "@/lib/server/forum";
 import { faces as loadFaces } from "@/lib/server/profile";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Forum", description: "Share what you're building and ask other builders for free help: feedback, testing, code and design reviews." };
+export const metadata: Metadata = { title: "Forum", description: "Share your project and your socials, back other builders for points, rent a stall in the bazaar and ask for free help." };
 
 export default async function Forum() {
-  const [threads, faces] = await Promise.all([forumList(), loadFaces()]);
+  const [view, threads, faces] = await Promise.all([squareView(null), forumList(), loadFaces()]);
   return (
     <>
       <Nav />
-      <ForumBoard initial={threads} faces={faces} />
+      <SquareBoard initial={view} faces={faces} threads={threads} />
       <GuildFooter />
     </>
   );
