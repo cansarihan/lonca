@@ -47,11 +47,15 @@ export function Grants() {
         <p>Ask for support for what you&apos;re building. Grants pay in three milestones: finish a stage and its share comes to your wallet.</p>
       </header>
 
-      <section className="carousel" aria-label="Grant programs" aria-roledescription="carousel">
+      <div className="grants-glow" aria-hidden>
+        {GRANTS.map((p, i) => <img key={p.slug} src={p.image} alt="" className={i === active ? "on" : undefined} />)}
+      </div>
+      <section className="carousel" aria-label="Grant programs" aria-roledescription="carousel"
+        onKeyDown={(e) => { if (e.key === "ArrowRight") go(active + 1); if (e.key === "ArrowLeft") go(active - 1); }}>
         <div className="carousel-track" style={{ transform: `translateX(${-(active * 296 + 140)}px)` }}>
           {GRANTS.map((p, i) => (
-            <article key={p.slug} className={`gcard${i === active ? " is-active" : ""}${Math.abs(i - active) > 1 ? " is-far" : ""}`}
-              aria-hidden={i !== active} style={{ background: p.tint }}>
+            <article key={p.slug} className={`gcard${i === active ? " is-active" : i < active ? " is-left" : " is-right"}${Math.abs(i - active) > 1 ? " is-far" : ""}`}
+              aria-hidden={i !== active} style={{ background: p.tint, ["--tint" as string]: p.tint }}>
               <img src={p.image} alt={p.alt} />
               <div className="gcard-glass">
                 <div className="gcard-top"><h2>{p.title}</h2><span className="gcard-max">{p.max}</span></div>
@@ -74,15 +78,21 @@ export function Grants() {
         <button type="button" onClick={() => go(active + 1)} aria-label="Next program">›</button>
       </div>
 
-      <section className="grant-apply" id="apply">
+      <section className="grant-apply" id="apply" style={{ ["--tint" as string]: g.tint }}>
         <div className="grant-terms">
           <h2>{g.title}</h2>
           <p className="muted">{g.blurb}</p>
-          <dl>
-            <div><dt>Up to, per project</dt><dd>{g.max}</dd></div>
-            <div><dt>Apply by</dt><dd>{g.due}</dd></div>
-            {MILESTONES.map((m) => <div key={m.label}><dt>{m.label}</dt><dd>{m.share}%</dd></div>)}
-          </dl>
+          <div className="grant-pills"><span><small>Up to</small>{g.max}</span><span><small>Apply by</small>{g.due}</span></div>
+          <h3 className="grant-sub">Paid as you ship</h3>
+          <ol className="milestones">
+            {MILESTONES.map((m, i) => (
+              <li key={m.label} style={{ flexGrow: m.share }}>
+                <span className="ms-bar" aria-hidden />
+                <b>{m.share}%</b>
+                <span>{i + 1}. {m.label}</span>
+              </li>
+            ))}
+          </ol>
           <p className="muted small">Lonca&apos;s team reads every application. Grants run on Stellar testnet while Lonca is in its hackathon phase.</p>
           {mine.length > 0 && (
             <div className="grant-mine">
