@@ -3,7 +3,13 @@ export default function Loading() {
   return (
     <div className="page-loading" role="status" aria-live="polite">
       <span className="page-loading-bar" />
-      <img src="/mascot/run-1.png" alt="" width={64} height={93} className="page-loading-mascot" />
+      <div className="ld" aria-hidden>
+        <span className="ld-ring" />
+        <span className="ld-ring ld-ring-2" />
+        <span className="ld-orbit"><i /><i /><i /></span>
+        <span className="ld-tile"><img src="/mascot/still.png" alt="" width={46} height={66} /></span>
+      </div>
+      <p className="ld-text">Reading the ledger<span className="ld-dots"><i>.</i><i>.</i><i>.</i></span></p>
       <span className="sr">Loading</span>
     </div>
   );
