@@ -5,6 +5,7 @@ import { AgentIcon, Identicon } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
 import { loadBoard, loadEvents, loadPeople } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
+import { store } from "@/lib/server/store";
 import { expert, rankOf, short, usd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,10 @@ export const metadata = { title: "Masters" };
 export default async function Leaderboard({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { who } = await searchParams;
   const board = await memo("board", 20, loadBoard);
-  const [people, faces, events] = await Promise.all([memo("people", 60, () => loadPeople(board)), loadFaces(), loadEvents().catch(() => [])]);
+  const [all, faces, events, site] = await Promise.all([memo("people", 60, () => loadPeople(board)), loadFaces(), loadEvents().catch(() => []), store.site()]);
+  // Accounts an admin kept off Masters (test wallets, the team's own).
+  const hidden = new Set(site.hiddenPeople ?? []);
+  const people = all.filter((p) => !hidden.has(p.address));
   // The newest payout to each address, so every row links to a real transaction.
   const lastPaid = new Map<string, { tx: string; id: number; amount: number }>();
   for (const e of events) if (e.kind === "paid" && e.who) lastPaid.set(e.who, { tx: e.tx, id: e.id, amount: e.amount ?? 0 });

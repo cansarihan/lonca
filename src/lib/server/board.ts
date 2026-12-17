@@ -71,7 +71,8 @@ export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 export async function loadEntry(id: number): Promise<Entry> {
   const cid = contractId();
-  const [b, meta] = await Promise.all([view<Bounty>("bounty", { id: BigInt(id) }), store.bounty(cid, id)]);
+  const [b, meta, site] = await Promise.all([view<Bounty>("bounty", { id: BigInt(id) }), store.bounty(cid, id), store.site()]);
+  const o = site.sponsors?.[b.sponsor];
   const subs = await Promise.all(
     b.submitters.map((s) => view<Submission | undefined>("submission", { id: BigInt(id), submitter: s })),
   );
@@ -85,8 +86,8 @@ export async function loadEntry(id: number): Promise<Entry> {
     title: b.title,
     kind: b.kind,
     sponsor: b.sponsor,
-    sponsorName: meta?.sponsorName ?? short(b.sponsor),
-    sponsorUrl: meta?.sponsorUrl,
+    sponsorName: o?.name || meta?.sponsorName || short(b.sponsor),
+    sponsorUrl: o?.url || meta?.sponsorUrl,
     escrow: b.escrow,
     prizes,
     total: prizes.reduce((a, p) => a + p, 0),
@@ -97,7 +98,8 @@ export async function loadEntry(id: number): Promise<Entry> {
     submissions: subs.length,
     agentSubmissions: subs.filter((s) => s?.agent).length,
     entrants: b.submitters.map((address, i) => ({ address, agent: Boolean(subs[i]?.agent) })),
-    verified: VERIFIED[b.sponsor] ?? (sep1 ? sep1.logo ?? "" : undefined),
+    // An admin can vouch for a sponsor (with or without a logo) or take a badge away.
+    verified: o?.verified === false ? undefined : o?.verified ? o.logo ?? VERIFIED[b.sponsor] ?? "" : VERIFIED[b.sponsor] ?? (sep1 ? sep1.logo ?? "" : undefined),
     domain: sep1?.domain,
     quote: q ? { currency: String(q.currency), local: q.local.map(fromUnits), at: Number(q.at) } : undefined,
     disputes: Number(b.disputes ?? 0),
