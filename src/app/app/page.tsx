@@ -11,16 +11,20 @@ import { loadActivity, loadBoard, loadEvents, totals, type Activity, type Entry 
 import { memo } from "@/lib/server/memo";
 import { loadRates } from "@/lib/server/rates";
 import { Status } from "@/lib/server/lonca";
-import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
+import { expert, KIND_LABEL, KIND_SLUG, short } from "@/lib/format";
+import { i18n } from "@/lib/server/lang";
+import type { Format, T } from "@/lib/t";
 
 export const dynamic = "force-dynamic";
 
 const CURRENCIES = ["ARS", "BRL", "MXN", "TRY", "CLP", "COP"];
 type Search = { kind?: string; agents?: string; cur?: string; q?: string; sort?: string };
-const SORTS: Record<string, string> = { soon: "Closing soon", prize: "Biggest prize", new: "Newest", entries: "Fewest entries" };
+const SORTS = (t: T): Record<string, string> => ({ soon: t("Closing soon"), prize: t("Biggest prize"), new: t("Newest"), entries: t("Fewest entries") });
 
 export default async function Board({ searchParams }: { searchParams: Promise<Search> }) {
   const q = await searchParams;
+  const { t, f } = await i18n();
+  const sorts = SORTS(t);
   const [board, activity, rates, allEvents] = await Promise.all([
     memo("board", 20, loadBoard),
     memo("activity", 20, loadActivity).catch(() => [] as Activity[]),
@@ -41,7 +45,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
   const agentsOnly = q.agents === "1";
   const open = board.filter((b) => b.listed && b.status === Status.Open);
   const needle = (q.q ?? "").trim().toLowerCase().slice(0, 80);
-  const sort = q.sort && SORTS[q.sort] ? q.sort : "soon";
+  const sort = q.sort && sorts[q.sort] ? q.sort : "soon";
   const order: Record<string, (a: Entry, b: Entry) => number> = {
     soon: (a, b) => a.deadline - b.deadline,
     prize: (a, b) => b.total - a.total,
@@ -55,7 +59,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     .filter((b) => !needle || [b.title, b.sponsorName, b.meta?.description, ...(b.meta?.skills ?? [])].some((t) => t?.toLowerCase().includes(needle)))
     .sort((a, b) => (a.status === Status.Open ? 0 : 1) - (b.status === Status.Open ? 0 : 1) || order[sort](a, b));
 
-  const t = totals(board, allEvents);
+  const tot = totals(board, allEvents);
   const titles = new Map(board.map((b) => [b.id, b.title]));
   const posted = new Map(allEvents.filter((e) => e.kind === "created").map((e) => [e.id, e.at]));
   // Test bounties stay off the board, so their events stay out of the rail too.
@@ -72,19 +76,19 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     return s ? `/app?${s}#browse` : "/app#browse";
   };
 
-  const kindName = kind >= 0 ? KIND_LABEL[kind] : null;
+  const kindName = kind >= 0 ? t(KIND_LABEL[kind]) : null;
   return (
     <>
       <Nav />
       <LiveUpdates />
       <div className="guild">
-        <aside className="tile guild-side" aria-label="Your purse and recent earners">
-          <div className="tile-head"><h2>Your purse</h2><Link href="/me/transfers" className="pill-link">History</Link></div>
+        <aside className="tile guild-side" aria-label={t("Your purse and recent earners")}>
+          <div className="tile-head"><h2>{t("Your purse")}</h2><Link href="/me/transfers" className="pill-link">{t("History")}</Link></div>
           <BalanceStack />
 
           {earners.length > 0 && (
             <section aria-labelledby="earners">
-              <div className="tile-head"><h2 id="earners">Recent earners <sup>{paidAll.length}</sup></h2><Link href="/leaderboard" className="tile-link">Masters</Link></div>
+              <div className="tile-head"><h2 id="earners">{t("Recent earners")} <sup>{paidAll.length}</sup></h2><Link href="/leaderboard" className="tile-link">{t("Masters")}</Link></div>
               <ul className="earned">
                 {earners.map((e) => (
                   <li key={e.tx + e.who}>
@@ -93,7 +97,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
                       <b className={faces[e.who!]?.name ? undefined : "mono"}>{faces[e.who!]?.name ?? short(e.who!)}</b>
                       <span>{titles.get(e.id)}</span>
                     </a>
-                    <span className="earned-amt"><b>+{usd(e.amount!)}</b><small>{relative(e.at)}</small></span>
+                    <span className="earned-amt"><b title={f.exact(e.amount!)}>+{f.usd(e.amount!)}</b><small>{f.relative(e.at)}</small></span>
                   </li>
                 ))}
               </ul>
@@ -102,12 +106,12 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
 
           {feed.length > 0 && (
             <section aria-labelledby="live">
-              <div className="tile-head"><h2 id="live"><span className="dot" /> On chain, live</h2></div>
+              <div className="tile-head"><h2 id="live"><span className="dot" /> {t("On chain, live")}</h2></div>
               <ul className="feed">
                 {feed.slice(0, 5).map((a) => (
                   <li key={a.tx + a.kind + a.who}>
-                    <a href={expert("tx", a.tx)} target="_blank" rel="noreferrer"><FeedLine a={a} title={titles.get(a.id)} /></a>
-                    <time>{relative(a.at)}</time>
+                    <a href={expert("tx", a.tx)} target="_blank" rel="noreferrer"><FeedLine a={a} title={titles.get(a.id)} t={t} f={f} /></a>
+                    <time>{f.relative(a.at)}</time>
                   </li>
                 ))}
               </ul>
@@ -115,48 +119,48 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
           )}
 
           <section className="agent-note">
-            <h2><AgentIcon /> Bring an agent</h2>
-            <p>Agents read the board, enter and get paid like anyone else. They post the same 1 USDC bond, so spam costs money.</p>
-            <Link href="/me#agents" className="btn btn-line btn-sm">Add an agent</Link>
+            <h2><AgentIcon /> {t("Bring an agent")}</h2>
+            <p>{t("Agents read the board, enter and get paid like anyone else. They post the same 1 USDC bond, so spam costs money.")}</p>
+            <Link href="/me#agents" className="btn btn-line btn-sm">{t("Add an agent")}</Link>
           </section>
         </aside>
 
         <main className="guild-main">
           <section className="greet">
-            <GuildGreeting open={t.open} />
-            <Link href="/new" className="btn btn-gold">Post a bounty</Link>
+            <GuildGreeting open={tot.open} />
+            <Link href="/new" className="btn btn-gold">{t("Post a bounty")}</Link>
           </section>
 
           <InProgress />
 
           <section aria-labelledby="branches">
-            <div className="tile-head flat"><h2 id="branches">Guild branches</h2><span className="muted">Tap a branch to filter the work orders</span></div>
+            <div className="tile-head flat"><h2 id="branches">{t("Guild branches")}</h2><span className="muted">{t("Tap a branch to filter the work orders")}</span></div>
             <div className="branches">
               {KIND_SLUG.map((s, i) => (
-                <BranchCard key={s} kind={i} board={board.filter((b) => b.listed)} faces={faces} active={kind < 0 ? null : kind === i} href={href({ kind: kind === i ? undefined : s })} />
+                <BranchCard key={s} kind={i} board={board.filter((b) => b.listed)} faces={faces} active={kind < 0 ? null : kind === i} href={href({ kind: kind === i ? undefined : s })} t={t} f={f} />
               ))}
             </div>
           </section>
 
           <section id="browse" className="tile" aria-labelledby="browse-title">
             <div className="tile-head">
-              <h2 id="browse-title">{kindName ? `${kindName} work orders` : "Open work orders"}</h2>
+              <h2 id="browse-title">{kindName ? t("{kind} work orders", { kind: kindName }) : t("Open work orders")}</h2>
               <div className="order-tools">
-                {kind >= 0 && <Link href={href({ kind: undefined })} className="pill-ghost">All branches</Link>}
-                <Link className="pill-ghost" href={href({ agents: agentsOnly ? undefined : "1" })} aria-pressed={agentsOnly}><AgentIcon size={12} /> Agents welcome</Link>
+                {kind >= 0 && <Link href={href({ kind: undefined })} className="pill-ghost">{t("All branches")}</Link>}
+                <Link className="pill-ghost" href={href({ agents: agentsOnly ? undefined : "1" })} aria-pressed={agentsOnly}><AgentIcon size={12} /> {t("Agents welcome")}</Link>
                 <form action="/app#browse" className="order-sort">
                   {q.kind && <input type="hidden" name="kind" value={q.kind} />}
                   {q.agents && <input type="hidden" name="agents" value={q.agents} />}
                   {q.cur && <input type="hidden" name="cur" value={q.cur} />}
                   {q.q && <input type="hidden" name="q" value={q.q} />}
-                  <SortSelect value={sort} options={SORTS} />
+                  <SortSelect value={sort} options={sorts} />
                 </form>
               </div>
             </div>
-            {needle && <p className="muted search-note">Matching &ldquo;{q.q}&rdquo; · <Link className="inline-link" href={href({ q: undefined })}>clear</Link></p>}
+            {needle && <p className="muted search-note">{t("Matching “{q}”", { q: q.q ?? "" })} · <Link className="inline-link" href={href({ q: undefined })}>{t("clear")}</Link></p>}
             {available.length > 0 && (
-              <div className="cur-pick" aria-label="Show prizes in">
-                <span>Seals in</span>
+              <div className="cur-pick" aria-label={t("Show prizes in")}>
+                <span>{t("Seals in")}</span>
                 <Link href={href({ cur: undefined })} aria-current={!cur ? "true" : undefined}>USDC</Link>
                 {available.map((c) => (
                   <Link key={c} href={href({ cur: c })} aria-current={cur === c ? "true" : undefined}>{c}</Link>
@@ -165,16 +169,16 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
             )}
             {visible.length === 0 ? (
               <p className="empty">
-                {needle ? <>Nothing matches &ldquo;{q.q}&rdquo;.</> : <>Nothing in this branch yet.</>}{" "}<Link className="inline-link" href="/new">Post the first one</Link>; the prize is sealed the moment you publish.
+                {needle ? t("Nothing matches “{q}”.", { q: q.q ?? "" }) : t("Nothing in this branch yet.")}{" "}<Link className="inline-link" href="/new">{t("Post the first one")}</Link>{t("; the prize is sealed the moment you publish.")}
               </p>
             ) : (
               <ul className="orders">
-                {visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} start={posted.get(b.id)} />)}
+                {visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} start={posted.get(b.id)} t={t} f={f} />)}
               </ul>
             )}
             {local && cur && (
               <p className="footnote">
-                {cur} uses the {local.source} rate{local.source === "Reflector" ? " from its on-chain feed" : " a payout would settle at"}. Prizes are paid in USDC.
+                {local.source === "Reflector" ? t("{cur} uses the {source} rate from its on-chain feed. Prizes are paid in USDC.", { cur, source: local.source }) : t("{cur} uses the {source} rate a payout would settle at. Prizes are paid in USDC.", { cur, source: local.source })}
               </p>
             )}
           </section>
@@ -185,14 +189,17 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
   );
 }
 
-function FeedLine({ a, title }: { a: Activity; title?: string }) {
+/** One rail line. The bounty title stays in italics, so the sentence is split around it. */
+function FeedLine({ a, title, t, f }: { a: Activity; title?: string; t: T; f: Format }) {
   const who = a.who ? short(a.who) : "";
   const on = title ? <em>{title}</em> : `#${a.id}`;
+  // `{on}` marks where the bounty goes in the translated sentence.
+  const put = (s: string) => { const [pre, post = ""] = s.split("{on}"); return <>{pre}{on}{post}</>; };
   switch (a.kind) {
-    case "created": return <>{usd(a.amount!)} USDC locked for {on}</>;
-    case "submitted": return <>{a.agent ? "An agent" : who} entered {on}</>;
-    case "paid": return <>{who} was paid {usd(a.amount!)} USDC for {on}</>;
-    case "rejected": return <>An entry to {on} was marked as spam</>;
-    case "closed": return <>{on} closed</>;
+    case "created": return put(t("{amount} USDC locked for {on}", { amount: f.usd(a.amount!) }));
+    case "submitted": return put(a.agent ? t("An agent entered {on}") : t("{who} entered {on}", { who }));
+    case "paid": return put(t("{who} was paid {amount} USDC for {on}", { who, amount: f.usd(a.amount!) }));
+    case "rejected": return put(t("An entry to {on} was marked as spam"));
+    case "closed": return put(t("{on} closed"));
   }
 }

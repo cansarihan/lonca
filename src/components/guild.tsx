@@ -2,7 +2,8 @@ import Link from "next/link";
 import { AgentIcon, Identicon, SponsorLogo } from "./bits";
 import type { Entry } from "@/lib/server/board";
 import { Status } from "@/lib/server/lonca";
-import { fiat, KIND_LABEL, KIND_SLUG, relative, usd } from "@/lib/format";
+import { KIND_LABEL, KIND_SLUG } from "@/lib/format";
+import type { Format, T } from "@/lib/t";
 
 /** Line drawings for the four branches, in the colour of the card they sit on. */
 export function BranchArt({ kind, size = 104 }: { kind: number; size?: number }) {
@@ -26,9 +27,9 @@ export function BranchArt({ kind, size = 104 }: { kind: number; size?: number })
 const SEAL = "M95.0,50.0 L97.1,52.5 L98.1,55.1 L97.4,57.5 L95.4,59.6 L92.6,61.4 L90.0,63.0 L88.4,64.8 L88.1,67.0 L88.5,69.6 L89.0,72.5 L88.7,75.2 L87.2,77.1 L84.7,78.1 L81.6,78.4 L78.7,78.7 L76.6,79.5 L75.4,81.4 L74.9,84.3 L74.4,87.6 L73.4,90.5 L71.5,92.2 L69.0,92.7 L66.1,92.0 L63.3,91.0 L60.9,90.6 L58.8,91.4 L56.8,93.2 L54.8,95.5 L52.5,97.3 L50.0,97.8 L47.5,96.8 L45.3,94.5 L43.4,91.8 L41.6,89.6 L39.6,88.7 L37.3,89.1 L34.6,90.2 L31.7,91.1 L29.1,91.0 L27.1,89.6 L25.9,87.1 L25.1,84.3 L24.2,81.8 L22.7,80.3 L20.3,79.7 L17.1,79.6 L13.8,79.3 L11.1,78.2 L9.6,76.2 L9.5,73.4 L10.2,70.3 L11.0,67.4 L11.1,64.9 L10.0,63.0 L7.9,61.3 L5.6,59.4 L4.0,57.3 L3.7,54.9 L4.9,52.4 L7.0,50.0 L9.2,47.9 L10.5,45.9 L10.5,43.7 L9.3,41.3 L7.6,38.6 L6.3,35.8 L6.3,33.2 L7.7,31.2 L10.1,29.7 L12.8,28.5 L14.9,27.2 L16.0,25.3 L16.3,22.7 L16.2,19.5 L16.5,16.5 L17.7,14.1 L20.1,13.0 L23.2,13.1 L26.5,13.8 L29.4,14.2 L31.6,13.8 L33.2,12.3 L34.6,9.8 L36.1,7.3 L38.1,5.6 L40.5,5.3 L43.1,6.3 L45.6,8.0 L47.9,9.4 L50.0,9.8 L52.2,8.9 L54.5,7.0 L57.2,4.9 L59.9,3.6 L62.4,3.7 L64.5,5.4 L66.1,8.0 L67.5,10.7 L69.1,12.6 L71.1,13.4 L73.8,13.3 L76.8,13.1 L79.6,13.4 L81.6,14.9 L82.5,17.5 L82.5,20.7 L82.2,23.9 L82.3,26.5 L83.4,28.3 L85.7,29.4 L88.6,30.3 L91.4,31.6 L93.2,33.4 L93.7,35.8 L92.9,38.5 L91.7,41.1 L90.9,43.5 L91.2,45.7 L92.7,47.8 Z";
 
 /** The prize as a wax seal: the amount is pressed into it, tilted a little so a list of them reads as stamped. */
-export function Seal({ amount, unit = "USDC", tilt = 0, dim = false, size = 88 }: { amount: string; unit?: string; tilt?: number; dim?: boolean; size?: number }) {
+export function Seal({ amount, unit = "USDC", tilt = 0, dim = false, size = 88, title }: { amount: string; unit?: string; tilt?: number; dim?: boolean; size?: number; title?: string }) {
   return (
-    <span className={`seal${dim ? " seal-dim" : ""}`} style={{ width: size, height: size, transform: `rotate(${tilt}deg)` }}>
+    <span className={`seal${dim ? " seal-dim" : ""}`} title={title} style={{ width: size, height: size, transform: `rotate(${tilt}deg)` }}>
       <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden>
         <path d={SEAL} className="seal-wax" />
         <circle cx="50" cy="50" r="34" className="seal-ring" />
@@ -42,37 +43,37 @@ const TILT = [-7, 4, -3, 6, -5, 2, -6, 5, -2, 7, -4];
 
 /** One work order: seal, sponsor, title, branch chip, entries, and the days left. */
 /** An order on the board. `start` (when it was posted, from the contract's event) drives the time bar. */
-export function OrderRow({ b, i, local, start }: { b: Entry; i: number; local: { rate: number; cur: string } | null; start?: number }) {
+export function OrderRow({ b, i, local, start, t, f }: { b: Entry; i: number; local: { rate: number; cur: string } | null; start?: number; t: T; f: Format }) {
   const now = Date.now() / 1000;
   const open = b.status === Status.Open;
   const ended = b.deadline < now;
   const days = Math.max(0, Math.ceil((b.deadline - now) / 86_400));
   // How much of the entry window has gone, 0 to 1; shown only while entries are open.
   const spent = open && !ended && start && b.deadline > start ? Math.min(1, Math.max(0, (now - start) / (b.deadline - start))) : null;
-  const amount = local ? fiat(b.total * local.rate, local.cur).replace(/\s?[A-Z]{3}$/, "") : usd(b.total);
+  const amount = local ? f.fiat(b.total * local.rate, local.cur).replace(/\s?[A-Z]{3}$/, "") : f.usd(b.total);
   return (
     <li>
       <Link href={`/b/${b.id}`} className={`order${open ? "" : " order-closed"}`}>
-        <Seal amount={amount} unit={local ? local.cur : "USDC"} tilt={TILT[i % TILT.length]} dim={!open} />
+        <Seal amount={amount} title={local ? undefined : f.exact(b.total)} unit={local ? local.cur : "USDC"} tilt={TILT[i % TILT.length]} dim={!open} />
         <span className="order-body">
           <span className="order-sponsor"><SponsorLogo name={b.sponsorName} logo={b.verified} size={24} />{b.sponsorName}</span>
           <span className="order-title">{b.title}</span>
           <span className="order-tags">
-            <span className={`dal-chip dal-${KIND_SLUG[b.kind]}`}>{KIND_LABEL[b.kind]}</span>
-            {b.allowAgents && open && <span className="tag-line"><AgentIcon size={12} /> Agents welcome</span>}
-            {b.meta?.buildersOnly && <span className="tag-line">Verified builders</span>}
-            <span className="muted">{b.submissions} {b.submissions === 1 ? "entry" : "entries"}</span>
+            <span className={`dal-chip dal-${KIND_SLUG[b.kind]}`}>{t(KIND_LABEL[b.kind])}</span>
+            {b.allowAgents && open && <span className="tag-line"><AgentIcon size={12} /> {t("Agents welcome")}</span>}
+            {b.meta?.buildersOnly && <span className="tag-line">{t("Verified builders")}</span>}
+            <span className="muted">{b.submissions === 1 ? t("{n} entry", { n: b.submissions }) : t("{n} entries", { n: b.submissions })}</span>
           </span>
         </span>
         <span className="order-due">
           {!open ? (
-            <><b>{b.status === Status.Awarded ? "Paid" : "Split"}</b><small>closed</small></>
+            <><b>{b.status === Status.Awarded ? t("Paid") : t("Split")}</b><small>{t("closed")}</small></>
           ) : ended ? (
-            <><b>Judging</b><small>{relative(b.judgeEnd)}</small></>
+            <><b>{t("Judging")}</b><small>{f.relative(b.judgeEnd)}</small></>
           ) : (
-            <><b className={days <= 2 ? "due-hot" : undefined}>{days} {days === 1 ? "day" : "days"}</b><small>left</small></>
+            <><b className={days <= 2 ? "due-hot" : undefined}>{days === 1 ? t("{n} day", { n: days }) : t("{n} days", { n: days })}</b><small>{t("left")}</small></>
           )}
-          {spent !== null && <span className={`order-time${spent > 0.8 ? " hot" : ""}`} title={`${Math.round(spent * 100)}% of the entry window has passed`}><i style={{ width: `${Math.max(4, spent * 100)}%` }} /></span>}
+          {spent !== null && <span className={`order-time${spent > 0.8 ? " hot" : ""}`} title={t("{p}% of the entry window has passed", { p: Math.round(spent * 100) })}><i style={{ width: `${Math.max(4, spent * 100)}%` }} /></span>}
         </span>
       </Link>
     </li>
@@ -80,7 +81,7 @@ export function OrderRow({ b, i, local, start }: { b: Entry; i: number; local: {
 }
 
 /** A branch card: the bounties of one kind, what is sealed in them, who is in, and the nearest deadline. */
-export function BranchCard({ kind, board, active, href, faces }: { kind: number; board: Entry[]; active: boolean | null; href: string; faces: Record<string, { avatar?: string }> }) {
+export function BranchCard({ kind, board, active, href, faces, t, f }: { kind: number; board: Entry[]; active: boolean | null; href: string; faces: Record<string, { avatar?: string }>; t: T; f: Format }) {
   const now = Date.now() / 1000;
   const open = board.filter((b) => b.kind === kind && b.status === Status.Open && b.deadline > now);
   const sealed = open.reduce((a, b) => a + b.total, 0);
@@ -91,13 +92,13 @@ export function BranchCard({ kind, board, active, href, faces }: { kind: number;
   return (
     <Link href={href} className={`branch dal-${KIND_SLUG[kind]}${active ? " is-on" : active === false ? " is-dim" : ""}`} aria-current={active ? "true" : undefined}>
       <BranchArt kind={kind} />
-      <span className="branch-name">{KIND_LABEL[kind]}</span>
-      <span className="branch-sum">{open.length} open, {usd(sealed)} USDC sealed</span>
-      <span className="branch-bar-label"><span>Still open</span><span>{open.length}/{all}</span></span>
+      <span className="branch-name">{t(KIND_LABEL[kind])}</span>
+      <span className="branch-sum">{t("{n} open, {amount} USDC sealed", { n: open.length, amount: f.usd(sealed) })}</span>
+      <span className="branch-bar-label"><span>{t("Still open")}</span><span>{open.length}/{all}</span></span>
       <span className="branch-bar" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <span key={i} className={i < filled ? "on" : undefined} />)}</span>
       <span className="branch-foot">
         <span className="branch-faces">{people.slice(0, 3).map((p) => <Identicon key={p.address} address={p.address} agent={p.agent} size={30} src={p.agent ? undefined : faces[p.address]?.avatar} />)}</span>
-        <span>{nearest === null ? "Nothing open" : nearest === 0 ? "Closes today" : `Nearest ${nearest} ${nearest === 1 ? "day" : "days"}`}</span>
+        <span>{nearest === null ? t("Nothing open") : nearest === 0 ? t("Closes today") : nearest === 1 ? t("Nearest {n} day", { n: nearest }) : t("Nearest {n} days", { n: nearest })}</span>
       </span>
     </Link>
   );

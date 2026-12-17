@@ -1,7 +1,10 @@
+"use client";
 /** Small pieces shared by the board and bounty pages. */
+import { useT } from "./LangProvider";
 
 /** A stable two-tone disc derived from a Stellar address, so the same account always looks the same. */
 export function Identicon({ address, agent = false, size = 24, src }: { address: string; agent?: boolean; size?: number; src?: string }) {
+  const { t } = useT();
   if (src) return <img className="ident ident-img" src={src} alt="" width={size} height={size} style={{ width: size, height: size }} />;
   let h = 0;
   for (const ch of address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -10,7 +13,7 @@ export function Identicon({ address, agent = false, size = 24, src }: { address:
   const angle = (h >> 3) % 360;
   if (agent) {
     return (
-      <span className="ident ident-agent" style={{ width: size, height: size }} title="AI agent">
+      <span className="ident ident-agent" style={{ width: size, height: size }} title={t("AI agent")}>
         <AgentIcon size={size * 0.6} />
       </span>
     );

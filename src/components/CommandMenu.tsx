@@ -1,28 +1,31 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "./LangProvider";
+import type { T } from "@/lib/t";
 
 type Hit = { kind: "bounty" | "person" | "project" | "page"; title: string; sub: string; href: string };
 
-const PAGES: Hit[] = [
-  { kind: "page", title: "Bounties", sub: "Every open bounty", href: "/app" },
-  { kind: "page", title: "Post a bounty", sub: "Lock a prize and publish", href: "/new" },
-  { kind: "page", title: "Forum", sub: "Projects, the bazaar and the help desk", href: "/forum" },
-  { kind: "page", title: "Grants", sub: "Milestone grants", href: "/grants" },
-  { kind: "page", title: "Masters", sub: "Who the contract paid the most", href: "/leaderboard" },
-  { kind: "page", title: "Your account", sub: "Wins, entries, agents and cash-out", href: "/me" },
-  { kind: "page", title: "Transfers", sub: "Every payment in and out", href: "/me/transfers" },
-  { kind: "page", title: "Agents", sub: "Connect an AI agent over MCP", href: "/agents" },
-  { kind: "page", title: "Judge mode", sub: "A whole bounty on testnet in five minutes", href: "/judge" },
-  { kind: "page", title: "Stats", sub: "Totals read from the contract", href: "/stats" },
+const PAGES = (t: T): Hit[] => [
+  { kind: "page", title: t("Bounties"), sub: t("Every open bounty"), href: "/app" },
+  { kind: "page", title: t("Post a bounty"), sub: t("Lock a prize and publish"), href: "/new" },
+  { kind: "page", title: t("Forum"), sub: t("Projects, the bazaar and the help desk"), href: "/forum" },
+  { kind: "page", title: t("Grants"), sub: t("Milestone grants"), href: "/grants" },
+  { kind: "page", title: t("Masters"), sub: t("Who the contract paid the most"), href: "/leaderboard" },
+  { kind: "page", title: t("Your account"), sub: t("Wins, entries, agents and cash-out"), href: "/me" },
+  { kind: "page", title: t("Transfers"), sub: t("Every payment in and out"), href: "/me/transfers" },
+  { kind: "page", title: t("Agents"), sub: t("Connect an AI agent over MCP"), href: "/agents" },
+  { kind: "page", title: t("Judge mode"), sub: t("A whole bounty on testnet in five minutes"), href: "/judge" },
+  { kind: "page", title: t("Stats"), sub: t("Totals read from the contract"), href: "/stats" },
 ];
-const LABEL = { bounty: "Bounty", person: "Person", project: "Project", page: "Page" };
+const LABEL = (t: T) => ({ bounty: t("Bounty"), person: t("Person"), project: t("Project"), page: t("Page") });
 
 /**
  * Cmd+K / Ctrl+K (or "/") opens a jump menu over bounties, people, Forum projects and pages.
  * The header's search box opens it too; without JavaScript that box still searches the board.
  */
 export function CommandMenu() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -44,15 +47,15 @@ export function CommandMenu() {
   useEffect(() => { if (open) { setQ(""); setI(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
   useEffect(() => {
     const term = q.trim().toLowerCase();
-    const pages = PAGES.filter((p) => !term || p.title.toLowerCase().includes(term) || p.sub.toLowerCase().includes(term));
+    const pages = PAGES(t).filter((p) => !term || p.title.toLowerCase().includes(term) || p.sub.toLowerCase().includes(term));
     if (term.length < 2) { setHits(pages); return; }
     const ctrl = new AbortController();
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal }).then((r) => r.json())
         .then((d: { hits: Hit[] }) => { setHits([...d.hits, ...pages]); setI(0); }).catch(() => {});
     }, 120);
-    return () => { clearTimeout(t); ctrl.abort(); };
-  }, [q]);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  }, [q, t]);
 
   if (!open) return null;
   const go = (h?: Hit) => { if (!h) return; setOpen(false); router.push(h.href); };
@@ -63,19 +66,19 @@ export function CommandMenu() {
   };
   return (
     <div className="cmdk-backdrop" onClick={() => setOpen(false)}>
-      <div className="cmdk" role="dialog" aria-modal="true" aria-label="Jump to" onClick={(e) => e.stopPropagation()}>
-        <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Search bounties, people, projects or pages"
+      <div className="cmdk" role="dialog" aria-modal="true" aria-label={t("Jump to")} onClick={(e) => e.stopPropagation()}>
+        <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={t("Search bounties, people, projects or pages")}
           role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-activedescendant={hits[i] ? `cmdk-${i}` : undefined} />
         <ul id="cmdk-list" role="listbox">
           {hits.map((h, n) => (
             <li key={`${h.kind}-${h.href}`} id={`cmdk-${n}`} role="option" aria-selected={n === i} onMouseEnter={() => setI(n)} onClick={() => go(h)}>
-              <span className={`cmdk-kind k-${h.kind}`}>{LABEL[h.kind]}</span>
+              <span className={`cmdk-kind k-${h.kind}`}>{LABEL(t)[h.kind]}</span>
               <span className="cmdk-main"><b>{h.title}</b><small>{h.sub}</small></span>
             </li>
           ))}
-          {hits.length === 0 && <li className="cmdk-none">Nothing matches. Press Enter to search the board for “{q}”.</li>}
+          {hits.length === 0 && <li className="cmdk-none">{t("Nothing matches. Press Enter to search the board for “{q}”.", { q })}</li>}
         </ul>
-        <p className="cmdk-foot"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+        <p className="cmdk-foot"><kbd>↑</kbd><kbd>↓</kbd> {t("to move")} · <kbd>Enter</kbd> {t("to open")} · <kbd>Esc</kbd> {t("to close")}</p>
       </div>
     </div>
   );
@@ -83,9 +86,10 @@ export function CommandMenu() {
 
 /** The header search box: typing or clicking opens the command menu. */
 export function SearchTrigger() {
+  const { t } = useT();
   return (
-    <button type="button" className="gnav-search-btn" aria-label="Search (Cmd+K)" onClick={() => window.dispatchEvent(new Event("lonca:search"))}>
-      <span>Search</span><kbd>⌘K</kbd>
+    <button type="button" className="gnav-search-btn" aria-label={t("Search (Cmd+K)")} onClick={() => window.dispatchEvent(new Event("lonca:search"))}>
+      <span>{t("Search")}</span><kbd>⌘K</kbd>
     </button>
   );
 }

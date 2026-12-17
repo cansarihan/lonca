@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useT } from "./LangProvider";
 
 export const THEME_KEY = "lonca:theme";
 
 /** Dark by default; light when chosen. The choice is stored in this browser only. */
 export function ThemeToggle() {
+  const { t } = useT();
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.dataset.theme !== "light"), []);
   function flip() {
@@ -15,7 +17,7 @@ export function ThemeToggle() {
     try { localStorage.setItem(THEME_KEY, next ? "dark" : "light"); } catch {}
   }
   return (
-    <button type="button" className="theme-toggle" onClick={flip} aria-pressed={dark} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} title={dark ? "Light theme" : "Dark theme"}>
+    <button type="button" className="theme-toggle" onClick={flip} aria-pressed={dark} aria-label={dark ? t("Switch to light theme") : t("Switch to dark theme")} title={dark ? t("Light theme") : t("Dark theme")}>
       {dark ? (
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="4.2" />

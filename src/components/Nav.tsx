@@ -5,17 +5,17 @@ import { NavLinks } from "./NavLinks";
 import { Bell } from "./Notifications";
 import { CommandMenu, SearchTrigger } from "./CommandMenu";
 import { mascot } from "@/lib/server/mascot";
-import { lang as loadLang } from "@/lib/server/lang";
+import { i18n } from "@/lib/server/lang";
 import { DICT } from "@/lib/i18n";
 import { LangSwitch } from "./LangSwitch";
 
 /** The app header: logo pill, segmented sections, search, theme, notifications and the account. */
 export async function Nav() {
   const { still } = mascot();
-  const lang = await loadLang();
+  const { t, lang } = await i18n();
   return (
     <header className="gnav">
-      <Link href="/" className="gnav-brand" aria-label="Lonca home">
+      <Link href="/" className="gnav-brand" aria-label={t("Lonca home")}>
         <span className="gnav-logo"><img src={still ?? "/mascot/still.png"} alt="" width={18} height={25} /></span>
         Lonca
       </Link>

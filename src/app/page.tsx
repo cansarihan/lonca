@@ -9,9 +9,9 @@ import { LandingBounties, type Card } from "@/components/LandingBounties";
 import { loadBoard, loadEvents, totals, type Activity } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { Status } from "@/lib/server/lonca";
-import { KIND_LABEL, expert, short, usd } from "@/lib/format";
+import { KIND_LABEL, expert, short } from "@/lib/format";
 import { faces as loadFaces } from "@/lib/server/profile";
-import { lang as loadLang } from "@/lib/server/lang";
+import { i18n } from "@/lib/server/lang";
 import { DICT } from "@/lib/i18n";
 import { LangSwitch } from "@/components/LangSwitch";
 
@@ -22,8 +22,8 @@ export default async function Landing() {
     memo("board", 20, loadBoard),
     memo("events", 20, loadEvents).catch(() => [] as Activity[]),
   ]);
-  const t = totals(board, allEvents);
-  const lang = await loadLang();
+  const tot = totals(board, allEvents);
+  const { t, f, lang } = await i18n();
   const d = DICT[lang];
   const now = Date.now() / 1000;
   const cards: Card[] = board
@@ -32,7 +32,7 @@ export default async function Landing() {
     .map((b) => {
       const days = Math.max(0, Math.ceil((b.deadline - now) / 86_400));
       return {
-        id: b.id, kind: KIND_LABEL[b.kind], title: b.title, reward: `${usd(b.total)} USDC`,
+        id: b.id, kind: KIND_LABEL[b.kind], title: b.title, reward: `${f.usd(b.total)} USDC`,
         due: days === 0 ? d.list.today : d.list.left(days),
         people: d.list.entries(b.submissions),
       };
@@ -47,18 +47,17 @@ export default async function Landing() {
   // The newest contract events, written out as one line each, for the moving strip.
   const feed = [...allEvents].filter((e) => e.kind === "paid" || e.kind === "created" || e.kind === "submitted").sort((a, b) => b.at - a.at).slice(0, 14).map((e) => ({
     key: `${e.tx}-${e.kind}-${e.who}`, tx: e.tx,
-    text: e.kind === "paid" ? `${who(e.who)} ${d.feed.won} ${usd(e.amount ?? 0)} USDC` : e.kind === "created" ? `${d.feed.newBounty}: ${titles.get(e.id) ?? `#${e.id}`}` : `${who(e.who)} ${d.feed.entered} ${titles.get(e.id) ?? `#${e.id}`}`,
+    text: e.kind === "paid" ? `${who(e.who)} ${d.feed.won} ${f.usd(e.amount ?? 0)} USDC` : e.kind === "created" ? `${d.feed.newBounty}: ${titles.get(e.id) ?? `#${e.id}`}` : `${who(e.who)} ${d.feed.entered} ${titles.get(e.id) ?? `#${e.id}`}`,
   }));
-  const ago = (at: number) => { const m = Math.max(1, Math.round((Date.now() / 1000 - at) / 60)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 
   return (
     <div className="landing-g">
       <header className="l-nav">
-        <Link href="/" className="l-brand" aria-label="Lonca home">
+        <Link href="/" className="l-brand" aria-label={t("Lonca home")}>
           <Mark size={42} tile={false} />
           <span>Lonca</span>
         </Link>
-        <nav aria-label="Main">
+        <nav aria-label={t("Main")}>
           <Link href="/app">{d.nav.bounties}</Link>
           <a href="#how">{d.nav.how}</a>
           <Link href="/forum">{d.nav.forum}</Link>
@@ -78,18 +77,18 @@ export default async function Landing() {
           </div>
           <Runners still={m.still} run={m.run} />
           <dl className="l-stats">
-            <div><dt>{d.stats.locked}</dt><dd>{usd(t.locked)} USDC</dd></div>
-            <div><dt>{d.stats.paid}</dt><dd>{usd(t.paid)} USDC</dd></div>
+            <div><dt>{d.stats.locked}</dt><dd>{f.usd(tot.locked)} USDC</dd></div>
+            <div><dt>{d.stats.paid}</dt><dd>{f.usd(tot.paid)} USDC</dd></div>
             <div><dt>{d.stats.winners}</dt><dd>{winners}</dd></div>
-            <div><dt>{d.stats.open}</dt><dd>{t.open}</dd></div>
-            {last && <div className="l-stat-link"><dt>{d.stats.last} · {ago(last.at)}</dt><dd><a href={expert("tx", last.tx)} target="_blank" rel="noreferrer">{usd(last.amount ?? 0)} USDC ↗</a></dd></div>}
+            <div><dt>{d.stats.open}</dt><dd>{tot.open}</dd></div>
+            {last && <div className="l-stat-link"><dt>{d.stats.last} · {f.relative(last.at)}</dt><dd><a href={expert("tx", last.tx)} target="_blank" rel="noreferrer">{f.usd(last.amount ?? 0)} USDC ↗</a></dd></div>}
           </dl>
           {feed.length > 0 && (
             <div className="l-feed" aria-label={d.stats.feed}>
               <div className="l-feed-track">
                 {[0, 1].map((copy) => (
                   <span key={copy} className="l-feed-run" aria-hidden={copy === 1}>
-                    {feed.map((f) => <a key={`${copy}-${f.key}`} href={expert("tx", f.tx)} target="_blank" rel="noreferrer" tabIndex={copy ? -1 : 0}><i />{f.text}</a>)}
+                    {feed.map((x) => <a key={`${copy}-${x.key}`} href={expert("tx", x.tx)} target="_blank" rel="noreferrer" tabIndex={copy ? -1 : 0}><i />{x.text}</a>)}
                   </span>
                 ))}
               </div>
@@ -119,7 +118,7 @@ export default async function Landing() {
               <p>{d.cta.p}</p>
               <Link href="/new" className="l-btn l-btn-green">{d.cta.btn}</Link>
             </div>
-            <img src="/mascot/still.png" alt="Lonca mascot" className="l-cta-mascot" />
+            <img src="/mascot/still.png" alt={t("Lonca mascot")} className="l-cta-mascot" />
           </div>
         </section>
       </main>
@@ -130,7 +129,7 @@ export default async function Landing() {
           <BuiltOnStellar height={18} />
           <nav><Link href="/agents">{d.foot.agents}</Link><a href="https://github.com/cansarihan/lonca" target="_blank" rel="noreferrer">GitHub</a><Link href="/stats">{d.foot.stats}</Link><Link href="/judge">{d.foot.judge}</Link></nav>
         </div>
-        <p className="l-wrap">Lonca is an independent project; it is not affiliated with, endorsed or sponsored by the Stellar Development Foundation. Stellar and the Stellar logo are trademarks of the Stellar Development Foundation.</p>
+        <p className="l-wrap">{t("Lonca is an independent project; it is not affiliated with, endorsed or sponsored by the Stellar Development Foundation. Stellar and the Stellar logo are trademarks of the Stellar Development Foundation.")}</p>
       </footer>
     </div>
   );

@@ -1,1 +1,4 @@
 /* app */
+/* Branch card footer: longer Turkish/Spanish "nearest deadline" text wraps instead of overflowing the card. */
+.branch-foot { white-space: normal; gap: 8px; }
+.branch-foot > span:last-child { text-align: right; }

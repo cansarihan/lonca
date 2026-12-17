@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { rankOf } from "@/lib/format";
 import { api, useWallet } from "./wallet";
 import { Mark } from "./Mark";
+import { useT } from "./LangProvider";
+import { LOCALE } from "@/lib/t";
+import type { Lang } from "@/lib/i18n";
 
 type Mine = {
   wins: { id: number; title: string; rank: number; amount: number }[];
@@ -22,17 +25,20 @@ function useMine() {
   return mine;
 }
 
-const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Two decimals, always, with the visitor's separators; the cents are drawn smaller. */
+const money = (n: number, lang: Lang) => new Intl.NumberFormat(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
 export function GuildGreeting({ open }: { open: number }) {
   const w = useWallet();
   const mine = useMine();
+  const { t } = useT();
+  const name = w.profile?.name;
   return (
     <div>
       <p className="hello">
-        {w.address ? <>Hi {w.profile?.name ?? "there"}, your place in the guild: <b>{rankOf(mine?.wins.length ?? 0)}</b>{!w.profile?.name && <> · <Link href="/welcome" className="inline-link">Finish setting up</Link></>}</> : <>Every prize here is sealed in escrow before anyone starts.</>}
+        {w.address ? <>{name ? t("Hi {name}, your place in the guild:", { name }) : t("Hi there, your place in the guild:")} <b>{t(rankOf(mine?.wins.length ?? 0))}</b>{!name && <> · <Link href="/welcome" className="inline-link">{t("Finish setting up")}</Link></>}</> : <>{t("Every prize here is sealed in escrow before anyone starts.")}</>}
       </p>
-      <h1>{open === 1 ? "One bounty is" : `${open} bounties are`} waiting in the guild today.</h1>
+      <h1>{open === 1 ? t("One bounty is waiting in the guild today.") : t("{n} bounties are waiting in the guild today.", { n: open })}</h1>
     </div>
   );
 }
@@ -41,14 +47,15 @@ export function GuildGreeting({ open }: { open: number }) {
 export function BalanceStack() {
   const w = useWallet();
   const mine = useMine();
+  const { t, lang } = useT();
   if (!w.address) {
     return (
       <div className="purse purse-empty">
         <div className="purse-main">
-          <span className="purse-label">Your purse <Mark size={24} /></span>
-          <b className="purse-big">0<small>.00 USDC</small></b>
-          <span>Sign in to see what you hold and what you have won.</span>
-          <button type="button" className="btn btn-ink btn-sm" onClick={w.openSignIn}>Sign in</button>
+          <span className="purse-label">{t("Your purse")} <Mark size={24} /></span>
+          <b className="purse-big">0<small>{money(0, lang).slice(1)} USDC</small></b>
+          <span>{t("Sign in to see what you hold and what you have won.")}</span>
+          <button type="button" className="btn btn-ink btn-sm" onClick={w.openSignIn}>{t("Sign in")}</button>
         </div>
       </div>
     );
@@ -56,11 +63,11 @@ export function BalanceStack() {
   const earned = (mine?.wins ?? []).reduce((a, x) => a + x.amount, 0);
   const waiting = (mine?.entries ?? []).filter((e) => e.status === 0 && !e.rejected).length;
   const short = `${w.address.slice(0, 4)}…${w.address.slice(-4)}`;
-  const wins = mine ? `${mine.wins.length} ${mine.wins.length === 1 ? "win" : "wins"} paid by the contract` : "Reading the contract…";
+  const wins = mine ? (mine.wins.length === 1 ? t("{n} win paid by the contract", { n: 1 }) : t("{n} wins paid by the contract", { n: mine.wins.length })) : t("Reading the contract…");
   const cards: PurseCard[] = [
-    { key: "earned", label: "You earned", amount: money(earned), unit: "USDC", line: wins, tone: "lime" },
-    { key: "wallet", label: "Wallet", amount: money(w.account?.usdc ?? 0), unit: "USDC", line: `${money(w.account?.xlm ?? 0)} XLM for network fees`, tone: "content" },
-    { key: "entries", label: "Entries in play", amount: String(waiting), unit: waiting === 1 ? "entry" : "entries", line: waiting ? "Waiting for the sponsor's pick" : "Enter a bounty to see it here", tone: "design" },
+    { key: "earned", label: t("You earned"), amount: money(earned, lang), unit: "USDC", line: wins, tone: "lime" },
+    { key: "wallet", label: t("Wallet"), amount: money(w.account?.usdc ?? 0, lang), unit: "USDC", line: t("{amount} XLM for network fees", { amount: money(w.account?.xlm ?? 0, lang) }), tone: "content" },
+    { key: "entries", label: t("Entries in play"), amount: String(waiting), unit: waiting === 1 ? t("entry") : t("entries"), line: waiting ? t("Waiting for the sponsor's pick") : t("Enter a bounty to see it here"), tone: "design" },
   ];
   return <PurseStack cards={cards} foot={short} />;
 }
@@ -69,6 +76,7 @@ type PurseCard = { key: string; label: string; amount: string; unit: string; lin
 
 /** Three cards in a stack. Tap a card behind to bring it forward; tap the front one to send it to the back. */
 function PurseStack({ cards, foot }: { cards: PurseCard[]; foot: string }) {
+  const { t } = useT();
   const [order, setOrder] = useState(() => cards.map((_, i) => i));
   const [flip, setFlip] = useState(0);
   const bring = (i: number) => {
@@ -79,16 +87,18 @@ function PurseStack({ cards, foot }: { cards: PurseCard[]; foot: string }) {
     <div className="purse purse-stack">
       {cards.map((c, i) => {
         const depth = order.indexOf(i);
-        const [whole, cents] = c.amount.split(".");
+        // Split off the two decimals whatever the separator: "1,234.50" and "1.234,50" alike.
+        const m = c.amount.match(/^(.*)([.,])(\d{2})$/);
+        const [whole, sep, cents] = m ? [m[1], m[2], m[3]] : [c.amount, "", undefined];
         return (
           <button type="button" key={c.key} className={`pcard pcard-${c.tone} pcard-d${depth}`} onClick={() => bring(i)}
-            aria-label={depth === 0 ? `${c.label}: ${c.amount} ${c.unit}. Show the next card` : `Show ${c.label}`}>
+            aria-label={depth === 0 ? t("{label}: {amount} {unit}. Show the next card", { label: c.label, amount: c.amount, unit: c.unit }) : t("Show {label}", { label: c.label })}>
             <span key={depth === 0 ? flip : undefined} className={depth === 0 ? "pcard-in" : undefined}>
               <span className="purse-label">{c.label} {depth === 0 ? <Mark size={24} /> : <span className="pcard-peek">{c.amount} {c.unit}</span>}</span>
-              <b className="purse-big">{whole}{cents !== undefined ? <small>.{cents} {c.unit}</small> : <small> {c.unit}</small>}</b>
+              <b className="purse-big">{whole}{cents !== undefined ? <small>{sep}{cents} {c.unit}</small> : <small> {c.unit}</small>}</b>
               <span>{c.line}</span>
             </span>
-            <span className="purse-foot"><span className="mono">{foot}</span><span>Stellar testnet</span></span>
+            <span className="purse-foot"><span className="mono">{foot}</span><span>{t("Stellar testnet")}</span></span>
           </button>
         );
       })}
@@ -101,23 +111,24 @@ function PurseStack({ cards, foot }: { cards: PurseCard[]; foot: string }) {
 export function InProgress() {
   const w = useWallet();
   const mine = useMine();
+  const { t, f } = useT();
   if (!w.address || !mine) return null;
   const now = Date.now() / 1000;
   const items = [
     ...mine.entries.filter((e) => e.status === 0).map((e) => ({
-      id: e.id, title: e.title, who: "You entered",
-      badge: e.rejected ? "Marked as spam" : e.deadline < now ? "Awaiting results" : "Entry in",
+      id: e.id, title: e.title, who: t("You entered"),
+      badge: e.rejected ? t("Marked as spam") : e.deadline < now ? t("Awaiting results") : t("Entry in"),
       tone: e.rejected ? "bad" : e.deadline < now ? "wait" : "ok",
-      step: e.deadline < now ? 4 : 2, left: e.deadline < now ? "Sponsor is judging" : "You can still update it",
+      step: e.deadline < now ? 4 : 2, left: e.deadline < now ? t("Sponsor is judging") : t("You can still update it"),
     })),
     ...mine.posted.filter((p) => p.status === 0).map((p) => ({
-      id: p.id, title: p.title, who: "You funded", badge: `${p.submissions} ${p.submissions === 1 ? "entry" : "entries"}`, tone: "ok", step: 3, left: `${p.total} USDC sealed`,
+      id: p.id, title: p.title, who: t("You funded"), badge: p.submissions === 1 ? t("{n} entry", { n: 1 }) : t("{n} entries", { n: p.submissions }), tone: "ok", step: 3, left: t("{amount} USDC sealed", { amount: f.usd(p.total) }),
     })),
   ].slice(0, 4);
   if (!items.length) return null;
   return (
     <section className="tile" aria-labelledby="wip">
-      <div className="tile-head"><h2 id="wip">Your work in progress</h2><Link href="/me" className="tile-link">See all</Link></div>
+      <div className="tile-head"><h2 id="wip">{t("Your work in progress")}</h2><Link href="/me" className="tile-link">{t("See all")}</Link></div>
       <div className="wip">
         {items.map((it) => (
           <Link key={`${it.who}${it.id}`} href={`/b/${it.id}`} className="wip-card">
