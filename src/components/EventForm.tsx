@@ -2,11 +2,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet } from "./wallet";
+import { useT } from "./LangProvider";
 
 type Option = { id: number; title: string; sponsor: string; total: number };
 
 export function EventForm({ options }: { options: Option[] }) {
   const w = useWallet();
+  const { t, f } = useT();
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -33,29 +35,29 @@ export function EventForm({ options }: { options: Option[] }) {
 
   return (
     <form className="block event-form" onSubmit={submit}>
-      <label htmlFor="ev-name">Name</label>
+      <label htmlFor="ev-name">{t("Name")}</label>
       <input id="ev-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Build Your Bridge on Lonca" required />
-      <label htmlFor="ev-slug">Address</label>
+      <label htmlFor="ev-slug">{t("Address")}</label>
       <div className="slug-row"><span className="muted">loncaapp.live/e/</span><input id="ev-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={auto || "build-your-bridge"} /></div>
-      <label htmlFor="ev-tag">One line</label>
-      <input id="ev-tag" value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={140} placeholder="Bounties for builders across LatAm, Türkiye and APAC" />
-      <label htmlFor="ev-desc">About</label>
+      <label htmlFor="ev-tag">{t("One line")}</label>
+      <input id="ev-tag" value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={140} placeholder={t("Bounties for builders across LatAm, Türkiye and APAC")} />
+      <label htmlFor="ev-desc">{t("About")}</label>
       <textarea id="ev-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
-      <label htmlFor="ev-url">Link (optional)</label>
+      <label htmlFor="ev-url">{t("Link (optional)")}</label>
       <input id="ev-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
       <fieldset>
-        <legend>Bounties</legend>
-        {options.length === 0 && <p className="muted small">There are no open bounties to add yet.</p>}
+        <legend>{t("Bounties")}</legend>
+        {options.length === 0 && <p className="muted small">{t("There are no open bounties to add yet.")}</p>}
         {options.map((o) => (
           <label key={o.id} className="pick">
             <input type="checkbox" checked={picked.includes(o.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, o.id] : p.filter((x) => x !== o.id)))} />
-            <span><strong>{o.title}</strong><span className="muted small"> · {o.sponsor} · {o.total} USDC</span></span>
+            <span><strong>{o.title}</strong><span className="muted small"> · {o.sponsor} · {f.usd(o.total)} USDC</span></span>
           </label>
         ))}
       </fieldset>
-      <button className="btn btn-gold btn-block" disabled={busy || !name || picked.length === 0}>{!w.address ? "Sign in to create" : busy ? "Waiting for your signature…" : "Sign and create the event"}</button>
+      <button className="btn btn-gold btn-block" disabled={busy || !name || picked.length === 0}>{!w.address ? t("Sign in to create") : busy ? t("Waiting for your signature…") : t("Sign and create the event")}</button>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="muted small">Signing doesn&apos;t send a transaction or cost anything; it proves the page is yours.</p>
+      <p className="muted small">{t("Signing doesn't send a transaction or cost anything; it proves the page is yours.")}</p>
     </form>
   );
 }

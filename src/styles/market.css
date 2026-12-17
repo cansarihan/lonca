@@ -1,1 +1,17 @@
 /* market */
+
+/* Post a bounty: prize rows. The label column is as wide as the longest label in any language
+   ("Critical", "Kritik", "Crítica", "1st"…), shared by every row through subgrid. */
+.places { grid-template-columns: max-content minmax(0, 120px) auto auto; column-gap: 10px; justify-content: start; }
+.places .place { grid-column: 1 / -1; grid-template-columns: subgrid; justify-self: stretch; }
+.places .place-name { white-space: nowrap; }
+.places > button { grid-column: 1 / -1; }
+@media (max-width: 640px) { .places { grid-template-columns: max-content minmax(0, 96px) auto auto; } }
+@media (max-width: 520px) {
+  .places { grid-template-columns: minmax(0, 140px) auto auto; }
+  .places .place { row-gap: 4px; }
+  .places .place-name { grid-column: 1 / -1; }
+}
+
+/* Share a project: the task-type select fits "Probar en testnet" / "Testnet'te dene". */
+@media (min-width: 761px) { .sq-task-edit { grid-template-columns: minmax(140px, max-content) 1fr 1fr auto; } }

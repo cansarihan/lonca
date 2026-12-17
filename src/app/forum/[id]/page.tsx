@@ -5,12 +5,13 @@ import { GuildFooter } from "@/components/GuildFooter";
 import { ForumThreadView } from "@/components/Forum";
 import { forumThread } from "@/lib/server/forum";
 import { faces as loadFaces } from "@/lib/server/profile";
+import { i18n } from "@/lib/server/lang";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const t = await forumThread((await params).id);
-  return { title: t ? t.title : "Forum" };
+  const [th, { t }] = await Promise.all([forumThread((await params).id), i18n()]);
+  return { title: th ? th.title : t("Forum") };
 }
 
 export default async function ForumPost({ params }: { params: Promise<{ id: string }> }) {

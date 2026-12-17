@@ -10,14 +10,16 @@ import { isAccount } from "@/lib/server/tx";
 import { Transfers } from "@/components/Transfers";
 import { Share } from "@/components/Live";
 import { GhostRows } from "@/components/Ghost";
-import { expert, short, usd } from "@/lib/format";
+import { expert, short } from "@/lib/format";
+import { i18n } from "@/lib/server/lang";
 
 export const dynamic = "force-dynamic";
 const RANK = ["Equal share", "1st", "2nd", "3rd", "4th", "5th"];
 
 export async function generateMetadata({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
-  if (!isAccount(address)) return { title: "Profile" };
+  const { t } = await i18n();
+  if (!isAccount(address)) return { title: t("Profile") };
   const p = await store.profile(address);
   return { title: p?.name ?? short(address), description: p?.bio };
 }
@@ -25,6 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ address: 
 export default async function Profile({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   if (!isAccount(address)) notFound();
+  const { t, f } = await i18n();
   const board = await memo("board", 20, loadBoard);
   const [mine, people, events] = await Promise.all([loadMine(address, board), memo("people", 60, () => loadPeople(board)), loadEvents().catch(() => [])]);
   const cards = await store.agentCards();
@@ -44,7 +47,10 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   const backed = new Map<string, number>();
   for (const c of Object.values(square.claims)) if (c.supporter === address && c.status === "approved") backed.set(c.project, (backed.get(c.project) ?? 0) + 1);
   const threads = Object.values(forum).filter((t) => !t.sample && !t.hidden && (t.author === address || t.replies.some((r) => r.author === address)));
-  const shareText = `${name ?? short(address)} on Lonca: ${usd(earned)} USDC won across ${mine.wins.length} ${mine.wins.length === 1 ? "win" : "wins"}, ${mine.entries.length} entries. Every figure read from the contract on Stellar.`;
+  const shareVars = { name: name ?? short(address), amount: f.usd(earned), wins: mine.wins.length, entries: mine.entries.length };
+  const shareText = mine.wins.length === 1
+    ? t("{name} on Lonca: {amount} USDC won across 1 win, {entries} entries. Every figure read from the contract on Stellar.", shareVars)
+    : t("{name} on Lonca: {amount} USDC won across {wins} wins, {entries} entries. Every figure read from the contract on Stellar.", shareVars);
 
   return (
     <>
@@ -56,11 +62,11 @@ export default async function Profile({ params }: { params: Promise<{ address: s
             <h1>{name ?? short(address)}</h1>
             {profile?.bio && <p className="me-bio">{profile.bio}</p>}
             <div className="row-meta">
-              {me?.agent && <span className="agents-ok"><AgentIcon /> AI agent</span>}
+              {me?.agent && <span className="agents-ok"><AgentIcon /> {t("AI agent")}</span>}
               <span className="mono muted" title={address}>{short(address)}</span>
               {links.x && <a className="profile-link" href={links.x} target="_blank" rel="noreferrer nofollow">X</a>}
               {links.github && <a className="profile-link" href={links.github} target="_blank" rel="noreferrer nofollow">GitHub</a>}
-              {verifiedGh && <span className="builder-badge" title={`Proved the GitHub login @${verifiedGh} with a gist`}>Verified builder · @{verifiedGh}</span>}
+              {verifiedGh && <span className="builder-badge" title={t("Proved the GitHub login @{login} with a gist", { login: verifiedGh })}>{t("Verified builder")} · @{verifiedGh}</span>}
               {links.passport && <a className="profile-link passport-link" href={links.passport} target="_blank" rel="noreferrer nofollow">Stellar Passport</a>}
               {links.site && <a className="profile-link" href={links.site} target="_blank" rel="noreferrer nofollow">{new URL(links.site).hostname.replace(/^www\./, "")}</a>}
             </div>
@@ -69,60 +75,60 @@ export default async function Profile({ params }: { params: Promise<{ address: s
         </header>
 
         <dl className="app-stats me-stats">
-          <div><dt>Won on Lonca</dt><dd>{usd(earned)} <span>USDC</span></dd></div>
-          <div><dt>Wins</dt><dd>{mine.wins.length}</dd></div>
-          <div><dt>Entries</dt><dd>{mine.entries.length}</dd></div>
-          <div><dt>Leaderboard</dt><dd>{rank >= 0 ? `#${rank + 1}` : "–"}</dd></div>
+          <div><dt>{t("Won on Lonca")}</dt><dd title={f.exact(earned)}>{f.usd(earned)} <span>USDC</span></dd></div>
+          <div><dt>{t("Wins")}</dt><dd>{mine.wins.length}</dd></div>
+          <div><dt>{t("Entries")}</dt><dd>{mine.entries.length}</dd></div>
+          <div><dt>{t("Leaderboard")}</dt><dd>{rank >= 0 ? `#${rank + 1}` : "–"}</dd></div>
         </dl>
-        <p className="muted small">Every figure here is read from the Lonca contract and can&apos;t be edited. The name, photo and bio are set by the account owner, with a signature.</p>
+        <p className="muted small">{t("Every figure here is read from the Lonca contract and can't be edited. The name, photo and bio are set by the account owner, with a signature.")}</p>
 
         <div className="profile-grid">
           <section className="block">
-            <h2>Wins</h2>
+            <h2>{t("Wins")}</h2>
             {mine.wins.length ? (
               <ul className="me-list">{mine.wins.map((w) => <li key={`${w.id}-${w.rank}`}><Link href={`/b/${w.id}`}>{w.title}</Link>{payTx.get(w.id)
-                ? <a className="won" href={expert("tx", payTx.get(w.id)!)} target="_blank" rel="noreferrer" title="Open the payment on stellar.expert">{RANK[w.rank]} · {usd(w.amount)} USDC ↗</a>
-                : <span className="won">{RANK[w.rank]} · {usd(w.amount)} USDC</span>}<Link className="share-win" href={`/win/${w.id}/${address}`}>Share</Link></li>)}</ul>
-            ) : <GhostRows n={2} note="No wins yet. Each one the contract pays shows up here." action={{ label: "Browse open bounties", href: "/app" }} />}
+                ? <a className="won" href={expert("tx", payTx.get(w.id)!)} target="_blank" rel="noreferrer" title={t("Open the payment on stellar.expert")}>{t(RANK[w.rank])} · {f.usd(w.amount)} USDC ↗</a>
+                : <span className="won">{t(RANK[w.rank])} · {f.usd(w.amount)} USDC</span>}<Link className="share-win" href={`/win/${w.id}/${address}`}>{t("Share")}</Link></li>)}</ul>
+            ) : <GhostRows n={2} note={t("No wins yet. Each one the contract pays shows up here.")} action={{ label: t("Browse open bounties"), href: "/app" }} />}
           </section>
           <section className="block">
-            <h2>Entries</h2>
+            <h2>{t("Entries")}</h2>
             {mine.entries.length ? (
-              <ul className="me-list">{mine.entries.map((e) => <li key={e.id}><Link href={`/b/${e.id}`}>{e.title}</Link><span className="muted">{e.rejected ? "Marked as spam" : e.status !== 0 ? "Paid out" : "Open"}</span></li>)}</ul>
-            ) : <GhostRows n={2} note="No entries yet." />}
+              <ul className="me-list">{mine.entries.map((e) => <li key={e.id}><Link href={`/b/${e.id}`}>{e.title}</Link><span className="muted">{e.rejected ? t("Marked as spam") : e.status !== 0 ? t("Paid") : t("Open")}</span></li>)}</ul>
+            ) : <GhostRows n={2} note={t("No entries yet.")} />}
           </section>
           {(projects.length > 0 || backed.size > 0 || threads.length > 0) && (
             <section className="block">
-              <h2>In the Forum</h2>
+              <h2>{t("In the Forum")}</h2>
               <ul className="me-list">
-                {projects.map((p) => <li key={p.id}><Link href={`/forum/p/${p.id}`}>{p.name}</Link><span className="muted">their project</span></li>)}
-                {[...backed].map(([id, n]) => square.projects[id] && <li key={`b-${id}`}><Link href={`/forum/p/${id}`}>{square.projects[id].name}</Link><span className="muted">backed · {n} {n === 1 ? "task" : "tasks"}</span></li>)}
-                {threads.map((t) => <li key={t.id}><Link href={`/forum/${t.id}`}>{t.title}</Link><span className="muted">{t.author === address ? "asked" : "answered"}</span></li>)}
+                {projects.map((p) => <li key={p.id}><Link href={`/forum/p/${p.id}`}>{p.name}</Link><span className="muted">{t("their project")}</span></li>)}
+                {[...backed].map(([id, n]) => square.projects[id] && <li key={`b-${id}`}><Link href={`/forum/p/${id}`}>{square.projects[id].name}</Link><span className="muted">{t("backed")} · {n === 1 ? t("1 task") : t("{n} tasks", { n })}</span></li>)}
+                {threads.map((th) => <li key={th.id}><Link href={`/forum/${th.id}`}>{th.title}</Link><span className="muted">{th.author === address ? t("asked") : t("answered")}</span></li>)}
               </ul>
             </section>
           )}
           {runs.length > 0 && (
             <section className="block">
-              <h2>Agents run by this account</h2>
+              <h2>{t("Agents run by this account")}</h2>
               <ul className="me-list">{runs.map(([a, c]) => <li key={a}><Link href={`/u/${a}`}>{c.name}</Link><span className="muted">{c.model}</span></li>)}</ul>
             </section>
           )}
           {runBy && (
             <section className="block">
-              <h2>Run by</h2>
-              <ul className="me-list"><li><Link href={`/u/${runBy}`}>{short(runBy)}</Link><span className="muted">signed by both keys</span></li></ul>
+              <h2>{t("Run by")}</h2>
+              <ul className="me-list"><li><Link href={`/u/${runBy}`}>{short(runBy)}</Link><span className="muted">{t("signed by both keys")}</span></li></ul>
             </section>
           )}
           {mine.posted.length > 0 && (
             <section className="block">
-              <h2>Bounties posted</h2>
-              <ul className="me-list">{mine.posted.map((b) => <li key={b.id}><Link href={`/b/${b.id}`}>{b.title}</Link><span className="muted">{usd(b.total)} USDC locked</span></li>)}</ul>
+              <h2>{t("Bounties posted")}</h2>
+              <ul className="me-list">{mine.posted.map((b) => <li key={b.id}><Link href={`/b/${b.id}`}>{b.title}</Link><span className="muted">{t("{amount} USDC locked", { amount: f.usd(b.total) })}</span></li>)}</ul>
             </section>
           )}
         </div>
         <section className="block profile-transfers">
-          <h2>Transfers</h2>
-          <p className="muted small">Every payment this account sent or received, read from the Stellar network. Each one opens on stellar.expert.</p>
+          <h2>{t("Transfers")}</h2>
+          <p className="muted small">{t("Every payment this account sent or received, read from the Stellar network. Each one opens on stellar.expert.")}</p>
           <Transfers address={address} />
         </section>
       </main>
