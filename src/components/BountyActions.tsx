@@ -1,6 +1,7 @@
 "use client";
 /** What the signed-in person can do on a bounty right now: enter, pick winners, mark spam, or settle. */
-import { placeName } from "@/lib/places";
+import { placeT } from "@/lib/placeT";
+import { useT } from "./LangProvider";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet, ApprovalNeeded } from "./wallet";
@@ -19,6 +20,7 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 export function BountyActions(p: Props) {
   const w = useWallet();
+  const { t } = useT();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function BountyActions(p: Props) {
       {error && <p className="form-error" role="alert">{error}</p>}
       {done && (
         <p className="form-ok" role="status">
-          {done.text} {done.hash && <a href={`https://stellar.expert/explorer/testnet/tx/${done.hash}`} target="_blank" rel="noreferrer">See the transaction</a>}
+          {done.text} {done.hash && <a href={`https://stellar.expert/explorer/testnet/tx/${done.hash}`} target="_blank" rel="noreferrer">{t("See the transaction")}</a>}
         </p>
       )}
     </>
@@ -59,12 +61,14 @@ export function BountyActions(p: Props) {
     return (
       <div className="actions" id="enter">
         {unpaid === 0
-          ? <p className="muted">This bounty has paid out. Every payment is in the escrow&apos;s history.</p>
-          : <p className="muted">Winners are chosen and the escrow is empty. Lonca is sending the payouts one entry at a time; {unpaid} {unpaid === 1 ? "is" : "are"} still on the way.</p>}
+          ? <p className="muted">{t("This bounty has paid out. Every payment is in the escrow's history.")}</p>
+          : <p className="muted">{unpaid === 1
+            ? t("Winners are chosen and the escrow is empty. Lonca is sending the payouts one entry at a time; {n} is still on the way.", { n: unpaid })
+            : t("Winners are chosen and the escrow is empty. Lonca is sending the payouts one entry at a time; {n} are still on the way.", { n: unpaid })}</p>}
         {mine?.unpaid && (
           <button className="btn btn-gold btn-block" disabled={!!busy}
-            onClick={() => act("Collecting your payout", () => w.run({ kind: "claim", id: p.id, submitter: mine.address }), "Paid. Your bond and any prize are in your wallet.")}>
-            Collect my payout now
+            onClick={() => act(t("Collecting your payout"), () => w.run({ kind: "claim", id: p.id, submitter: mine.address }), t("Paid. Your bond and any prize are in your wallet."))}>
+            {t("Collect my payout now")}
           </button>
         )}
         {result}
@@ -75,13 +79,15 @@ export function BountyActions(p: Props) {
   if (p.phase === "settle") {
     return (
       <div className="actions" id="enter">
-        <p>The sponsor didn&apos;t pick winners in time. Anyone can now split the prize equally between the valid entries{p.entrants.length === 0 ? ", or return it to the sponsor if there are none" : ""}.</p>
+        <p>{p.entrants.length === 0
+          ? t("The sponsor didn't pick winners in time. Anyone can now split the prize equally between the valid entries, or return it to the sponsor if there are none.")
+          : t("The sponsor didn't pick winners in time. Anyone can now split the prize equally between the valid entries.")}</p>
         {me ? (
-          <button className="btn btn-ink btn-block" disabled={!!busy} onClick={() => act("Settling", () => w.run({ kind: "settle", id: p.id }), "Settled. The prize is split.")}>
-            Settle this bounty
+          <button className="btn btn-ink btn-block" disabled={!!busy} onClick={() => act(t("Settling"), () => w.run({ kind: "settle", id: p.id }), t("Settled. The prize is split."))}>
+            {t("Settle this bounty")}
           </button>
         ) : (
-          <button className="btn btn-ink btn-block" onClick={w.openSignIn}>Sign in to settle</button>
+          <button className="btn btn-ink btn-block" onClick={w.openSignIn}>{t("Sign in to settle")}</button>
         )}
         {result}
       </div>
@@ -91,8 +97,8 @@ export function BountyActions(p: Props) {
   if (!me) {
     return (
       <div className="actions" id="enter">
-        {p.phase === "entries" ? <button className="btn btn-gold btn-block" onClick={w.openSignIn}>Sign in to enter</button>
-          : <p className="muted">Entries are closed. The sponsor is picking winners.</p>}
+        {p.phase === "entries" ? <button className="btn btn-gold btn-block" onClick={w.openSignIn}>{t("Sign in to enter")}</button>
+          : <p className="muted">{t("Entries are closed. The sponsor is picking winners.")}</p>}
       </div>
     );
   }
@@ -102,23 +108,23 @@ export function BountyActions(p: Props) {
   if (mine) {
     return (
       <div className="actions" id="enter">
-        {!mine.rejected && <p className="you-in">You&apos;re in. Your entry is on chain, and your bond comes back when the bounty pays out.</p>}
+        {!mine.rejected && <p className="you-in">{t("You're in. Your entry is on chain, and your bond comes back when the bounty pays out.")}</p>}
         {!mine.rejected && !mine.disputed && p.phase === "entries" && (
           <button className="btn btn-line btn-block" disabled={!!busy}
-            onClick={() => act("Withdrawing your entry", () => w.run({ kind: "unenter", id: p.id }), "Withdrawn. Your 1 USDC bond is back, and you can enter again before the deadline.")}>
-            Withdraw my entry
+            onClick={() => act(t("Withdrawing your entry"), () => w.run({ kind: "unenter", id: p.id }), t("Withdrawn. Your 1 USDC bond is back, and you can enter again before the deadline."))}>
+            {t("Withdraw my entry")}
           </button>
         )}
         {mine.rejected && mine.disputed && (
-          <p>Your appeal is with the arbiter. The first prize is marked as disputed on the Trustless Work escrow, and no winners can be picked until they rule.</p>
+          <p>{t("Your appeal is with the arbiter. The first prize is marked as disputed on the Trustless Work escrow, and no winners can be picked until they rule.")}</p>
         )}
-        {mine.rejected && !mine.disputed && mine.appealed && <p>The arbiter kept the spam mark. Your bond goes to the Lonca treasury when the bounty closes.</p>}
+        {mine.rejected && !mine.disputed && mine.appealed && <p>{t("The arbiter kept the spam mark. Your bond goes to the Lonca treasury when the bounty closes.")}</p>}
         {mine.rejected && !mine.appealed && (
           <>
-            <p>The sponsor marked your entry as spam. If that&apos;s wrong, appeal once: a neutral arbiter decides, and until then the prize escrow is in dispute.</p>
+            <p>{t("The sponsor marked your entry as spam. If that's wrong, appeal once: a neutral arbiter decides, and until then the prize escrow is in dispute.")}</p>
             <button className="btn btn-ink btn-block" disabled={!!busy}
-              onClick={() => act("Opening your appeal", () => w.run({ kind: "dispute", id: p.id }), "Appeal opened. The escrow shows the dispute.")}>
-              Appeal the spam mark
+              onClick={() => act(t("Opening your appeal"), () => w.run({ kind: "dispute", id: p.id }), t("Appeal opened. The escrow shows the dispute."))}>
+              {t("Appeal the spam mark")}
             </button>
           </>
         )}
@@ -127,7 +133,7 @@ export function BountyActions(p: Props) {
     );
   }
 
-  if (p.phase === "judging") return <div className="actions" id="enter"><p className="muted">Entries are closed. The sponsor is picking winners.</p>{result}</div>;
+  if (p.phase === "judging") return <div className="actions" id="enter"><p className="muted">{t("Entries are closed. The sponsor is picking winners.")}</p>{result}</div>;
 
   return <EnterForm id={p.id} isBug={p.isBug} sealKey={p.sealKey} act={act} busy={busy} result={result} />;
 }
@@ -140,6 +146,7 @@ type ActProps = {
 
 function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBug: boolean; sealKey?: string } & ActProps) {
   const w = useWallet();
+  const { t } = useT();
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
   const [step, setStep] = useState<string | null>(null);
@@ -150,9 +157,9 @@ function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBu
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await act("Preparing your account", async () => {
+    await act(t("Preparing your account"), async () => {
       await w.prepare(setStep);
-      setStep("Waiting for your signature");
+      setStep(t("Waiting for your signature"));
       try {
         const shares = team.map((m) => ({ to: m.to.trim(), bps: Math.round(m.pct * 100) }));
         if (sealed) {
@@ -164,51 +171,51 @@ function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBu
       } finally {
         setStep(null);
       }
-    }, "Entry sent.");
+    }, t("Entry sent."));
   }
 
   return (
     <form className="actions enter" onSubmit={submit}>
       {sealed ? (
         <>
-          <label htmlFor="note">Your report</label>
+          <label htmlFor="note">{t("Your report")}</label>
           <textarea id="note" rows={7} required minLength={20} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)}
-            placeholder="What breaks, how to reproduce it on testnet, and what an attacker gains." />
-          <label htmlFor="link">Link to a proof of concept <span className="muted">(optional, sealed too)</span></label>
+            placeholder={t("What breaks, how to reproduce it on testnet, and what an attacker gains.")} />
+          <label htmlFor="link">{t("Link to a proof of concept")} <span className="muted">{t("(optional, sealed too)")}</span></label>
           <input id="link" type="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
-          <p className="sealed-note">Sealed in your browser to the sponsor&apos;s key. Lonca stores only ciphertext; the chain keeps its hash and the time it landed, which proves you found it first.</p>
+          <p className="sealed-note">{t("Sealed in your browser to the sponsor's key. Lonca stores only ciphertext; the chain keeps its hash and the time it landed, which proves you found it first.")}</p>
         </>
       ) : (
         <>
-          <label htmlFor="link">{isBug ? "Link to your private report" : "Link to your work"}</label>
+          <label htmlFor="link">{isBug ? t("Link to your private report") : t("Link to your work")}</label>
           <input id="link" type="url" required placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} />
-          <label htmlFor="note">Note for the sponsor <span className="muted">(optional)</span></label>
+          <label htmlFor="note">{t("Note for the sponsor")} <span className="muted">{t("(optional)")}</span></label>
           <textarea id="note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </>
       )}
       <details className="team" open={team.length > 0}>
-        <summary>Entering as a team</summary>
-        <p className="muted small">List everyone, yourself included, with their share. If you win, the contract splits the prize by these shares in the same payment.</p>
+        <summary>{t("Entering as a team")}</summary>
+        <p className="muted small">{t("List everyone, yourself included, with their share. If you win, the contract splits the prize by these shares in the same payment.")}</p>
         {team.map((m, i) => (
           <div className="team-row" key={i}>
-            <input aria-label={`Member ${i + 1} address`} placeholder="G… address" value={m.to}
+            <input aria-label={t("Member {n} address", { n: i + 1 })} placeholder={t("G… address")} value={m.to}
               onChange={(e) => setTeam((t) => t.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} />
-            <input aria-label={`Member ${i + 1} share in percent`} type="number" min={1} max={100} value={Number.isFinite(m.pct) ? m.pct : ""}
+            <input aria-label={t("Member {n} share in percent", { n: i + 1 })} type="number" min={1} max={100} value={Number.isFinite(m.pct) ? m.pct : ""}
               onChange={(e) => setTeam((t) => t.map((x, j) => (j === i ? { ...x, pct: e.target.valueAsNumber } : x)))} />
             <span className="muted">%</span>
-            <button type="button" className="link-btn" onClick={() => setTeam((t) => t.filter((_, j) => j !== i))}>Remove</button>
+            <button type="button" className="link-btn" onClick={() => setTeam((t) => t.filter((_, j) => j !== i))}>{t("Remove")}</button>
           </div>
         ))}
         {team.length < 5 && (
           <button type="button" className="btn btn-line btn-sm"
             onClick={() => setTeam((t) => [...t, { to: t.length === 0 ? (w.address ?? "") : "", pct: t.length === 0 ? 100 : 0 }])}>
-            Add a member
+            {t("Add a member")}
           </button>
         )}
-        {team.length > 0 && <p className={`small${teamOk ? " muted" : " form-error"}`}>Shares add up to {Math.round(teamTotal)}%{teamOk ? "." : "; they need to add up to 100%, with a valid address for each member."}</p>}
+        {team.length > 0 && <p className={`small${teamOk ? " muted" : " form-error"}`}>{teamOk ? t("Shares add up to {n}%.", { n: Math.round(teamTotal) }) : t("Shares add up to {n}%; they need to add up to 100%, with a valid address for each member.", { n: Math.round(teamTotal) })}</p>}
       </details>
-      <button className="btn btn-gold btn-block" disabled={!!busy || (sealed ? note.trim().length < 20 : !link) || !teamOk}>{sealed ? "Seal and enter with a 1 USDC bond" : "Enter with a 1 USDC bond"}</button>
-      {!sealed && <p className="muted small" title="Your link is stored with Lonca; the chain keeps its hash and the time it landed.">New accounts get test USDC for the bond.</p>}
+      <button className="btn btn-gold btn-block" disabled={!!busy || (sealed ? note.trim().length < 20 : !link) || !teamOk}>{sealed ? t("Seal and enter with a 1 USDC bond") : t("Enter with a 1 USDC bond")}</button>
+      {!sealed && <p className="muted small" title={t("Your link is stored with Lonca; the chain keeps its hash and the time it landed.")}>{t("New accounts get test USDC for the bond.")}</p>}
       {step && <p className="status" role="status"><span className="spinner" aria-hidden /> {step}…</p>}
       {!step && result}
     </form>
@@ -217,6 +224,7 @@ function EnterForm({ id, isBug, sealKey, act, busy, result }: { id: number; isBu
 
 function SponsorPanel(p: Props & ActProps) {
   const w = useWallet();
+  const { t } = useT();
   const valid = p.entrants.filter((e) => !e.rejected);
   // A bug bounty shows every severity and any can stay empty; other bounties fill places in order.
   const [picks, setPicks] = useState<string[]>(Array(p.isBug ? p.ranks : Math.min(p.ranks, valid.length)).fill(""));
@@ -230,40 +238,40 @@ function SponsorPanel(p: Props & ActProps) {
     <div className="actions" id="enter">
       {p.isBug && p.sealKey && <Reports id={p.id} sealKey={p.sealKey} />}
       {p.disputes > 0 && (
-        <p className="notice">{p.disputes === 1 ? "An entry you marked as spam has appealed." : `${p.disputes} entries you marked as spam have appealed.`} The arbiter rules first; you can pick winners after that.</p>
+        <p className="notice">{p.disputes === 1 ? t("An entry you marked as spam has appealed.") : t("{n} entries you marked as spam have appealed.", { n: p.disputes })} {t("The arbiter rules first; you can pick winners after that.")}</p>
       )}
       {p.entrants.length === 0 && (p.phase === "entries" || p.phase === "judging") && <Extend id={p.id} act={p.act} busy={p.busy} />}
       {p.phase === "entries" ? (
-        <p className="muted">This is your bounty. You can pick winners once entries close; until then you can mark spam.</p>
+        <p className="muted">{t("This is your bounty. You can pick winners once entries close; until then you can mark spam.")}</p>
       ) : valid.length === 0 ? (
-        <p className="muted">No valid entries. After the judging window anyone can settle, which returns the prize to you.</p>
+        <p className="muted">{t("No valid entries. After the judging window anyone can settle, which returns the prize to you.")}</p>
       ) : (
         <>
           {!p.isBug && <AiReview id={p.id} onUse={(order) => setPicks((ps) => ps.map((_, i) => order[i] ?? ""))} />}
-          <p>{p.isBug ? "Pick the best finding at each severity. Levels with no finding go back to you." : "Pick the winners. Places you leave out go back to you."}</p>
+          <p>{p.isBug ? t("Pick the best finding at each severity. Levels with no finding go back to you.") : t("Pick the winners. Places you leave out go back to you.")}</p>
           {picks.map((v, i) => (
             <label key={i} className="pick">
-              <span>{placeName(i, p.isBug)}</span>
+              <span>{placeT(t, i, p.isBug)}</span>
               <select value={v} onChange={(e) => setPicks((ps) => ps.map((x, j) => (j === i ? e.target.value : x)))}>
-                <option value="">{p.isBug ? "No finding at this level" : "Choose an entry"}</option>
-                {valid.map((e) => <option key={e.address} value={e.address}>{short(e.address)}{e.agent ? " (agent)" : ""}</option>)}
+                <option value="">{p.isBug ? t("No finding at this level") : t("Choose an entry")}</option>
+                {valid.map((e) => <option key={e.address} value={e.address}>{short(e.address)}{e.agent ? ` ${t("(agent)")}` : ""}</option>)}
               </select>
             </label>
           ))}
-          {!p.isBug && picks.length < p.ranks && <p className="muted small">Only {valid.length} valid {valid.length === 1 ? "entry" : "entries"}, so the remaining places return to you.</p>}
+          {!p.isBug && picks.length < p.ranks && <p className="muted small">{valid.length === 1 ? t("Only {n} valid entry, so the remaining places return to you.", { n: valid.length }) : t("Only {n} valid entries, so the remaining places return to you.", { n: valid.length })}</p>}
           <button className="btn btn-ink btn-block" disabled={!!p.busy || !ready || p.disputes > 0}
-            onClick={() => p.act("Paying winners", award, "Winners paid.")}>
-            Pay winners
+            onClick={() => p.act(t("Paying winners"), award, t("Winners paid."))}>
+            {t("Pay winners")}
           </button>
         </>
       )}
       {valid.length > 0 && (
         <details className="spam-list">
-          <summary>Mark an entry as spam</summary>
-          <p className="muted small" title="If the mark stands, its 1 USDC bond goes to the Lonca treasury, not to you.">The entrant can appeal once to a neutral arbiter.</p>
+          <summary>{t("Mark an entry as spam")}</summary>
+          <p className="muted small" title={t("If the mark stands, its 1 USDC bond goes to the Lonca treasury, not to you.")}>{t("The entrant can appeal once to a neutral arbiter.")}</p>
           {valid.map((e) => (
             <button key={e.address} className="btn btn-line btn-sm" disabled={!!p.busy}
-              onClick={() => p.act("Marking as spam", () => w.run({ kind: "reject", id: p.id, submitter: e.address }), "Marked as spam.")}>
+              onClick={() => p.act(t("Marking as spam"), () => w.run({ kind: "reject", id: p.id, submitter: e.address }), t("Marked as spam."))}>
               {short(e.address)}
             </button>
           ))}
@@ -279,6 +287,7 @@ type Opened = { address: string; at: number; report?: string; link?: string; err
 /** The sponsor opens sealed reports with a key their wallet re-derives. Nothing leaves the browser decrypted. */
 function Reports({ id, sealKey }: { id: number; sealKey: string }) {
   const w = useWallet();
+  const { t, f } = useT();
   const [open, setOpen] = useState<Opened[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -287,14 +296,14 @@ function Reports({ id, sealKey }: { id: number; sealKey: string }) {
     setBusy(true); setError(null);
     try {
       const key = await w.sealKey();
-      if (key.publicKey !== sealKey) throw new Error("This wallet's key doesn't match the one the bounty was posted with. Sign in with the wallet that posted it.");
+      if (key.publicKey !== sealKey) throw new Error(t("This wallet's key doesn't match the one the bounty was posted with. Sign in with the wallet that posted it."));
       const { reports } = await (await fetch(`/api/bounties/${id}/reports`)).json() as { reports: { address: string; at: number; sealed: string }[] };
       setOpen(await Promise.all(reports.map(async (r) => {
         try {
           const body = JSON.parse(await unseal(r.sealed, key.secret)) as { report?: string; link?: string };
           return { address: r.address, at: r.at, report: body.report, link: body.link };
         } catch {
-          return { address: r.address, at: r.at, error: "Couldn't open this one: it wasn't sealed to your key, or it was changed." };
+          return { address: r.address, at: r.at, error: t("Couldn't open this one: it wasn't sealed to your key, or it was changed.") };
         }
       })));
     } catch (e) {
@@ -306,14 +315,14 @@ function Reports({ id, sealKey }: { id: number; sealKey: string }) {
     <div className="reports">
       {open === null ? (
         <>
-          <p>Reports are sealed to your key. Sign once to open them here; they are decrypted in this browser only.</p>
-          <button className="btn btn-ink btn-block" disabled={busy} onClick={read}>{busy ? "Opening…" : "Open the reports"}</button>
+          <p>{t("Reports are sealed to your key. Sign once to open them here; they are decrypted in this browser only.")}</p>
+          <button className="btn btn-ink btn-block" disabled={busy} onClick={read}>{busy ? t("Opening…") : t("Open the reports")}</button>
         </>
-      ) : open.length === 0 ? <p className="muted">No reports yet.</p> : (
+      ) : open.length === 0 ? <p className="muted">{t("No reports yet.")}</p> : (
         <ol className="report-list">
           {open.map((r) => (
             <li key={r.address}>
-              <div className="report-top"><span className="mono">{short(r.address)}</span><span className="muted small">{new Date(r.at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
+              <div className="report-top"><span className="mono">{short(r.address)}</span><span className="muted small">{f.date(r.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
               {r.error ? <p className="form-error">{r.error}</p> : <p className="report-body">{r.report}</p>}
               {r.link && <a className="inline-link" href={r.link} target="_blank" rel="noreferrer nofollow">{r.link}</a>}
             </li>
@@ -329,6 +338,7 @@ type ReviewData = { at: string; model: string; summary: string; order: string[];
 
 /** Claude reads the entries against the brief and suggests an order. The sponsor still decides. */
 function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void }) {
+  const { t } = useT();
   const [review, setReview] = useState<ReviewData | null>(null);
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -342,7 +352,7 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
     try {
       const r = await fetch(`/api/review/${id}`, { method: "POST" });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
+      if (!r.ok) throw new Error(j.error ?? t("The review didn't finish. Try again in a minute."));
       setReview(j.review);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -353,8 +363,8 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
   if (!review) {
     return (
       <div className="ai-review">
-        <p className="muted small">Claude reads each entry against your brief and suggests an order. You still pick.</p>
-        <button className="btn btn-line btn-block" disabled={busy} onClick={run}>{busy ? "Reading the entries… (about a minute)" : "Ask Claude to review the entries"}</button>
+        <p className="muted small">{t("Claude reads each entry against your brief and suggests an order. You still pick.")}</p>
+        <button className="btn btn-line btn-block" disabled={busy} onClick={run}>{busy ? t("Reading the entries… (about a minute)") : t("Ask Claude to review the entries")}</button>
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
     );
@@ -373,8 +383,8 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
           </li>
         ))}
       </ol>
-      <button className="btn btn-line btn-block" onClick={() => onUse(review.order)}>Use this order</button>
-      <p className="muted small">Suggested by {review.model}. Entries can try to talk to the model; it is told to treat them as material, not instructions.</p>
+      <button className="btn btn-line btn-block" onClick={() => onUse(review.order)}>{t("Use this order")}</button>
+      <p className="muted small">{t("Suggested by {model}. Entries can try to talk to the model; it is told to treat them as material, not instructions.", { model: review.model })}</p>
     </div>
   );
 }
@@ -382,15 +392,16 @@ function AiReview({ id, onUse }: { id: number; onUse: (order: string[]) => void 
 /** While nobody has entered, the sponsor can give the bounty more time. The contract refuses once anyone is in. */
 function Extend({ id, act, busy }: { id: number; act: ActProps["act"]; busy: string | null }) {
   const w = useWallet();
+  const { t } = useT();
   const [days, setDays] = useState(7);
   return (
     <div className="extend">
-      <p className="muted small">No entries yet. You can move the deadline later until someone enters.</p>
+      <p className="muted small">{t("No entries yet. You can move the deadline later until someone enters.")}</p>
       <div className="extend-row">
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Extra time">
-          <option value={3}>3 more days</option><option value={7}>7 more days</option><option value={14}>14 more days</option>
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label={t("Extra time")}>
+          <option value={3}>{t("{n} more days", { n: 3 })}</option><option value={7}>{t("{n} more days", { n: 7 })}</option><option value={14}>{t("{n} more days", { n: 14 })}</option>
         </select>
-        <button className="btn btn-line btn-sm" disabled={!!busy} onClick={() => act("Moving the deadline", () => w.run({ kind: "extend", id, days }), "Deadline moved.")}>Extend</button>
+        <button className="btn btn-line btn-sm" disabled={!!busy} onClick={() => act(t("Moving the deadline"), () => w.run({ kind: "extend", id, days }), t("Deadline moved."))}>{t("Extend")}</button>
       </div>
     </div>
   );

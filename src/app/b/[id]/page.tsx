@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { claimAll } from "@/lib/server/keeper";
-import { placeName, winName } from "@/lib/places";
+import { placeT, winT } from "@/lib/placeT";
+import { i18n } from "@/lib/server/lang";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Nav } from "@/components/Nav";
@@ -18,17 +20,18 @@ import { Timeline } from "@/components/Timeline";
 import { DetailTabs } from "@/components/DetailTabs";
 import { Countdown, Share } from "@/components/Live";
 import { Kind, Status, fromUnits } from "@/lib/server/lonca";
-import { expert, KIND_LABEL, KIND_SLUG, relative, short, usd } from "@/lib/format";
+import { expert, KIND_LABEL, KIND_SLUG, short } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const when = (t: number) =>
-  new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+/** Puts a live element where `{time}` sits in a translated sentence. */
+const around = (s: string, node: ReactNode) => { const [a, b = ""] = s.split("{time}"); return <>{a}{node}{b}</>; };
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const d = await memo(`detail:${Number(id)}`, 10, () => loadDetail(Number(id))).catch(() => null);
-  return { title: d ? d.title : "Bounty" };
+  const { t } = await i18n();
+  return { title: d ? d.title : t("Bounty") };
 }
 
 export default async function BountyPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,10 +41,16 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   // Cached for 10 s and served stale while it refreshes; writes to this bounty clear "detail".
   const d: Detail | null = await memo(`detail:${n}`, 10, () => loadDetail(n)).catch(() => null);
   if (!d) notFound();
+  const { t, f } = await i18n();
+  const usd = f.usd;
+  const when = (x: number) => f.date(x, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+  const placeName = (i: number, bug: boolean) => placeT(t, i, bug);
+  const winName = (rank: number, bug: boolean) => winT(t, rank, bug);
   const [held, faces, history, questions, votes] = await Promise.all([
     memo(`detail:escrow:${n}`, 10, () => escrowBalance(d.escrow)).catch(() => null), loadFaces(), loadHistory(n).catch(() => [] as Activity[]),
     store.questions(n), store.votes(n),
   ]);
+  const names = Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]));
   const h = await headers();
   const host = h.get("host") ?? "localhost:3100";
   const origin = `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
@@ -71,7 +80,7 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
       <Nav />
       <LiveUpdates bounty={d.id} />
       <main className="page detail">
-        <Link href="/app" className="back">← All bounties</Link>
+        <Link href="/app" className="back">← {t("All bounties")}</Link>
 
         <header className="detail-head">
           <SponsorLogo name={d.sponsorName} logo={d.verified} size={64} />
@@ -80,17 +89,17 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
             <div className="row-meta">
               <span className="row-sponsor">{d.sponsorName}{d.verified !== undefined && (
                 d.domain
-                  ? <span className="verified" title={`${d.domain} lists this sponsor's account in its stellar.toml (SEP-1)`}>✓ {d.domain}</span>
-                  : <span className="verified" title="Lonca verified this sponsor's address">✓</span>
+                  ? <span className="verified" title={t("{domain} lists this sponsor's account in its stellar.toml (SEP-1)", { domain: d.domain })}>✓ {d.domain}</span>
+                  : <span className="verified" title={t("Lonca verified this sponsor's address")}>✓</span>
               )}</span>
-              <span className={`kind kind-${KIND_SLUG[d.kind]}`}>{KIND_LABEL[d.kind]}</span>
-              {d.allowAgents && <span className="agents-ok"><AgentIcon /> Agents welcome</span>}
-              {d.meta?.buildersOnly && <span className="builder-badge" title="Entries only from accounts that proved a GitHub login">Verified builders only</span>}
+              <span className={`kind kind-${KIND_SLUG[d.kind]}`}>{t(KIND_LABEL[d.kind])}</span>
+              {d.allowAgents && <span className="agents-ok"><AgentIcon /> {t("Agents welcome")}</span>}
+              {d.meta?.buildersOnly && <span className="builder-badge" title={t("Entries only from accounts that proved a GitHub login")}>{t("Verified builders only")}</span>}
               <span className={`phase phase-${phase}`}>
-                {phase === "entries" && <>Open, closes in <Countdown to={d.deadline} done="now" /></>}
-                {phase === "judging" && <>Judging, <Countdown to={d.judgeEnd} done="ending" /> left</>}
-                {phase === "settle" && "Ready to settle"}
-                {phase === "closed" && (d.status === Status.Awarded ? "Winners paid" : "Split between entries")}
+                {phase === "entries" && around(t("Open, closes in {time}"), <Countdown to={d.deadline} done={t("now")} />)}
+                {phase === "judging" && around(t("Judging, {time} left"), <Countdown to={d.judgeEnd} done={t("ending")} />)}
+                {phase === "settle" && t("Ready to settle")}
+                {phase === "closed" && (d.status === Status.Awarded ? t("Winners paid") : t("Split between entries"))}
               </span>
             </div>
           </div>
@@ -98,19 +107,19 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
         </header>
 
         <dl className="dstats">
-          <div><dt>Prize</dt><dd>{usd(d.total)} <small>USDC</small></dd></div>
-          <div><dt>Entries</dt><dd>{entries.length}</dd></div>
-          <div><dt>{phase === "entries" ? "Closes" : "Closed"}</dt><dd>{new Date(d.deadline * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</dd></div>
-          <div title="Returned when your entry isn't marked as spam"><dt>Bond</dt><dd>1 <small>USDC, refunded</small></dd></div>
+          <div><dt>{t("Prize")}</dt><dd title={f.exact(d.total)}>{usd(d.total)} <small>USDC</small></dd></div>
+          <div><dt>{t("Entries")}</dt><dd>{entries.length}</dd></div>
+          <div><dt>{phase === "entries" ? t("Closes") : t("Closed")}</dt><dd>{f.date(d.deadline, { day: "numeric", month: "short", timeZone: "UTC" })}</dd></div>
+          <div title={t("Returned when your entry isn't marked as spam")}><dt>{t("Bond")}</dt><dd>1 <small>{t("USDC, refunded")}</small></dd></div>
         </dl>
 
         <div className="detail-grid">
           <div className="detail-main">
-            <DetailTabs tabs={[
-              { id: "brief", label: "Brief", body: (<>
+            <DetailTabs label={t("Bounty sections")} sections={{ questions: "brief" }} tabs={[
+              { id: "brief", label: t("Brief"), body: (<>
             {!isBug && !sealedUntilClose && winners.length > 0 && (
               <section className="block showcase-win">
-                <h2>Winning work</h2>
+                <h2>{t("Winning work")}</h2>
                 <ul className="winwall">
                   {winners.map((e) => {
                     const link = e.meta?.link;
@@ -118,8 +127,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                     return (
                       <li key={e.address} className={`winwall-card r${e.win!.rank}`}>
                         <div className="winwall-art">
-                          {img ? <img src={link} alt={`Winning entry by ${faces[e.address]?.name ?? short(e.address)}`} loading="lazy" />
-                            : <span className="winwall-quote">{(e.meta?.note ?? link ?? "").slice(0, 140) || "Entry recorded on chain"}</span>}
+                          {img ? <img src={link} alt={t("Winning entry by {name}", { name: faces[e.address]?.name ?? short(e.address) })} loading="lazy" />
+                            : <span className="winwall-quote">{(e.meta?.note ?? link ?? "").slice(0, 140) || t("Entry recorded on chain")}</span>}
                           <span className="winwall-rank">{winName(e.win!.rank, isBug)}</span>
                         </div>
                         <div className="winwall-foot">
@@ -136,27 +145,28 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
             )}
             {d.meta?.description && (
               <section className="block">
-                <h2>About this bounty</h2>
+                <h2>{t("About this bounty")}</h2>
                 <p>{d.meta.description}</p>
               </section>
             )}
             {d.meta && d.meta.requirements.length > 0 && (
               <section className="block">
-                <h2>What to deliver</h2>
+                <h2>{t("What to deliver")}</h2>
                 <ul className="ticks">{d.meta.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
                 {d.meta.skills.length > 0 && (
                   <div className="row-foot">{d.meta.skills.map((s) => <span key={s} className="skill">{s}</span>)}</div>
                 )}
               </section>
             )}
-            {!d.meta && <p className="empty">This bounty was posted without a brief on Lonca.</p>}
+            {!d.meta && <p className="empty">{t("This bounty was posted without a brief on Lonca.")}</p>}
+            <Questions bounty={d.id} sponsor={d.sponsor} sponsorName={d.sponsorName} initial={questions} names={names} />
               </>) },
-              { id: "entries", label: "Entries", count: entries.length, body: (
+              { id: "entries", label: t("Entries"), count: entries.length, body: (
             <section className="block">
-              {sealedUntilClose && entries.length > 0 && <p className="note-chip" title="Each entry's hash is already on chain, and its content opens only if it matches.">🔒 Hidden until {new Date(d.deadline * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC, so nobody can copy them</p>}
-              {isBug && <p className="note-chip" title="Each report's hash and the ledger it landed in are public, which is enough to prove who found it first.">🔒 {d.meta?.sealKey ? "Reports are encrypted to the sponsor's key" : "Reports stay private"}; the hash proves who was first</p>}
+              {sealedUntilClose && entries.length > 0 && <p className="note-chip" title={t("Each entry's hash is already on chain, and its content opens only if it matches.")}>🔒 {t("Hidden until {time}, so nobody can copy them", { time: when(d.deadline) })}</p>}
+              {isBug && <p className="note-chip" title={t("Each report's hash and the ledger it landed in are public, which is enough to prove who found it first.")}>🔒 {d.meta?.sealKey ? t("Reports are encrypted to the sponsor's key; the hash proves who was first") : t("Reports stay private; the hash proves who was first")}</p>}
               {entries.length === 0 ? (
-                <p className="empty">No entries yet. The prize is already in escrow, so the first good entry has the field to itself.</p>
+                <p className="empty">{t("No entries yet. The prize is already in escrow, so the first good entry has the field to itself.")}</p>
               ) : (
                 <ol className="entries">
                   {entries.map((e, i) => (
@@ -165,33 +175,33 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
                       <div className="entry-body">
                         <div className="entry-top">
                           <Link href={`/u/${e.address}`} className={faces[e.address]?.name ? undefined : "mono"}>{faces[e.address]?.name ?? short(e.address)}</Link>
-                          {e.submission.agent && <span className="agents-ok"><AgentIcon /> {e.meta?.agentName ?? "AI agent"}</span>}
-                          {i === 0 && <span className="first">First in</span>}
+                          {e.submission.agent && <span className="agents-ok"><AgentIcon /> {e.meta?.agentName ?? t("AI agent")}</span>}
+                          {i === 0 && <span className="first">{t("First in")}</span>}
                         </div>
                         <div className="entry-meta">
-                          <span title={`Ledger ${e.submission.ledger.toLocaleString("en-US")}`}>{relative(Number(e.submission.at))}</span>
+                          <span title={t("Ledger {n}", { n: f.num(e.submission.ledger) })}>{f.relative(Number(e.submission.at))}</span>
                           <span className="mono hash" title={Buffer.from(e.submission.hash).toString("hex")}>
                             #{Buffer.from(e.submission.hash).toString("hex").slice(0, 10)}
                           </span>
                         </div>
-                        {sealedUntilClose && <p className="entry-hidden">Hidden until entries close</p>}
+                        {sealedUntilClose && <p className="entry-hidden">{t("Hidden until entries close")}</p>}
                         {!isBug && !sealedUntilClose && e.meta?.link && (
                           <a className="entry-link" href={e.meta.link} target="_blank" rel="noreferrer nofollow ugc">{e.meta.link.replace(/^https?:\/\//, "")}</a>
                         )}
                         {!isBug && !sealedUntilClose && pulls.get(e.address) && (() => {
                           const pr = pulls.get(e.address)!;
-                          return <p className={`pr-tag pr-${pr.state}`}><GitHubIcon /> {pr.repo}#{pr.number} by @{pr.author} · {pr.state === "merged" ? "merged" : pr.state === "open" ? "open" : "closed without merging"}</p>;
+                          return <p className={`pr-tag pr-${pr.state}`}><GitHubIcon /> {t("{pr} by @{author}", { pr: `${pr.repo}#${pr.number}`, author: pr.author })} · {pr.state === "merged" ? t("merged") : pr.state === "open" ? t("open") : t("closed without merging")}</p>;
                         })()}
                         {!isBug && !sealedUntilClose && e.meta?.note && <p className="entry-note">{e.meta.note}</p>}
                       </div>
                       <div className="entry-state">
                         {e.win && <span className="won">{winName(e.win.rank, isBug)} · {usd(fromUnits(e.win.amount))} USDC</span>}
-                        {e.submission.team?.length > 0 && <span className="team-tag" title={e.submission.team.map((m) => `${short(m.to)} ${m.bps / 100}%`).join(", ")}>Team of {e.submission.team.length}</span>}
+                        {e.submission.team?.length > 0 && <span className="team-tag" title={e.submission.team.map((m) => `${short(m.to)} ${m.bps / 100}%`).join(", ")}>{t("Team of {n}", { n: e.submission.team.length })}</span>}
                         {votingOpen && !e.submission.rejected && <Vote bounty={d.id} entrant={e.address} votes={votes} />}
-                        {peoplesChoice === e.address && <span className="peoples">People&apos;s choice</span>}
-                        {e.submission.rejected && <span className="spam">Marked as spam</span>}
-                        {e.submission.disputed && <span className="appeal">Appeal open</span>}
-                        {!e.submission.rejected && e.submission.appealed && <span className="appeal-won">Spam mark overturned</span>}
+                        {peoplesChoice === e.address && <span className="peoples">{t("People's choice")}</span>}
+                        {e.submission.rejected && <span className="spam">{t("Marked as spam")}</span>}
+                        {e.submission.disputed && <span className="appeal">{t("Appeal open")}</span>}
+                        {!e.submission.rejected && e.submission.appealed && <span className="appeal-won">{t("Spam mark overturned")}</span>}
                       </div>
                     </li>
                   ))}
@@ -199,13 +209,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
               )}
             </section>
               ) },
-              { id: "questions", label: "Questions", count: questions.length, body: (
-            <Questions bounty={d.id} sponsor={d.sponsor} sponsorName={d.sponsorName} initial={questions}
-              names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
-              ) },
-              { id: "history", label: "History", count: history.length, body: (
-            <Timeline history={history} deadline={d.deadline} judgeEnd={d.judgeEnd} open={open}
-              names={Object.fromEntries(Object.entries(faces).map(([k, v]) => [k, v.name]))} />
+              { id: "history", label: t("History"), count: history.length, body: (
+            <Timeline history={history} deadline={d.deadline} judgeEnd={d.judgeEnd} open={open} names={names} />
               ) },
             ]} />
           </div>
@@ -214,43 +219,43 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
             <section className="prize-card">
               <div className="prize-ticket">
                 <div className="prize-ticket-face">
-                  <span>{open ? "Total prize, locked in the contract" : "Total prize, paid by the contract"}</span>
+                  <span>{open ? t("Total prize, locked in the contract") : t("Total prize, paid by the contract")}</span>
                   <b>{usd(d.total)}<small>USDC</small></b>
-                  <span>{d.prizes.length === 1 ? "One winner takes it" : `Split between ${d.prizes.length} winners`}</span>
+                  <span>{d.prizes.length === 1 ? t("One winner takes it") : t("Split between {n} winners", { n: d.prizes.length })}</span>
                 </div>
                 <div className="prize-ticket-foot">
-                  <a href="#enter">{open ? "Enter" : "Results"}</a>
-                  <a href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">Escrow <span aria-hidden>↗</span></a>
+                  <a href="#enter">{open ? t("Enter") : t("Results")}</a>
+                  <a href={expert("contract", d.escrow)} target="_blank" rel="noreferrer">{t("Escrow")} <span aria-hidden>↗</span></a>
                 </div>
               </div>
               <ol className="ranks">
                 {d.prizes.map((p, i) => (
-                  <li key={i}><span>{placeName(i, isBug)}{isBug ? "" : " place"}</span><b>{d.quote ? `${usd(d.quote.local[i])} ${d.quote.currency} · ` : ""}{usd(p)} USDC</b></li>
+                  <li key={i}><span>{isBug ? placeName(i, isBug) : t("{place} place", { place: placeName(i, isBug) })}</span><b>{d.quote ? `${f.fiat(d.quote.local[i], d.quote.currency)} · ` : ""}{usd(p)} USDC</b></li>
                 ))}
               </ol>
               {history.some((e) => e.kind === "paid") && (
                 <div className="payouts">
-                  <h3>Paid out</h3>
+                  <h3>{t("Paid out")}</h3>
                   <ul>
                     {history.filter((e) => e.kind === "paid").map((e) => (
                       <li key={`${e.tx}${e.who}`}>
                         <Link href={`/u/${e.who}`}>{(e.who && faces[e.who]?.name) ?? short(e.who ?? "")}</Link>
                         {e.rank !== undefined && <span className="muted">{winName(e.rank, isBug)}</span>}
-                        <a href={expert("tx", e.tx)} target="_blank" rel="noreferrer" title="Open the payment on stellar.expert">{usd(e.amount ?? 0)} USDC ↗</a>
+                        <a href={expert("tx", e.tx)} target="_blank" rel="noreferrer" title={t("Open the payment on stellar.expert")}>{usd(e.amount ?? 0)} USDC ↗</a>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
               <dl className="facts">
-                <div><dt><LockIcon /> In escrow now</dt><dd>
-                  <a className="inline-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer" title="Read live from the USDC contract">
+                <div><dt><LockIcon /> {t("In escrow now")}</dt><dd>
+                  <a className="inline-link" href={expert("contract", d.escrow)} target="_blank" rel="noreferrer" title={t("Read live from the USDC contract")}>
                     {held === null ? short(d.escrow) : `${usd(held)} USDC`}</a>
-                  {open && held !== null && held + 0.0001 < d.total && <span className="spam"> less than the prize</span>}
+                  {open && held !== null && held + 0.0001 < d.total && <span className="spam"> {t("less than the prize")}</span>}
                 </dd></div>
-                {d.quote && <div title={`Priced with Reflector's on-chain rate on ${when(d.quote.at)}`}><dt>Set in</dt><dd>{d.quote.currency}, via Reflector</dd></div>}
-                <div><dt>Entries close</dt><dd>{when(d.deadline)}</dd></div>
-                <div><dt>Winners picked by</dt><dd>{when(d.judgeEnd)}</dd></div>
+                {d.quote && <div title={t("Priced with Reflector's on-chain rate on {time}", { time: when(d.quote.at) })}><dt>{t("Set in")}</dt><dd>{t("{currency}, via Reflector", { currency: d.quote.currency })}</dd></div>}
+                <div><dt>{t("Entries close")}</dt><dd>{when(d.deadline)}</dd></div>
+                <div><dt>{t("Winners picked by")}</dt><dd>{when(d.judgeEnd)}</dd></div>
               </dl>
               <BountyActions
                 id={d.id}
@@ -272,15 +277,15 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
             <div className="mascot-card">
               <span className="mascot-card-tile" aria-hidden><img src="/mascot/still.png" alt="" width={58} height={90} /></span>
               <div>
-                <b>{open ? "The prize is already locked" : "Paid by the contract"}</b>
-                <p>{open ? "Nobody can pull it back. Enter with a 1 USDC bond; you get it back unless your entry is spam." : "Every payment on this page is a Stellar transaction you can open."}</p>
-                <Link className="btn btn-ink btn-sm" href={open ? "/judge" : "/app"}>{open ? "See how it works" : "Find an open bounty"}</Link>
+                <b>{open ? t("The prize is already locked") : t("Paid by the contract")}</b>
+                <p>{open ? t("Nobody can pull it back. Enter with a 1 USDC bond; you get it back unless your entry is spam.") : t("Every payment on this page is a Stellar transaction you can open.")}</p>
+                <Link className="btn btn-ink btn-sm" href={open ? "/judge" : "/app"}>{open ? t("See how it works") : t("Find an open bounty")}</Link>
               </div>
             </div>
             <details className="embed">
-              <summary>Embed this bounty</summary>
-              <p className="muted small">A live badge for a README or an issue. It shows the locked prize and turns green when it pays out.</p>
-              <img src={`/api/badge/${d.id}`} alt={`lonca bounty: ${usd(d.total)} USDC`} height={20} />
+              <summary>{t("Embed this bounty")}</summary>
+              <p className="muted small">{t("A live badge for a README or an issue. It shows the locked prize and turns green when it pays out.")}</p>
+              <img src={`/api/badge/${d.id}`} alt={t("Lonca bounty: {total} USDC", { total: usd(d.total) })} height={20} />
               <pre className="code"><code>{`[![lonca bounty](${origin}/api/badge/${d.id})](${origin}/b/${d.id})`}</code></pre>
               <p className="muted small">JSON: <a className="inline-link" href={`/api/bounties/${d.id}`}>/api/bounties/{d.id}</a></p>
             </details>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, useWallet } from "./wallet";
+import { useT } from "./LangProvider";
 
 type State = {
   id: string; account: string; summary: string; xdr: string; expires: number;
@@ -12,13 +13,14 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** A co-signer reviews a held transaction and adds their signature. */
 export function Approve({ id }: { id: string }) {
   const w = useWallet();
+  const { t, f } = useT();
   const [s, setS] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => api<State>(`/api/cosign/${id}`).then(setS).catch((e) => setError(e.message)), [id]);
   useEffect(() => { void load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
 
-  if (!s) return error ? <p className="form-error">{error}</p> : <p className="muted">Loading…</p>;
+  if (!s) return error ? <p className="form-error">{error}</p> : <p className="muted">{t("Loading…")}</p>;
   const mine = s.signers.find((x) => x.key === w.address);
   const expired = s.expires > 0 && Date.now() / 1000 > s.expires;
 
@@ -35,30 +37,30 @@ export function Approve({ id }: { id: string }) {
     <section className="block approve">
       <p className="approve-what">{s.summary}</p>
       <dl className="facts">
-        <div><dt>Account</dt><dd><Link className="mono" href={`/u/${s.account}`}>{short(s.account)}</Link></dd></div>
-        <div><dt>Approvals</dt><dd>{s.have} of {s.need}</dd></div>
-        <div><dt>Valid until</dt><dd>{s.expires ? new Date(s.expires * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "–"}</dd></div>
+        <div><dt>{t("Account")}</dt><dd><Link className="mono" href={`/u/${s.account}`}>{short(s.account)}</Link></dd></div>
+        <div><dt>{t("Approvals")}</dt><dd>{t("{have} of {need}", { have: s.have, need: s.need })}</dd></div>
+        <div><dt>{t("Valid until")}</dt><dd>{s.expires ? f.date(s.expires, { hour: "2-digit", minute: "2-digit" }) : "–"}</dd></div>
       </dl>
       <ul className="signers">
-        {s.signers.map((x) => <li key={x.key}><span className="mono">{short(x.key)}</span>{x.key === s.account && <span className="muted small"> (the account)</span>}<b className={x.signed ? "ok" : "muted"}>{x.signed ? "Signed" : "Not yet"}</b></li>)}
+        {s.signers.map((x) => <li key={x.key}><span className="mono">{short(x.key)}</span>{x.key === s.account && <span className="muted small"> {t("(the account)")}</span>}<b className={x.signed ? "ok" : "muted"}>{x.signed ? t("Signed") : t("Not yet")}</b></li>)}
       </ul>
       {s.hash ? (
-        <p className="form-ok">Sent. <a href={`https://stellar.expert/explorer/testnet/tx/${s.hash}`} target="_blank" rel="noreferrer">See the transaction</a></p>
+        <p className="form-ok">{t("Sent.")} <a href={`https://stellar.expert/explorer/testnet/tx/${s.hash}`} target="_blank" rel="noreferrer">{t("See the transaction")}</a></p>
       ) : s.error ? (
-        <p className="form-error">The network refused it: {s.error} Ask the account to propose it again.</p>
+        <p className="form-error">{t("The network refused it:")} {s.error} {t("Ask the account to propose it again.")}</p>
       ) : expired ? (
-        <p className="form-error">This approval expired. Ask the account to propose it again.</p>
+        <p className="form-error">{t("This approval expired.")} {t("Ask the account to propose it again.")}</p>
       ) : !w.address ? (
-        <button className="btn btn-gold" onClick={w.openSignIn}>Sign in to approve</button>
+        <button className="btn btn-gold" onClick={w.openSignIn}>{t("Sign in to approve")}</button>
       ) : !mine ? (
-        <p className="muted">You&apos;re signed in as {short(w.address)}, which isn&apos;t a signer on this account.</p>
+        <p className="muted">{t("You're signed in as {address}, which isn't a signer on this account.", { address: short(w.address) })}</p>
       ) : mine.signed ? (
-        <p className="muted">You&apos;ve signed. It goes through when {s.need - s.have} more {s.need - s.have === 1 ? "signer approves" : "signers approve"}.</p>
+        <p className="muted">{s.need - s.have === 1 ? t("You've signed. It goes through when {n} more signer approves.", { n: s.need - s.have }) : t("You've signed. It goes through when {n} more signers approve.", { n: s.need - s.have })}</p>
       ) : (
-        <button className="btn btn-gold" disabled={busy} onClick={approve}>{busy ? "Signing…" : "Approve and sign"}</button>
+        <button className="btn btn-gold" disabled={busy} onClick={approve}>{busy ? t("Signing…") : t("Approve and sign")}</button>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <p className="muted small">The network itself checks the signatures against the account&apos;s thresholds; Lonca only collects them and pays the fee.</p>
+      <p className="muted small">{t("The network itself checks the signatures against the account's thresholds; Lonca only collects them and pays the fee.")}</p>
     </section>
   );
 }

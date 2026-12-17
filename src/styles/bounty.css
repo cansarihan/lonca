@@ -1,1 +1,17 @@
 /* bounty */
+
+/* Questions inside the Brief tab */
+.qa { scroll-margin-top: 90px; }
+.qa > h2 { margin-bottom: 4px; }
+.qa-a { margin-left: 18px; }
+.qa-a-head { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qa-a-head strong { color: var(--ink); }
+.qa-badge { font-size: 11px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--gold-tint); color: var(--amber); border: 1px solid var(--gold-3); }
+.qa-link { color: var(--amber); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.qa-text, .qa-a p { overflow-wrap: anywhere; }
+.qa-wait { margin: 8px 0 0; }
+.qa-more { margin-top: 12px; }
+.qa-safety { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 480px) { .qa-a { margin-left: 8px; } }
+:root[data-theme="light"] .qa-a { border-left-color: var(--gold-2); }
+:root[data-theme="light"] .qa-badge { border-color: var(--gold-3); }
