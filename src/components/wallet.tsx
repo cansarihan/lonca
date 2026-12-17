@@ -8,6 +8,7 @@
  * platform pays the network fee.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { PrizeCurrency } from "@/lib/currencies";
 import { Identicon } from "./bits";
 import { CavosProvider, useCavos } from "@cavos/kit/react";
 import { requestAccess, signTransaction } from "@stellar/freighter-api";
@@ -50,7 +51,7 @@ export type NewBounty = {
   title: string; category: "content" | "design" | "code" | "bug"; prizes: number[]; days: number; allowAgents: boolean;
   brief: { sponsorName: string; sponsorUrl?: string; description: string; requirements: string[]; skills: string[]; sealKey?: string; buildersOnly?: boolean };
   /** Prizes are in this currency; the contract converts them at Reflector's price. */
-  currency?: "ARS" | "BRL" | "MXN" | "EUR" | "GBP" | "CAD" | "CHF" | "THB";
+  currency?: PrizeCurrency;
   /** Reachable by link only; left off the board. */
   unlisted?: boolean;
 };

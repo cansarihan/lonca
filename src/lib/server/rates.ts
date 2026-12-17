@@ -4,6 +4,7 @@
  */
 import { lastPrice } from "./reflector";
 import { Gaian } from "./gaian";
+import { PRIZE_CURRENCIES } from "../currencies";
 
 export type RateRow = {
   currency: string;
@@ -15,7 +16,7 @@ export type RateRow = {
   payout: number | null;
 };
 
-const ORACLE = ["ARS", "BRL", "MXN", "THB", "EUR"] as const;
+const ORACLE = PRIZE_CURRENCIES;
 
 export async function loadRates(): Promise<{ rows: RateRow[]; goldUsdPerGram: number | null; errors: string[] }> {
   const errors: string[] = [];

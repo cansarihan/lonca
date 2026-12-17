@@ -1,4 +1,5 @@
 import { SortSelect } from "@/components/SortSelect";
+import { CURRENCIES } from "@/lib/currencies";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { LiveUpdates } from "@/components/LiveUpdates";
@@ -17,7 +18,6 @@ import type { Format, T } from "@/lib/t";
 
 export const dynamic = "force-dynamic";
 
-const CURRENCIES = ["ARS", "BRL", "MXN", "TRY", "CLP", "COP"];
 type Search = { kind?: string; agents?: string; cur?: string; q?: string; sort?: string };
 const SORTS = (t: T): Record<string, string> => ({ soon: t("Closing soon"), prize: t("Biggest prize"), new: t("Newest"), entries: t("Fewest entries") });
 
@@ -37,7 +37,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
     if (!row) return null;
     return row.oracle != null ? { rate: row.oracle, source: "Reflector" } : row.payout != null ? { rate: row.payout, source: "Gaian" } : null;
   };
-  const available = CURRENCIES.filter((c) => rateFor(c));
+  const available: string[] = CURRENCIES.map((c) => c.code).filter((c) => rateFor(c));
   const cur = q.cur && available.includes(q.cur) ? q.cur : null;
   const local = cur ? rateFor(cur) : null;
 

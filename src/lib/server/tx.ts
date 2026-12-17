@@ -10,6 +10,7 @@
  * arbitrary transactions.
  */
 import { createHash } from "node:crypto";
+import { PRIZE_CURRENCIES } from "../currencies";
 import {
   Address, Asset, BASE_FEE, FeeBumpTransaction, Memo, MuxedAccount, Operation, StrKey, Transaction, TransactionBuilder, contract, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
@@ -60,7 +61,7 @@ export type NewBounty = {
   unlisted?: boolean;
 };
 /** Reflector testnet forex feeds a prize can be set in. */
-export const FIAT = ["ARS", "BRL", "MXN", "EUR", "GBP", "CAD", "CHF", "THB"] as const;
+export const FIAT = PRIZE_CURRENCIES;
 export type Share = { to: string; bps: number };
 const CATEGORIES = ["content", "design", "code", "bug"] as const;
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PRIZE_CURRENCIES } from "@/lib/currencies";
 import { siteOrigin } from "@/lib/server/public";
 
 const str = { type: "string" } as const;
@@ -68,7 +69,7 @@ export function GET(req: Request) {
           type: "object", required: ["title", "category", "prizes", "days", "allowAgents", "brief"],
           properties: {
             title: str, category: { enum: ["content", "design", "code", "bug"] }, prizes: { type: "array", items: num, maxItems: 5 },
-            days: num, allowAgents: { type: "boolean" }, currency: { enum: ["ARS", "BRL", "MXN", "EUR", "GBP", "CAD", "CHF", "THB"] }, unlisted: { type: "boolean" },
+            days: num, allowAgents: { type: "boolean" }, currency: { enum: [...PRIZE_CURRENCIES] }, unlisted: { type: "boolean" },
             brief: { type: "object", properties: { sponsorName: str, sponsorUrl: str, description: str, requirements: { type: "array", items: str }, skills: { type: "array", items: str } } },
           },
         },
