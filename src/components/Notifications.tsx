@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, useWallet } from "./wallet";
+import { GhostRows } from "./Ghost";
 import { useT } from "./LangProvider";
 import type { Format, T } from "@/lib/t";
 
@@ -87,13 +88,15 @@ export function NotificationsPage() {
       <section>
         <div className="notes-head">
           <h1>{t("Notifications")}</h1>
-          <button type="button" className="btn btn-line btn-sm" disabled={!unread} onClick={() => { localStorage.setItem(SEEN, String(Math.floor(Date.now() / 1000))); changed(); }}>{t("Mark all as read")}</button>
+          <button type="button" className="btn btn-line btn-sm" disabled={!unread} title={unread ? undefined : notes === null ? t("Loading your notifications") : t("Nothing unread: every notification here is already read.")} onClick={() => { localStorage.setItem(SEEN, String(Math.floor(Date.now() / 1000))); changed(); }}>{t("Mark all as read")}</button>
         </div>
         <div className="tabs" role="tablist" aria-label={t("Filter notifications")}>
           <button type="button" role="tab" aria-selected={tab === "all"} onClick={() => setTab("all")}>{t("All")}</button>
           <button type="button" role="tab" aria-selected={tab === "unread"} onClick={() => setTab("unread")}>{t("Unread ({n})", { n: unread })}</button>
         </div>
-        {notes === null ? <p className="muted">{t("Loading…")}</p> : list.length === 0 ? (
+        {notes === null ? (
+          <div className="notes-loading" role="status" aria-busy="true"><span className="sr">{t("Loading your notifications")}</span><GhostRows n={5} /></div>
+        ) : list.length === 0 ? (
           <div className="notes-empty"><img src="/mascot/still.png" alt="" width={44} height={62} /><p>{tab === "unread" ? t("No unread notifications.") : t("Nothing yet. Enter a bounty or post one and updates land here.")}</p>{tab !== "unread" && <Link href="/app" className="btn btn-gold btn-sm">{t("Browse bounties")}</Link>}</div>
         ) : (
           <ul className="note-list">

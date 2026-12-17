@@ -5,6 +5,7 @@ import { GhostRows } from "./Ghost";
 import { useWallet, ApprovalNeeded } from "./wallet";
 import { SharedControl } from "./SharedControl";
 import { MyAgents } from "./MyAgents";
+import { MeGroup } from "./MeGroup";
 import { useT } from "./LangProvider";
 import type { T } from "@/lib/t";
 
@@ -93,13 +94,17 @@ export function MyAccount() {
           <MyAgents address={w.address} />
         </div>
 
-        <aside className="detail-side">
-          <CashOut balance={w.account?.usdc ?? 0} />
-          <Withdraw balance={w.account?.usdc ?? 0} />
-          <SharedControl />
-          <AddFunds address={w.address} />
-          <VerifyOrg address={w.address} />
-          <VerifyGitHub address={w.address} />
+        <aside className="detail-side me-side">
+          <MeGroup title={t("Money")} label={t("Money actions")} note={t("Cash out, send USDC elsewhere or top up this account.")} tabs={[
+            { id: "cashout", label: t("Cash out"), body: <CashOut balance={w.account?.usdc ?? 0} /> },
+            { id: "withdraw", label: t("Withdraw"), body: <Withdraw balance={w.account?.usdc ?? 0} /> },
+            { id: "receive", label: t("Receive"), body: <AddFunds address={w.address} /> },
+          ]} />
+          <MeGroup title={t("Security & identity")} label={t("Security and identity actions")} note={t("Who can sign for this account, and how others know it's you.")} tabs={[
+            { id: "shared", label: t("Shared control"), body: <SharedControl /> },
+            { id: "domain", label: t("Domain"), body: <VerifyOrg address={w.address} /> },
+            { id: "github", label: "GitHub", body: <VerifyGitHub address={w.address} /> },
+          ]} />
         </aside>
       </div>
     </>

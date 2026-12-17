@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, useWallet, ApprovalNeeded } from "./wallet";
 import { useT } from "./LangProvider";
+import { GhostRows } from "./Ghost";
 
 type Control = { threshold: number; signers: { key: string; weight: number }[] };
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -10,7 +11,7 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 export function SharedControl() {
   const w = useWallet();
   const { t } = useT();
-  const [c, setC] = useState<Control | null>(null);
+  const [c, setC] = useState<Control | null | undefined>(undefined);
   const [keys, setKeys] = useState<string[]>([""]);
   const [need, setNeed] = useState(2);
   const [busy, setBusy] = useState(false);
@@ -18,7 +19,9 @@ export function SharedControl() {
   useEffect(() => {
     if (w.address) api<Control>(`/api/control?address=${w.address}`).then(setC).catch(() => setC(null));
   }, [w.address, w.account]);
-  if (!w.address || !c) return null;
+  if (!w.address) return null;
+  if (c === undefined) return <GhostRows n={2} />;
+  if (c === null) return <p className="muted small">{t("Couldn't read this account's signers. Reload to try again.")}</p>;
 
   if (c.threshold > 1) {
     return (
