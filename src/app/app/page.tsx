@@ -1,4 +1,6 @@
 import { SortSelect } from "@/components/SortSelect";
+import { BoardLink } from "@/components/BoardLink";
+import { BoardMore } from "@/components/BoardMore";
 import { CURRENCIES } from "@/lib/currencies";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
@@ -146,8 +148,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
             <div className="tile-head">
               <h2 id="browse-title">{kindName ? t("{kind} work orders", { kind: kindName }) : t("Open work orders")}</h2>
               <div className="order-tools">
-                {kind >= 0 && <Link href={href({ kind: undefined })} className="pill-ghost">{t("All branches")}</Link>}
-                <Link className="pill-ghost" href={href({ agents: agentsOnly ? undefined : "1" })} aria-pressed={agentsOnly}><AgentIcon size={12} /> {t("Agents welcome")}</Link>
+                {kind >= 0 && <BoardLink href={href({ kind: undefined })} className="pill-ghost">{t("All branches")}</BoardLink>}
+                <BoardLink className="pill-ghost" href={href({ agents: agentsOnly ? undefined : "1" })} aria-pressed={agentsOnly}><AgentIcon size={12} /> {t("Agents welcome")}</BoardLink>
                 <form action="/app#browse" className="order-sort">
                   {q.kind && <input type="hidden" name="kind" value={q.kind} />}
                   {q.agents && <input type="hidden" name="agents" value={q.agents} />}
@@ -157,13 +159,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
                 </form>
               </div>
             </div>
-            {needle && <p className="muted search-note">{t("Matching “{q}”", { q: q.q ?? "" })} · <Link className="inline-link" href={href({ q: undefined })}>{t("clear")}</Link></p>}
+            {needle && <p className="muted search-note">{t("Matching “{q}”", { q: q.q ?? "" })} · <BoardLink className="inline-link" href={href({ q: undefined })}>{t("clear")}</BoardLink></p>}
             {available.length > 0 && (
               <div className="cur-pick" aria-label={t("Show prizes in")}>
                 <span>{t("Seals in")}</span>
-                <Link href={href({ cur: undefined })} aria-current={!cur ? "true" : undefined}>USDC</Link>
+                <BoardLink href={href({ cur: undefined })} aria-current={!cur ? "true" : undefined}>USDC</BoardLink>
                 {available.map((c) => (
-                  <Link key={c} href={href({ cur: c })} aria-current={cur === c ? "true" : undefined}>{c}</Link>
+                  <BoardLink key={c} href={href({ cur: c })} aria-current={cur === c ? "true" : undefined}>{c}</BoardLink>
                 ))}
               </div>
             )}
@@ -172,9 +174,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<Se
                 {needle ? t("Nothing matches “{q}”.", { q: q.q ?? "" }) : t("Nothing in this branch yet.")}{" "}<Link className="inline-link" href="/new">{t("Post the first one")}</Link>{t("; the prize is sealed the moment you publish.")}
               </p>
             ) : (
-              <ul className="orders">
-                {visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} start={posted.get(b.id)} t={t} f={f} />)}
-              </ul>
+              // Keyed by the filters so a new filter starts collapsed again.
+              <BoardMore key={`${kind}|${agentsOnly}|${needle}|${sort}`} rows={visible.map((b, i) => <OrderRow key={b.id} b={b} i={i} local={local && cur ? { ...local, cur } : null} start={posted.get(b.id)} t={t} f={f} />)} />
             )}
             {local && cur && (
               <p className="footnote">

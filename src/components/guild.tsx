@@ -4,6 +4,7 @@ import type { Entry } from "@/lib/server/board";
 import { Status } from "@/lib/server/lonca";
 import { KIND_LABEL, KIND_SLUG } from "@/lib/format";
 import type { Format, T } from "@/lib/t";
+import { BoardLink } from "./BoardLink";
 
 /** Line drawings for the four branches, in the colour of the card they sit on. */
 export function BranchArt({ kind, size = 104 }: { kind: number; size?: number }) {
@@ -75,7 +76,7 @@ export function OrderRow({ b, i, local, start, t, f }: { b: Entry; i: number; lo
           ) : (
             <><b className={days <= 2 ? "due-hot" : undefined}>{days === 1 ? t("{n} day", { n: days }) : t("{n} days", { n: days })}</b><small>{t("left")}</small></>
           )}
-          {spent !== null && <span className={`order-time${spent > 0.8 ? " hot" : ""}`} title={t("{p}% of the entry window has passed", { p: Math.round(spent * 100) })}><i style={{ width: `${Math.max(4, spent * 100)}%` }} /></span>}
+          {spent !== null && <span className={`order-time${spent > 0.8 ? " hot" : ""}`} role="img" title={t("How much of the entry window has passed: {p}%", { p: Math.round(spent * 100) })} aria-label={t("How much of the entry window has passed: {p}%", { p: Math.round(spent * 100) })}><i style={{ width: `${Math.max(4, spent * 100)}%` }} /></span>}
         </span>
       </Link>
     </li>
@@ -92,7 +93,7 @@ export function BranchCard({ kind, board, active, href, faces, t, f }: { kind: n
   const all = board.filter((b) => b.kind === kind).length;
   const filled = Math.min(5, Math.round((open.length / Math.max(1, all)) * 5));
   return (
-    <Link href={href} className={`branch dal-${KIND_SLUG[kind]}${active ? " is-on" : active === false ? " is-dim" : ""}`} aria-current={active ? "true" : undefined}>
+    <BoardLink href={href} className={`branch dal-${KIND_SLUG[kind]}${active ? " is-on" : active === false ? " is-dim" : ""}`} aria-current={active ? "true" : undefined}>
       <BranchArt kind={kind} />
       <span className="branch-name">{t(KIND_LABEL[kind])}</span>
       <span className="branch-sum">{t("{n} open, {amount} USDC sealed", { n: open.length, amount: f.usd(sealed) })}</span>
@@ -102,6 +103,6 @@ export function BranchCard({ kind, board, active, href, faces, t, f }: { kind: n
         <span className="branch-faces">{people.slice(0, 3).map((p) => <Identicon key={p.address} address={p.address} agent={p.agent} size={30} src={p.agent ? undefined : faces[p.address]?.avatar} />)}</span>
         <span>{nearest === null ? t("Nothing open") : nearest === 0 ? t("Closes today") : nearest === 1 ? t("Nearest {n} day", { n: nearest }) : t("Nearest {n} days", { n: nearest })}</span>
       </span>
-    </Link>
+    </BoardLink>
   );
 }
