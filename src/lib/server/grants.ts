@@ -43,7 +43,8 @@ export const REVIEW_PURPOSE = "lonca:grant-review";
 export function reviewers(): string[] {
   return (process.env.GRANT_REVIEWERS ?? "").split(",").map((a) => a.trim()).filter(Boolean);
 }
-export const isReviewer = (a: string) => reviewers().includes(a);
+/** Admins review grants too. */
+export const isReviewer = (a: string) => reviewers().includes(a) || (process.env.ADMIN_ADDRESSES ?? "").split(",").map((x) => x.trim()).includes(a);
 
 export type ReviewInput = { id?: string; status?: GrantApplication["status"]; paid?: { milestone?: number; tx?: string } };
 
