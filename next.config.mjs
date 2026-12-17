@@ -18,8 +18,14 @@ export default {
     return [{ source: "/.well-known/stellar.toml", destination: "/api/stellar-toml" }];
   },
   async redirects() {
-    // The Square became part of the Forum.
-    return [{ source: "/square", destination: "/forum", permanent: true }];
+    // The Square became part of the Forum, which the interface now calls the Bazaar (URL stays /forum).
+    // "Masters" in the menu is the leaderboard page.
+    return [
+      { source: "/square", destination: "/forum", permanent: true },
+      { source: "/bazaar", destination: "/forum", permanent: false },
+      { source: "/bazaar/:path*", destination: "/forum/:path*", permanent: false },
+      { source: "/masters", destination: "/leaderboard", permanent: false },
+    ];
   },
   async headers() {
     return [{ source: "/(.*)", headers: security }];

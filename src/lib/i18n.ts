@@ -7,7 +7,7 @@ export type Lang = keyof typeof LANGS;
 export const isLang = (v: unknown): v is Lang => typeof v === "string" && v in LANGS;
 
 const en = {
-  nav: { bounties: "Bounties", how: "How it works", forum: "Forum", grants: "Grants", masters: "Masters", sponsor: "Sponsor" },
+  nav: { bounties: "Bounties", how: "How it works", forum: "Bazaar", grants: "Grants", masters: "Masters", sponsor: "Sponsor" },
   hero: {
     h1a: "Post the work,", h1b: "let the guild run.",
     lede: "Content, design, code and bug bounties. The prize is locked before anyone starts and the contract pays the winner. On Stellar.",
@@ -30,7 +30,7 @@ const en = {
 export type Dict = typeof en;
 
 const tr: Dict = {
-  nav: { bounties: "Görevler", how: "Nasıl çalışır", forum: "Forum", grants: "Hibeler", masters: "Ustalar", sponsor: "Sponsor" },
+  nav: { bounties: "Görevler", how: "Nasıl çalışır", forum: "Pazar", grants: "Hibeler", masters: "Ustalar", sponsor: "Sponsor" },
   hero: {
     h1a: "İşi bırak,", h1b: "lonca halletsin.",
     lede: "İçerik, tasarım, kod ve bug bounty görevleri. Ödül, kimse başlamadan kilitlenir ve kazananı kontrat öder. Stellar üzerinde.",
@@ -52,7 +52,7 @@ const tr: Dict = {
 };
 
 const es: Dict = {
-  nav: { bounties: "Recompensas", how: "Cómo funciona", forum: "Foro", grants: "Becas", masters: "Maestros", sponsor: "Patrocinador" },
+  nav: { bounties: "Recompensas", how: "Cómo funciona", forum: "Bazar", grants: "Becas", masters: "Maestros", sponsor: "Patrocinador" },
   hero: {
     h1a: "Publica el trabajo,", h1b: "deja que el gremio corra.",
     lede: "Recompensas de contenido, diseño, código y bugs. El premio se bloquea antes de empezar y el contrato le paga al ganador. En Stellar.",

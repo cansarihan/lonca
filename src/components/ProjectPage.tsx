@@ -8,7 +8,7 @@ import { socialOf } from "./Bazaar";
 import { BRANCH, SLUG, Spark, TaskRow, rich, short, type Faces, type View } from "./SquareBoard";
 import { useT } from "./LangProvider";
 
-/** One Forum project: who made it, where to find it, and the tasks that earn points for backing it. */
+/** One Bazaar project: who made it, where to find it, and the tasks that earn points for backing it. */
 export function ProjectPage({ id, initial, faces }: { id: string; initial: View; faces: Faces }) {
   const w = useWallet();
   const { t, f } = useT();
@@ -46,7 +46,7 @@ export function ProjectPage({ id, initial, faces }: { id: string; initial: View;
 
   return (
     <main className="pp">
-      <Link className="back" href="/forum">← {t("Forum")}</Link>
+      <Link className="back" href="/forum">← {t("Bazaar")}</Link>
 
       <header className={`pp-head pp-${SLUG[p.kind]}`}>
         <span className={`pp-mono sq-mono dal-${SLUG[p.kind]}`}>{p.name.slice(0, 1).toUpperCase()}</span>
@@ -78,7 +78,7 @@ export function ProjectPage({ id, initial, faces }: { id: string; initial: View;
       <div className="pp-grid">
         <section className="tile pp-main">
           <div className="tile-head"><h2>{self ? t("Your support tasks") : t("Ways to back {name}", { name: p.name })}</h2></div>
-          {self && <p className="muted small">{rich(t("This is your project. Approve or reject backers on the {forum} page."), { forum: <Link href="/forum">{t("Forum")}</Link> })}</p>}
+          {self && <p className="muted small">{rich(t("This is your project. Approve or reject backers on the {bazaar} page."), { bazaar: <Link href="/forum">{t("Bazaar")}</Link> })}</p>}
           <ul className="sq-tasks">
             {p.tasks.map((x) => <TaskRow key={x.id} task={x} self={self} me={me} busy={busy === `c${x.id}`} claim={(note) => claim(x.id, note)} />)}
           </ul>

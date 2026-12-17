@@ -27,9 +27,9 @@ export function socialOf(url: string): { label: string; host: string } {
 }
 
 /**
- * The top of the Forum: a small 3D market with a fixed number of stalls. Builders rent a stall
+ * The top of the Bazaar page: a small 3D market with a fixed number of stalls. Builders rent a stall
  * for a day with points earned by backing others; it costs no money. Empty stalls stay visible
- * as ghosts, so it's clear the space is open.
+ * as dashed outlines with a "+", so it's clear the space is open (not loading).
  */
 /** Leans a stall a few degrees toward the pointer; flat again when it leaves. */
 function tilt(e: React.PointerEvent<HTMLElement>) {
@@ -45,9 +45,9 @@ function untilt(e: React.PointerEvent<HTMLElement>) {
 }
 
 /**
- * The top of the Forum: a small market with a fixed number of stalls. Builders rent a stall
+ * The top of the Bazaar page: a small market with a fixed number of stalls. Builders rent a stall
  * for a day with points earned by backing others; it costs no money. Empty stalls stay visible
- * as ghosts, so it's clear the space is open.
+ * as dashed outlines with a "+", so it's clear the space is open (not loading).
  */
 export function Bazaar({ stalls, count, cost, faces, onOpen, onRent }: {
   stalls: Stall[]; count: number; cost: number; faces: Faces; onOpen: (id: string) => void; onRent: () => void;
@@ -73,12 +73,9 @@ export function Bazaar({ stalls, count, cost, faces, onOpen, onRent }: {
             if (!s) {
               return (
                 <button type="button" key={`free-${i}`} className={`stall stall-${pos} stall-free`} onClick={onRent} onPointerMove={tilt} onPointerLeave={untilt}>
-                  <span className="stall-awning"><span className="ghost ghost-art" aria-hidden /></span>
+                  <span className="stall-awning"><span className="stall-free-plus" aria-hidden>+</span></span>
                   <span className="stall-body">
-                    <span className="ghost ghost-line w70" aria-hidden />
-                    <span className="ghost ghost-line w90" aria-hidden />
-                    <span className="ghost ghost-line w60" aria-hidden />
-                    <span className="stall-free-cta"><b>+</b> {t("This stall is free")}<small>{t("{n} points rents it for a day", { n: cost })}</small></span>
+                    <span className="stall-free-cta">{t("This stall is free")}<small>{t("{n} points rents it for a day", { n: cost })}</small></span>
                   </span>
                 </button>
               );

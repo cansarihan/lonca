@@ -49,7 +49,7 @@ export function Spark({ size = 16 }: { size?: number }) {
 
 type Threads = Parameters<typeof ForumBoard>[0]["initial"];
 
-/** The Forum: the bazaar of rented stalls on top, then projects to back and the help desk. */
+/** The Bazaar page (/forum): the market of rented stalls on top, then projects to back and the help desk. */
 export function SquareBoard({ initial, faces, threads }: { initial: View; faces: Faces; threads: Threads }) {
   const w = useWallet();
   const { t, f } = useT();
@@ -202,7 +202,7 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
           </section>
         )}
 
-        <div className="forum-tabs" role="tablist" aria-label={t("Forum sections")} id="projects">
+        <div className="forum-tabs" role="tablist" aria-label={t("Bazaar sections")} id="projects">
           <button type="button" role="tab" aria-selected={tab === "projects"} onClick={() => setTab("projects")}>{t("Projects")} <span className="dtabs-count">{view.projects.length}</span></button>
           <button type="button" role="tab" aria-selected={tab === "help"} onClick={() => setTab("help")}>{t("Help desk")} <span className="dtabs-count">{threads.length}</span></button>
           <button type="button" className="btn btn-gold btn-sm forum-tabs-cta" onClick={() => (w.address ? setSharing(true) : w.openSignIn())}>{t("Share your project")}</button>
@@ -230,7 +230,22 @@ export function SquareBoard({ initial, faces, threads }: { initial: View; faces:
               ))}
             </ul>
           )}
-          {list.length < 4 && <GhostRows n={4 - list.length} big note={list.length ? t("Room for more projects. Share yours and it lands here.") : t("No projects here yet. Share yours and it lands here.")} action={{ label: t("Share your project"), onClick: () => (w.address ? setSharing(true) : w.openSignIn()) }} />}
+          {list.length < 4 && (
+            // Free project slots: dashed and marked "+", so they don't read as rows still loading.
+            <div className="sq-free">
+              <ul className="sq-free-slots">
+                {Array.from({ length: 4 - list.length }, (_, i) => (
+                  <li key={i}>
+                    <button type="button" className="sq-free-slot" onClick={() => (w.address ? setSharing(true) : w.openSignIn())}>
+                      <span className="sq-free-plus" aria-hidden>+</span>
+                      <span className="sq-free-text"><b>{t("This spot is free")}</b><small>{t("Share your project")}</small></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="ghost-note">{list.length ? t("Room for more projects. Share yours and it lands here.") : t("No projects here yet. Share yours and it lands here.")}</p>
+            </div>
+          )}
         </section>
         )}
       </main>
@@ -277,7 +292,7 @@ export function TaskRow({ task, self, me, busy, claim }: { task: Task; self: boo
         <div>
           <b>{task.label}</b>
           <span className="muted"> · {kindHint(t, task.kind)} · {t("{n} done", { n: task.done })}</span>
-          {task.url && <div className="sq-url">{t("Opens")} <b>{host(task.url)}</b> <a href={task.url} target="_blank" rel="noreferrer noopener">{task.url.replace(/^https:\/\//, "").slice(0, 70)}</a></div>}
+          {task.url && <div className="sq-url">{t("Opens")} <b>{host(task.url)}</b> <a href={task.url} target="_blank" rel="noreferrer noopener">{task.url.replace(/^https:\/\//, "")}</a></div>}
         </div>
         <span className="sq-pts"><Spark size={13} /> {task.points}</span>
       </div>

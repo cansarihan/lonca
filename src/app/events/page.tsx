@@ -19,7 +19,7 @@ export default async function Events() {
     <>
       <Nav />
       <main className="page judge-page">
-        <header className="post-head">
+        <header className="post-head events-head">
           <h1>{t("Events")}</h1>
           <p className="lede">{t("Hackathons, bounty weeks and community drives that group several bounties on one page.")}</p>
           <Link href="/events/new" className="btn btn-gold">{t("Create an event")}</Link>

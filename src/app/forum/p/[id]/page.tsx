@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const id = decodeURIComponent((await params).id);
   const p = (await squareView(null)).projects.find((x) => x.id === id);
   const { t } = await i18n();
-  return p ? { title: p.name, description: p.blurb } : { title: t("Forum") };
+  return p ? { title: p.name, description: p.blurb } : { title: t("Bazaar") };
 }
 
 export default async function ForumProject({ params }: { params: Promise<{ id: string }> }) {

@@ -19,3 +19,39 @@
 /* #8: sample projects and posts are labelled. */
 .sample-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; border: 1px dashed var(--line-2, var(--line)); font: 600 11px/18px var(--f-body), sans-serif; color: var(--muted); vertical-align: middle; letter-spacing: 0; text-transform: none; }
 h1 + .sample-tag { margin: 0 0 8px; }
+
+/* #13: free bazaar stalls are dashed outlines with a "+", not grey skeleton bars that look like loading. */
+.stall-free .stall-awning { background: none; }
+.stall-free .stall-awning::after { display: none; }
+.stall-free-plus { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--ink) 30%, transparent); color: var(--gold); font: 500 34px/1 var(--f-sans), sans-serif; transition: border-color .2s ease, background .2s ease, color .2s ease; }
+.stall-free:hover .stall-free-plus, .stall-free:focus-visible .stall-free-plus { border-color: var(--gold); border-style: solid; background: var(--gold); color: #0b0c0b; }
+.stall-free .stall-body { justify-content: center; align-items: center; text-align: center; }
+.stall-free-cta { margin-top: 0; justify-items: center; }
+.stall-free:focus-visible { border-color: var(--gold); }
+
+/* Free project slots under the list: same idea as the free stalls. */
+.sq-free { margin-top: 10px; display: grid; gap: 10px; }
+.sq-free-slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sq-free-slot { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease; }
+.sq-free-slot:hover, .sq-free-slot:focus-visible { border-color: var(--gold); }
+.sq-free-plus { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--ink) 30%, transparent); color: var(--gold); font: 500 24px/1 var(--f-sans), sans-serif; }
+.sq-free-slot:hover .sq-free-plus, .sq-free-slot:focus-visible .sq-free-plus { border-style: solid; border-color: var(--gold); background: var(--gold); color: #0b0c0b; }
+/* Light theme: neon green is too faint as text on a light card; the "+" uses the darker green. */
+:root[data-theme="light"] .stall-free-plus, :root[data-theme="light"] .sq-free-plus { color: var(--amber); }
+:root[data-theme="light"] .stall-free:hover .stall-free-plus, :root[data-theme="light"] .sq-free-slot:hover .sq-free-plus { color: #0b0c0b; }
+.sq-free-text { display: grid; gap: 2px; min-width: 0; }
+.sq-free-text b { font-size: 15px; }
+.sq-free-text small { color: var(--muted); font-size: 13px; }
+
+/* #13: help-desk previews are cut by CSS (two lines, ellipsis), never mid-word by character count. */
+.forum-row-main > .forum-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* Task links show in full width and end with an ellipsis instead of being cut at 70 characters. */
+.sq-url { word-break: normal; }
+.sq-url a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* #15: room between the events intro and its button. */
+.events-head .lede { margin-bottom: 22px; }
+.events-head .btn { margin-top: 0; }
+
+/* #15: grant program art is framed from the middle. */
+.gp-art img { object-fit: cover; object-position: center; }

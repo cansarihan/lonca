@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const [th, { t }] = await Promise.all([forumThread((await params).id), i18n()]);
-  return { title: th ? th.title : t("Forum") };
+  return { title: th ? th.title : t("Bazaar") };
 }
 
 export default async function ForumPost({ params }: { params: Promise<{ id: string }> }) {

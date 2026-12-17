@@ -10,7 +10,7 @@ import { i18n } from "@/lib/server/lang";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await i18n();
-  return { title: t("Forum"), description: t("Share your project and your socials, back other builders for points, rent a stall in the bazaar and ask for free help.") };
+  return { title: t("Bazaar"), description: t("Share your project and your socials, back other builders for points, rent a stall in the bazaar and ask for free help.") };
 }
 
 export default async function Forum() {
