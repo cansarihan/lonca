@@ -1964,3 +1964,55 @@ main.grants { overflow-x: clip; }
   .pp-stats div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .pp-grid { grid-template-columns: 1fr; }
 }
+
+/* Admin desk */
+.admin { display: grid; gap: 18px; margin-top: 8px; }
+.admin .admin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.admin .admin-stats dd small { font-size: 12.5px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.admin .block { padding: 20px; border-radius: var(--radius-lg); background: var(--card); border: 1px solid var(--line); min-width: 0; }
+.admin .block h2 { margin: 0 0 12px; font-size: 18px; }
+.admin-checks, .admin-feed, .admin-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.admin-checks li { display: grid; grid-template-columns: 10px 140px 1fr auto; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.admin-checks li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); align-self: center; }
+.admin-checks li.warn::before { background: #f0b429; }
+.admin-checks li.bad::before { background: var(--red); }
+.admin-checks span { color: var(--muted); overflow-wrap: anywhere; }
+.admin-checks small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.admin-feed li { display: grid; grid-template-columns: 88px 48px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.af-kind { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--muted); text-align: center; }
+.af-paid, .af-created { background: var(--green-tint); color: var(--ink); }
+.af-rejected, .af-disputed { background: var(--red-tint); color: var(--red); }
+.admin-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.admin-list li div, .admin-table td:first-child { display: grid; gap: 2px; min-width: 0; }
+.admin-list small, .admin-table small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.admin-list li.off, .admin-table tr.off { opacity: 0.55; }
+.admin-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.admin-table .mono { font-family: var(--mono, ui-monospace, monospace); }
+.admin-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; white-space: nowrap; }
+.admin-state { font-size: 12.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--sunk); white-space: nowrap; }
+.admin-state.st-open { background: var(--green-tint); }
+.admin-state.st-judging { background: rgba(240, 180, 41, 0.16); }
+.admin-search { width: 100%; max-width: 420px; margin-bottom: 12px; }
+.admin-create { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.admin-create > p { grid-column: 1 / -1; margin: 0; }
+.admin-form { display: grid; gap: 12px; }
+.admin-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 700; }
+.admin-form label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.admin-form input:not([type="checkbox"]), .admin-form textarea, .admin-form select, .admin-search {
+  font: inherit; font-weight: 500; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink);
+}
+.admin-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-row > label { flex: 1 1 140px; }
+.admin-form .btn { justify-self: start; }
+@media (max-width: 1000px) {
+  .admin-create { grid-template-columns: 1fr; }
+  .admin-grid { grid-template-columns: 1fr; }
+  .admin .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .admin-checks li { grid-template-columns: 10px 1fr; }
+  .admin-checks span, .admin-checks small { grid-column: 2; }
+  .admin-feed li { grid-template-columns: auto auto 1fr; }
+}
+.admin .block { margin: 0; }
