@@ -84,6 +84,8 @@ export type ForumReply = { id: string; author: string; body: string; link?: stri
 export type ForumThread = {
   id: string; author: string; title: string; body: string; tag: ForumTag; link?: string; at: number;
   replies: ForumReply[]; helpful: string[]; solved?: string; sample?: boolean;
+  /** Taken down from the admin panel; kept so it can be restored. */
+  hidden?: boolean;
 };
 
 export type GrantApplication = {
@@ -99,6 +101,8 @@ export type SquareTask = { id: string; kind: SquareTaskKind; label: string; url?
 export type SquareProject = {
   id: string; owner: string; name: string; blurb: string; kind: number; links: string[];
   tasks: SquareTask[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; sample?: boolean;
+  /** Taken down from the admin panel; kept so it can be restored. */
+  hidden?: boolean;
 };
 export type SquareClaim = {
   id: string; project: string; task: string; supporter: string; at: number;

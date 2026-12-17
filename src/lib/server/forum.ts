@@ -48,7 +48,7 @@ export async function postThread(author: string, t: ReturnType<typeof cleanThrea
 export async function replyTo(author: string, r: ReturnType<typeof cleanReply>) {
   return store.updateForum((all) => {
     const t = all[r.thread];
-    if (!t) throw new SquareError("That post is gone.");
+    if (!t || t.hidden) throw new SquareError("That post is gone.");
     const today = Object.values(all).flatMap((x) => x.replies).filter((x) => x.author === author && x.at > now() - DAY).length;
     if (today >= REPLIES_PER_DAY) throw new SquareError("That's a lot of replies for one day. Try again tomorrow.");
     const reply = { id: randomUUID().slice(0, 8), author, body: r.body, link: r.link, at: now(), helpful: [] };
@@ -61,7 +61,7 @@ export async function replyTo(author: string, r: ReturnType<typeof cleanReply>) 
 export async function markSolved(author: string, threadId: string, replyId: string) {
   return store.updateForum((all) => {
     const t = all[threadId];
-    if (!t) throw new SquareError("That post is gone.");
+    if (!t || t.hidden) throw new SquareError("That post is gone.");
     if (t.author !== author) throw new SquareError("Only the person who asked can mark it solved.");
     if (replyId && !t.replies.some((r) => r.id === replyId)) throw new SquareError("That reply isn't on this post.");
     t.solved = replyId || undefined;
@@ -73,7 +73,7 @@ export async function markSolved(author: string, threadId: string, replyId: stri
 export async function toggleHelpful(who: string, threadId: string, replyId?: string) {
   return store.updateForum((all) => {
     const t = all[threadId];
-    if (!t) throw new SquareError("That post is gone.");
+    if (!t || t.hidden) throw new SquareError("That post is gone.");
     const target = replyId ? t.replies.find((r) => r.id === replyId) : t;
     if (!target) throw new SquareError("That reply is gone.");
     if (target.author === who) throw new SquareError("You can't mark your own post as helpful.");
@@ -85,7 +85,7 @@ export async function toggleHelpful(who: string, threadId: string, replyId?: str
 export type ThreadSummary = Omit<ForumThread, "replies" | "helpful"> & { replies: number; helpful: number; last: number; verified: boolean };
 
 export async function forumList(): Promise<ThreadSummary[]> {
-  const all = Object.values(await store.forum());
+  const all = Object.values(await store.forum()).filter((t) => !t.hidden);
   const out = await Promise.all(all.map(async (t) => ({
     id: t.id, author: t.author, title: t.title, body: t.body.slice(0, 220), tag: t.tag, link: t.link, at: t.at, solved: t.solved,
     replies: t.replies.length, helpful: t.helpful.length, last: Math.max(t.at, ...t.replies.map((r) => r.at)),
@@ -96,7 +96,7 @@ export async function forumList(): Promise<ThreadSummary[]> {
 
 export async function forumThread(id: string) {
   const t = (await store.forum())[id];
-  if (!t) return null;
+  if (!t || t.hidden) return null;
   const people = [...new Set([t.author, ...t.replies.map((r) => r.author)])];
   const verified = Object.fromEntries(await Promise.all(people.map(async (a) => [a, Boolean(await store.github(a))] as const)));
   return { ...t, verified };

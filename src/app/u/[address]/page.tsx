@@ -40,10 +40,10 @@ export default async function Profile({ params }: { params: Promise<{ address: s
   const name = profile?.name ?? me?.agentName ?? me?.sponsorName;
   const links = profile?.links ?? {};
   const [square, forum] = await Promise.all([store.square(), store.forum()]);
-  const projects = Object.values(square.projects).filter((p) => p.owner === address && !p.sample);
+  const projects = Object.values(square.projects).filter((p) => p.owner === address && !p.sample && !p.hidden);
   const backed = new Map<string, number>();
   for (const c of Object.values(square.claims)) if (c.supporter === address && c.status === "approved") backed.set(c.project, (backed.get(c.project) ?? 0) + 1);
-  const threads = Object.values(forum).filter((t) => !t.sample && (t.author === address || t.replies.some((r) => r.author === address)));
+  const threads = Object.values(forum).filter((t) => !t.sample && !t.hidden && (t.author === address || t.replies.some((r) => r.author === address)));
   const shareText = `${name ?? short(address)} on Lonca: ${usd(earned)} USDC won across ${mine.wins.length} ${mine.wins.length === 1 ? "win" : "wins"}, ${mine.entries.length} entries. Every figure read from the contract on Stellar.`;
 
   return (

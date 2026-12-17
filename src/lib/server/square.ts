@@ -127,7 +127,7 @@ export async function claimTask(supporter: string, input: ReturnType<typeof clea
   return store.updateSquare((sq) => {
     const p = sq.projects[input.project];
     const task = p?.tasks.find((t) => t.id === input.task);
-    if (!p || !task) throw new SquareError("That task no longer exists.");
+    if (!p || p.hidden || !task) throw new SquareError("That task no longer exists.");
     if (p.owner === supporter) throw new SquareError("You can't support your own project.");
     if (Object.values(sq.claims).some((c) => c.project === p.id && c.task === task.id && c.supporter === supporter && c.status !== "rejected")) throw new SquareError("You already did this one.");
     if (task.kind === "feedback" && input.note.length < 40) throw new SquareError("Feedback needs at least 40 characters, so the owner gets something useful.");
@@ -204,7 +204,7 @@ export async function squareView(viewer?: string | null): Promise<SquareView> {
   const sq = await store.square();
   const at = now();
   const claims = Object.values(sq.claims);
-  const projects = Object.values(sq.projects).map((p) => {
+  const projects = Object.values(sq.projects).filter((p) => !p.hidden).map((p) => {
     const mineOnIt = claims.filter((c) => c.project === p.id);
     const live = mineOnIt.filter((c) => c.status !== "rejected");
     return {

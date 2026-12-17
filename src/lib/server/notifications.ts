@@ -62,7 +62,7 @@ export async function notificationsFor(me: string): Promise<Note[]> {
     push({ id: `grant:${g.id}:${g.status}`, kind: "grant", title: `Your grant application ${words}`, sub: `${g.project} · ${program}`, href: "/grants", at: g.at });
   }
 
-  for (const t of Object.values(forum)) {
+  for (const t of Object.values(forum).filter((x) => !x.hidden)) {
     for (const r of t.replies) {
       if (t.author === me && r.author !== me) push({ id: `forum:${t.id}:${r.id}`, kind: "answer", title: "New reply on your forum post", sub: t.title, href: `/forum/${t.id}`, at: r.at });
     }

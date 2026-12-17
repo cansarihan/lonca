@@ -17,7 +17,7 @@ async function index(): Promise<Hit[]> {
   const people: Hit[] = Object.entries(profiles).filter(([, p]) => p.name).map(([a, p]) => ({
     kind: "person", title: p.name!, href: `/u/${a}`, sub: [short(a), ...(p.skills ?? []).slice(0, 3)].join(" · "),
   }));
-  const projects: Hit[] = Object.values(square.projects).map((p) => ({ kind: "project", title: p.name, href: `/forum/p/${p.id}`, sub: p.blurb }));
+  const projects: Hit[] = Object.values(square.projects).filter((p) => !p.hidden).map((p) => ({ kind: "project", title: p.name, href: `/forum/p/${p.id}`, sub: p.blurb }));
   return [...bounties, ...people, ...projects];
 }
 
