@@ -29,7 +29,8 @@ const SEAL = "M95.0,50.0 L97.1,52.5 L98.1,55.1 L97.4,57.5 L95.4,59.6 L92.6,61.4 
 /** The prize as a wax seal: the amount is pressed into it, tilted a little so a list of them reads as stamped. */
 export function Seal({ amount, unit = "USDC", tilt = 0, dim = false, size = 88, title }: { amount: string; unit?: string; tilt?: number; dim?: boolean; size?: number; title?: string }) {
   return (
-    <span className={`seal${dim ? " seal-dim" : ""}`} title={title} style={{ width: size, height: size, transform: `rotate(${tilt}deg)` }}>
+    // The amount shrinks with its length so it always stays inside the wax (about 58% of the seal).
+    <span className={`seal${dim ? " seal-dim" : ""}`} title={title} style={{ width: size, height: size, transform: `rotate(${tilt}deg)`, ["--seal-size" as string]: `${size}px`, ["--seal-fs" as string]: Math.min(0.216, 0.58 / (Math.max(amount.length, 3) * 0.62)).toFixed(3) }}>
       <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden>
         <path d={SEAL} className="seal-wax" />
         <circle cx="50" cy="50" r="34" className="seal-ring" />
@@ -50,7 +51,8 @@ export function OrderRow({ b, i, local, start, t, f }: { b: Entry; i: number; lo
   const days = Math.max(0, Math.ceil((b.deadline - now) / 86_400));
   // How much of the entry window has gone, 0 to 1; shown only while entries are open.
   const spent = open && !ended && start && b.deadline > start ? Math.min(1, Math.max(0, (now - start) / (b.deadline - start))) : null;
-  const amount = local ? f.fiat(b.total * local.rate, local.cur).replace(/\s?[A-Z]{3}$/, "") : f.usd(b.total);
+  const value = local ? b.total * local.rate : b.total;
+  const amount = value >= 100_000 ? f.compact(value) : local ? f.fiat(value, local.cur).replace(/\s?[A-Z]{3}$/, "") : f.usd(b.total);
   return (
     <li>
       <Link href={`/b/${b.id}`} className={`order${open ? "" : " order-closed"}`}>

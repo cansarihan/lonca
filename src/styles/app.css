@@ -2,3 +2,7 @@
 /* Branch card footer: longer Turkish/Spanish "nearest deadline" text wraps instead of overflowing the card. */
 .branch-foot { white-space: normal; gap: 8px; }
 .branch-foot > span:last-child { text-align: right; }
+
+/* #5: the seal's amount scales with its length (set inline) and with the seal's size. */
+.seal-text b { font-size: calc(var(--seal-size, 88px) * var(--seal-fs, 0.216)); white-space: nowrap; }
+@media (max-width: 640px) { .order .seal { --seal-size: 64px; } }
