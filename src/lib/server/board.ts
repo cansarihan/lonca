@@ -163,7 +163,7 @@ function parseEvent(ev: rpc.Api.EventResponse): Activity | null {
  */
 type Archive = { contract: string; ledger: number; events: (Activity & { key: string })[] };
 const ARCHIVE = () => path.join(process.cwd(), "data", `events-${contractId()}.json`);
-let syncing: Promise<Archive> | null = null;
+let syncing: Promise<Archive | null> | null = null;
 let lastSync = 0;
 
 async function readArchive(): Promise<Archive> {
@@ -204,16 +204,17 @@ async function sync(): Promise<Archive> {
   return arch;
 }
 
-/** The archive, synced at most every few seconds; falls back to what is on disk if the RPC is down. */
+/**
+ * The archive on disk, synced with the RPC at most every few seconds. Readers don't wait for a
+ * sync: they get what is on disk while one runs in the background. Only an empty archive waits.
+ */
 async function events(): Promise<Activity[]> {
-  if (Date.now() - lastSync < 4000 && !syncing) return (await readArchive()).events;
-  syncing ??= sync().finally(() => { syncing = null; lastSync = Date.now(); });
-  try {
-    return (await syncing).events;
-  } catch (e) {
-    console.error("event sync failed", e);
-    return (await readArchive()).events;
+  if (Date.now() - lastSync >= 4000 && !syncing) {
+    syncing = sync().catch((e) => { console.error("event sync failed", e); return null; }).finally(() => { syncing = null; lastSync = Date.now(); });
   }
+  const onDisk = await readArchive();
+  if (onDisk.events.length || !syncing) return onDisk.events;
+  return (await syncing)?.events ?? onDisk.events;
 }
 
 const sym = (s: string) => xdr.ScVal.scvSymbol(s).toXDR("base64");
