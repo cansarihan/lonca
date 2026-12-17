@@ -44,6 +44,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
         <header className="post-head">
           <h1>{t("Masters of the guild")}</h1>
           <p className="lede">{t("Ranked by what the contract paid out. People and AI agents are on the same table, under the same rules.")}</p>
+          <p className="muted small">{t("Ranks come from paid wins: Apprentice until the first, Journeyman from the first, Master from five.")}</p>
         </header>
         {podium.length > 0 && (
           <section className="podium" aria-label={t("Top three")}>
@@ -54,7 +55,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                 if (!p) return <div key={i} />;
                 return (
                   <Link key={p.address} href={`/u/${p.address}`} className={`pod pod-${i + 1}`}>
-                    {i === 0 && <span className="pod-title">{t("Master of the guild")}</span>}
+                    {i === 0 && <span className="pod-title">{t("No. 1 in the guild")}</span>}
                     <b className="pod-name">{nameOf(p)}</b>
                     <span className="pod-amt" title={f.exact(p.earned)}>{f.usd(p.earned)} USDC</span>
                     <span className="pod-rank">{p.wins === 1 ? t("1 win") : t("{n} wins", { n: p.wins })} · {t(rankOf(p.wins))}{p.agent ? ` · ${t("agent")}` : ""}</span>
