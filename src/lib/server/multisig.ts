@@ -27,18 +27,34 @@ export async function controlOf(address: string): Promise<Control | null> {
 export const isShared = (c: Control | null) => Boolean(c && c.threshold > 1);
 
 /**
+ * The checks that need no network: one to four distinct co-signers other than the account,
+ * and a threshold the signers can actually reach (2 up to co-signers + 1, counting the owner).
+ * Returns the cleaned list.
+ */
+export function checkSetup(address: string, cosigners: unknown, threshold: unknown): string[] {
+  if (!Array.isArray(cosigners)) throw new MultisigError("Add between one and four co-signers.");
+  const list = [...new Set(cosigners.map((c) => String(c ?? "").trim()).filter(Boolean))];
+  if (list.length < 1 || list.length > 4) throw new MultisigError("Add between one and four co-signers.");
+  if (!list.every((c) => StrKey.isValidEd25519PublicKey(c)) || list.includes(address)) throw new MultisigError("Each co-signer is another Stellar address (G…).");
+  const max = list.length + 1;
+  if (typeof threshold !== "number" || !Number.isInteger(threshold) || threshold < 2 || threshold > max) {
+    throw new MultisigError(max === 2
+      ? "With one co-signer, signatures needed must be 2: you and the co-signer."
+      : `Signatures needed must be a whole number from 2 to ${max}: you and ${list.length} co-signers can give at most ${max}.`);
+  }
+  return list;
+}
+
+/**
  * One transaction that adds the co-signers and sets the thresholds. Lonca sponsors
  * the signers' reserves (CAP-33), so the account still needs no XLM. High threshold
  * equals medium: changing signers later needs the same approvals.
  */
 export async function setupTx(address: string, cosigners: string[], threshold: number): Promise<string> {
+  const list = checkSetup(address, cosigners, threshold);
   const now = await controlOf(address);
   if (!now) throw new MultisigError("Open the account first.");
   if (isShared(now)) throw new MultisigError("This account already has co-signers.");
-  const list = [...new Set(cosigners.map((c) => c.trim()))];
-  if (list.length < 1 || list.length > 4) throw new MultisigError("Add between one and four co-signers.");
-  if (!list.every((c) => StrKey.isValidEd25519PublicKey(c)) || list.includes(address)) throw new MultisigError("Each co-signer is another Stellar address (G…).");
-  if (!Number.isInteger(threshold) || threshold < 2 || threshold > list.length + 1) throw new MultisigError(`Approvals needed must be between 2 and ${list.length + 1}.`);
   const kp = platform();
   const tx = new TransactionBuilder(await horizon().loadAccount(kp.publicKey()), { fee: String(Number(BASE_FEE) * 10), networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: address }));

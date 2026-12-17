@@ -1,1 +1,26 @@
 /* me */
+
+/*
+ * Disabled buttons, site-wide (this file is imported globally). Faded, desaturated, no hover
+ * or press feedback, so "Send 0 USDC" no longer reads as clickable. The doubled class beats
+ * the variant rules in globals.css (.btn-gold, .btn-gold:hover, ...), whatever their order.
+ */
+.btn.btn:disabled, .btn.btn[aria-disabled="true"] {
+  opacity: 0.45; cursor: not-allowed; filter: saturate(0.35); box-shadow: none; transform: none;
+}
+.btn.btn:disabled:hover, .btn.btn:disabled:active { transform: none; box-shadow: none; }
+.btn-gold.btn-gold:disabled:hover { background: var(--gold); }
+.btn-ink.btn-ink:disabled:hover { background: var(--ink); }
+.btn-line.btn-line:disabled:hover { border-color: var(--line-strong); }
+.btn-ghost.btn-ghost:disabled:hover { color: var(--muted); }
+
+/* Account pages: Turkish and Spanish labels run longer, so let them wrap instead of clipping. */
+.me-tabs a { white-space: nowrap; }
+.me-stats dt { overflow-wrap: anywhere; }
+.me-head .me-public { white-space: nowrap; }
+.me .withdraw .check { align-items: flex-start; line-height: 1.35; }
+.me .withdraw .check input { margin-top: 2px; }
+.me .prize-card .btn-block { height: auto; min-height: 46px; padding-block: 10px; text-align: center; line-height: 1.25; }
+.acct-foot .muted { min-width: 0; overflow-wrap: anywhere; }
+.sponsor-table th { white-space: nowrap; }
+.me-stats { flex-wrap: wrap; }

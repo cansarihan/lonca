@@ -1,6 +1,10 @@
+import { i18n } from "@/lib/server/lang";
 import { MyAccount } from "@/components/MyAccount";
 
-export const metadata = { title: "Your account" };
+export async function generateMetadata() {
+  const { t } = await i18n();
+  return { title: t("Your account") };
+}
 
 export default function Me() {
   return <MyAccount />;

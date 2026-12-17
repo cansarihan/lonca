@@ -15,6 +15,8 @@ import { connectKit, disconnectKit, kitWalletName, saved as savedKit, signWithKi
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createPasskey, passkeySupported, unlockPasskey } from "@/lib/passkey";
 import { sealKeyFrom, sealKeyTx } from "@/lib/seal";
+import { useT } from "./LangProvider";
+import type { T } from "@/lib/t";
 
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
@@ -37,11 +39,11 @@ export type Action =
   | { kind: "cosigners"; cosigners: string[]; threshold: number };
 
 /** What a confirmed transaction says in the corner toast, by action. */
-const DONE: Record<Action["kind"], string> = {
-  submit: "Entry recorded", award: "Winners paid", claim: "Split paid", reject: "Marked as spam", settle: "Prize settled",
-  domain: "Domain linked", dispute: "Appeal filed", unenter: "Entry withdrawn, bond back", extend: "Deadline moved",
-  withdraw: "USDC sent", cosigners: "Co-signers saved",
-};
+const done = (t: T, kind: Action["kind"]) => ({
+  submit: t("Entry recorded"), award: t("Winners paid"), claim: t("Split paid"), reject: t("Marked as spam"), settle: t("Prize settled"),
+  domain: t("Domain linked"), dispute: t("Appeal filed"), unenter: t("Entry withdrawn, bond back"), extend: t("Deadline moved"),
+  withdraw: t("USDC sent"), cosigners: t("Co-signers saved"),
+} satisfies Record<Action["kind"], string>)[kind];
 type Toast = { id: number; text: string; tx?: string };
 
 export type NewBounty = {
@@ -58,8 +60,8 @@ type Account = { exists: boolean; trusts: boolean; usdc: number; xlm: number };
 /** Thrown when a shared account's transaction is waiting for co-signers instead of being sent. */
 export class ApprovalNeeded extends Error {
   name = "ApprovalNeeded";
-  constructor(public id: string, public have: number, public need: number) {
-    super(`Waiting for ${need - have} more approval${need - have === 1 ? "" : "s"} from your co-signers.`);
+  constructor(public id: string, public have: number, public need: number, message?: string) {
+    super(message ?? `Waiting for ${need - have} more approval${need - have === 1 ? "" : "s"} from your co-signers.`);
   }
 }
 type Sent = { hash?: string; id?: number; pending?: string; have?: number; need?: number };
@@ -146,6 +148,9 @@ const CAVOS_RETURN = "lonca:cavos-return";
 
 function Inner({ children }: { children: ReactNode }) {
   const cavos = useCavos();
+  const { t } = useT();
+  const waiting = (have: number, need: number) =>
+    need - have === 1 ? t("Waiting for 1 more approval from your co-signers.") : t("Waiting for {n} more approvals from your co-signers.", { n: need - have });
   const [freighter, setFreighter] = useState<string | null>(null);
   const [kitAddr, setKitAddr] = useState<string | null>(null);
   const [burner, setBurner] = useState<Keypair | null>(null);
@@ -198,7 +203,7 @@ function Inner({ children }: { children: ReactNode }) {
 
   const stellar = () => {
     const w = cavos.wallet;
-    if (!w || w.chain !== "stellar") throw new Error("Sign in first.");
+    if (!w || w.chain !== "stellar") throw new Error(t("Sign in first."));
     return w;
   };
 
@@ -209,14 +214,14 @@ function Inner({ children }: { children: ReactNode }) {
     }
     if (via === "freighter") {
       const r = await signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE, address: freighter! });
-      if (r.error) throw new Error(r.error.message ?? "Freighter didn't sign.");
+      if (r.error) throw new Error(r.error.message ?? t("Freighter didn't sign."));
       return r.signedTxXdr;
     }
     if (via === "kit" && kitAddr) return signWithKit(xdr, kitAddr, NETWORK_PASSPHRASE);
     if (via === "passkey" && passkey) {
       if (!passkeyKp.current) {
         const { kp } = await unlockPasskey(passkey.id);
-        if (kp.publicKey() !== passkey.address) throw new Error("That passkey belongs to a different account.");
+        if (kp.publicKey() !== passkey.address) throw new Error(t("That passkey belongs to a different account."));
         passkeyKp.current = kp;
       }
       const tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
@@ -228,20 +233,20 @@ function Inner({ children }: { children: ReactNode }) {
       tx.sign(burner);
       return tx.toXDR();
     }
-    throw new Error("Sign in first.");
+    throw new Error(t("Sign in first."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via, freighter, kitAddr, burner, passkey, cavos]);
+  }, [via, freighter, kitAddr, burner, passkey, cavos, t]);
 
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number, payWith: "usdc" | "xlm" = "usdc") => {
-    if (!address) throw new Error("Sign in first.");
+    if (!address) throw new Error(t("Sign in first."));
     let a = await api<Account>(`/api/account?address=${address}`);
     if (via === "cavos") {
-      if (!a.exists) { step("Creating your Stellar account"); await stellar().create(); }
-      if (!(await api<Account>(`/api/account?address=${address}`)).trusts) { step("Adding USDC to your account"); await stellar().addTrustline(USDC); }
+      if (!a.exists) { step(t("Creating your Stellar account")); await stellar().create(); }
+      if (!(await api<Account>(`/api/account?address=${address}`)).trusts) { step(t("Adding USDC to your account")); await stellar().addTrustline(USDC); }
     } else if (!a.exists || !a.trusts) {
       // One transaction: Lonca opens the account and the USDC trustline and sponsors
       // their reserves, so this account never needs XLM.
-      step(a.exists ? "Adding USDC to your account" : "Opening your Stellar account");
+      step(a.exists ? t("Adding USDC to your account") : t("Opening your Stellar account"));
       const { xdr } = await api<{ xdr: string | null }>("/api/account", { address, step: "onboard" });
       if (xdr) await api("/api/tx/send", { xdr: await sign(xdr) });
     }
@@ -250,23 +255,23 @@ function Inner({ children }: { children: ReactNode }) {
       // Fund the prize in XLM: the Stellar DEX converts exactly the USDC still missing.
       const missing = Math.ceil((sponsor - a.usdc) * 1e7) / 1e7;
       const q = await api<{ xlm: number; sendMax: number }>(`/api/quote?usdc=${missing}`);
-      if (a.xlm < q.sendMax + 2 && via !== "cavos") { step("Sending you test XLM"); a = await api<Account>("/api/account", { address, step: "xlm" }); }
-      if (a.xlm < q.sendMax + 2) throw new Error(`Converting needs about ${q.xlm.toFixed(2)} XLM and this account holds ${a.xlm.toFixed(2)}.`);
-      step(`Converting ${q.xlm.toFixed(2)} XLM to ${missing} USDC on the Stellar DEX`);
+      if (a.xlm < q.sendMax + 2 && via !== "cavos") { step(t("Sending you test XLM")); a = await api<Account>("/api/account", { address, step: "xlm" }); }
+      if (a.xlm < q.sendMax + 2) throw new Error(t("Converting needs about {need} XLM and this account holds {have}.", { need: q.xlm.toFixed(2), have: a.xlm.toFixed(2) }));
+      step(t("Converting {xlm} XLM to {usdc} USDC on the Stellar DEX", { xlm: q.xlm.toFixed(2), usdc: missing }));
       const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "swap", usdc: missing } });
       await api("/api/tx/send", { xdr: await sign(xdr) });
       a = await api<Account>(`/api/account?address=${address}`);
     } else if (sponsor !== undefined && a.usdc < sponsor) {
-      step("Sending you test USDC for the prize");
+      step(t("Sending you test USDC for the prize"));
       a = await api<Account>("/api/account", { address, step: "sponsor" });
-      if (a.usdc < sponsor) throw new Error(`The prize is ${sponsor} USDC and this account holds ${a.usdc}. Test accounts get 30 USDC once.`);
+      if (a.usdc < sponsor) throw new Error(t("The prize is {prize} USDC and this account holds {have}. Test accounts get 30 USDC once.", { prize: sponsor, have: a.usdc }));
     } else if (sponsor === undefined && a.usdc < 1) {
-      step("Sending you test USDC");
+      step(t("Sending you test USDC"));
       a = await api<Account>("/api/account", { address, step: "drip" });
     }
     setAccount(a);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address, via, sign]);
+  }, [address, via, sign, t]);
 
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toast = useCallback((text: string, tx?: string) => {
@@ -276,35 +281,37 @@ function Inner({ children }: { children: ReactNode }) {
   }, []);
 
   const run = useCallback(async (action: Action) => {
-    if (!address) throw new Error("Sign in first.");
+    if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action });
     const signed = await sign(xdr);
     const entry = action.kind === "submit" ? { link: action.link, note: action.note } : undefined;
     const r = await api<Sent>("/api/tx/send", { xdr: signed, entry });
     void refresh();
-    if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2); }
-    toast(DONE[action.kind], r.hash);
+    if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2, waiting(r.have ?? 0, r.need ?? 2)); }
+    toast(done(t, action.kind), r.hash);
     return r.hash!;
-  }, [address, sign, refresh, toast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, sign, refresh, toast, t]);
 
   const post = useCallback(async (bounty: NewBounty) => {
-    if (!address) throw new Error("Sign in first.");
+    if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "create", bounty } });
     const signed = await sign(xdr);
     const r = await api<Sent>("/api/tx/send", { xdr: signed, bounty });
     void refresh();
-    if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2); }
-    toast(`Prize locked · bounty #${r.id}`, r.hash);
+    if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2, waiting(r.have ?? 0, r.need ?? 2)); }
+    toast(t("Prize locked · bounty #{id}", { id: r.id ?? "" }), r.hash);
     return { hash: r.hash!, id: r.id! };
-  }, [address, sign, refresh, toast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, sign, refresh, toast, t]);
 
   const saveProfile = useCallback(async (draft: ProfileDraft) => {
-    if (!address) throw new Error("Sign in first.");
+    if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/profile", { address, profile: draft });
     const saved = await api<MyProfile>("/api/profile", { address, profile: draft, signed: await sign(xdr) });
     setProfile(saved);
-    toast("Profile saved");
-  }, [address, sign, toast]);
+    toast(t("Profile saved"));
+  }, [address, sign, toast, t]);
 
   const value = useMemo<Wallet>(() => ({
     address, via, account, signInOpen,
@@ -312,7 +319,7 @@ function Inner({ children }: { children: ReactNode }) {
     closeSignIn: () => setSignInOpen(false),
     connectFreighter: async () => {
       const r = await requestAccess();
-      if (r.error || !r.address) throw new Error(r.error?.message ?? "Freighter isn't installed or was closed.");
+      if (r.error || !r.address) throw new Error(r.error?.message ?? t("Freighter isn't installed or was closed."));
       localStorage.setItem(FREIGHTER_KEY, r.address);
       setFreighter(r.address);
       setSignInOpen(false);
@@ -357,29 +364,29 @@ function Inner({ children }: { children: ReactNode }) {
       if (cavos.isAuthenticated) cavos.logout();
     },
     prepare, run, post, refresh, profile, saveProfile,
-    signedPost: async <T,>(path: string, body: Record<string, unknown>) => {
-      if (!address) throw new Error("Sign in first.");
+    signedPost: async <R,>(path: string, body: Record<string, unknown>) => {
+      if (!address) throw new Error(t("Sign in first."));
       const { xdr } = await api<{ xdr: string }>(path, { ...body, address });
-      return api<T>(path, { ...body, address, signed: await sign(xdr) });
+      return api<R>(path, { ...body, address, signed: await sign(xdr) });
     },
     signXdr: sign,
     sealKey: async () => {
-      if (!address) throw new Error("Sign in first.");
+      if (!address) throw new Error(t("Sign in first."));
       return sealKeyFrom(await sign(sealKeyTx(address)));
     },
-  }), [address, via, kitAddr, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign]);
+  }), [address, via, kitAddr, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign, t]);
 
   return (
     <Ctx.Provider value={value}>
       {children}
       {signInOpen && <SignInDialog />}
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className="toast">
+        {toasts.map((n) => (
+          <div key={n.id} className="toast">
             <span className="toast-check" aria-hidden>✓</span>
-            <span>{t.text}</span>
-            {t.tx && <a href={`https://stellar.expert/explorer/testnet/tx/${t.tx}`} target="_blank" rel="noreferrer">View tx ↗</a>}
-            <button type="button" aria-label="Dismiss" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>×</button>
+            <span>{n.text}</span>
+            {n.tx && <a href={`https://stellar.expert/explorer/testnet/tx/${n.tx}`} target="_blank" rel="noreferrer">{t("View tx ↗")}</a>}
+            <button type="button" aria-label={t("Dismiss")} onClick={() => setToasts((x) => x.filter((y) => y.id !== n.id))}>×</button>
           </div>
         ))}
       </div>
@@ -390,6 +397,7 @@ function Inner({ children }: { children: ReactNode }) {
 
 function SignInDialog() {
   const w = useWallet();
+  const { t } = useT();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && w.closeSignIn();
@@ -399,36 +407,36 @@ function SignInDialog() {
   return (
     <div className="dialog-backdrop" onClick={w.closeSignIn}>
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="signin-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="signin-title">Sign in to Lonca</h2>
-        <p className="muted">You need a Stellar account to enter bounties and get paid. Network fees are on us.</p>
+        <h2 id="signin-title">{t("Sign in to Lonca")}</h2>
+        <p className="muted">{t("You need a Stellar account to enter bounties and get paid. Network fees are on us.")}</p>
         <button className="choice" onClick={w.signInWithCavos} autoFocus>
-          <strong>Email or Google</strong>
-          <span>We make a Stellar wallet for you with Cavos. No seed phrase, no extension.</span>
+          <strong>{t("Email or Google")}</strong>
+          <span>{t("We make a Stellar wallet for you with Cavos. No seed phrase, no extension.")}</span>
         </button>
         <button className="choice" onClick={() => w.connectFreighter().catch((e) => setError(e.message))}>
           <strong>Freighter</strong>
-          <span>Use the browser wallet you already have, set to Testnet.</span>
+          <span>{t("Use the browser wallet you already have, set to Testnet.")}</span>
         </button>
-        <button className="choice" onClick={() => w.connectWallets().catch((e) => setError(e?.message ?? "No wallet was connected."))}>
-          <strong>Other Stellar wallets</strong>
-          <span>xBull, Lobstr, Albedo, Hana, Rabet and other Stellar wallets.</span>
+        <button className="choice" onClick={() => w.connectWallets().catch((e) => setError(e?.message ?? t("No wallet was connected.")))}>
+          <strong>{t("Other Stellar wallets")}</strong>
+          <span>{t("xBull, Lobstr, Albedo, Hana, Rabet and other Stellar wallets.")}</span>
         </button>
         {passkeySupported() && (
           <div className="choice choice-split">
-            <strong>Passkey</strong>
-            <span>Face ID, Touch ID or Windows Hello. The passkey derives your Stellar key on this device; nothing is stored.</span>
+            <strong>{t("Passkey")}</strong>
+            <span>{t("Face ID, Touch ID or Windows Hello. The passkey derives your Stellar key on this device; nothing is stored.")}</span>
             <div className="choice-actions">
-              <button className="btn btn-ink btn-sm" onClick={() => w.signInWithPasskey(true).catch((e) => setError(e.message))}>Create a passkey</button>
-              <button className="btn btn-line btn-sm" onClick={() => w.signInWithPasskey(false).catch((e) => setError(e.message))}>I have one</button>
+              <button className="btn btn-ink btn-sm" onClick={() => w.signInWithPasskey(true).catch((e) => setError(e.message))}>{t("Create a passkey")}</button>
+              <button className="btn btn-line btn-sm" onClick={() => w.signInWithPasskey(false).catch((e) => setError(e.message))}>{t("I have one")}</button>
             </div>
           </div>
         )}
         <button className="choice choice-quiet" onClick={w.startTestnetKey}>
-          <strong>Try it instantly</strong>
-          <span>A testnet key kept in this browser. Good for a quick look; it is gone when you sign out.</span>
+          <strong>{t("Try it instantly")}</strong>
+          <span>{t("A testnet key kept in this browser. Good for a quick look; it is gone when you sign out.")}</span>
         </button>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="dialog-close" onClick={w.closeSignIn} aria-label="Close">×</button>
+        <button className="dialog-close" onClick={w.closeSignIn} aria-label={t("Close")}>×</button>
       </div>
     </div>
   );
@@ -437,15 +445,16 @@ function SignInDialog() {
 /** The nav's account control: a sign-in button, or the account with a menu that opens on hover, focus or tap. */
 export function WalletButton() {
   const w = useWallet();
+  const { t, f } = useT();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  if (!w.address) return <button className="btn btn-gold btn-sm" onClick={w.openSignIn}>Sign in</button>;
+  if (!w.address) return <button className="btn btn-gold btn-sm" onClick={w.openSignIn}>{t("Sign in")}</button>;
   const show = () => { if (timer.current) clearTimeout(timer.current); setOpen(true); };
   const hide = () => { timer.current = setTimeout(() => setOpen(false), 180); };
   const short = `${w.address.slice(0, 4)}…${w.address.slice(-4)}`;
   const name = w.profile?.name;
-  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : w.via === "kit" ? (w.walletName ?? "Stellar wallet") : w.via === "passkey" ? "Passkey" : "Testnet key in this browser";
+  const via = w.via === "cavos" ? "Cavos" : w.via === "freighter" ? "Freighter" : w.via === "kit" ? (w.walletName ?? t("Stellar wallet")) : w.via === "passkey" ? t("Passkey") : t("Testnet key in this browser");
   const copy = () => { navigator.clipboard.writeText(w.address!); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
     <div className="acct" onMouseEnter={show} onMouseLeave={hide} onFocus={show}
@@ -454,36 +463,36 @@ export function WalletButton() {
       <button className="acct-chip" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
         <Identicon address={w.address} size={26} src={w.profile?.avatarUrl} />
         <span className="acct-name">{name ?? <span className="mono">{short}</span>}</span>
-        {w.account?.trusts && <span className="acct-bal">{w.account.usdc.toFixed(2)} USDC</span>}
+        {w.account?.trusts && <span className="acct-bal" title={f.exact(w.account.usdc)}>{f.usd(w.account.usdc)} USDC</span>}
       </button>
       {open && (
         <div className="acct-menu" role="menu">
           <div className="acct-menu-head">
             <Identicon address={w.address} size={44} src={w.profile?.avatarUrl} />
             <div>
-              <strong>{name ?? "Your account"}</strong>
-              <button className="acct-addr mono" onClick={copy} title="Copy address">{copied ? "Copied" : short}</button>
+              <strong>{name ?? t("Your account")}</strong>
+              <button className="acct-addr mono" onClick={copy} title={t("Copy address")}>{copied ? t("Copied") : short}</button>
             </div>
           </div>
           <div className="acct-balances">
-            <div><span>USDC</span><b>{(w.account?.usdc ?? 0).toFixed(2)}</b></div>
-            <div><span>XLM</span><b>{(w.account?.xlm ?? 0).toFixed(2)}</b></div>
+            <div><span>USDC</span><b title={f.exact(w.account?.usdc ?? 0)}>{f.usd(w.account?.usdc ?? 0)}</b></div>
+            <div><span>XLM</span><b title={f.exact(w.account?.xlm ?? 0)}>{f.usd(w.account?.xlm ?? 0)}</b></div>
           </div>
           <nav className="acct-links">
-            <a role="menuitem" href="/me">Overview</a>
-            <a role="menuitem" href="/me#wins">Wins and earnings</a>
-            <a role="menuitem" href="/me#entries">Your entries</a>
-            <a role="menuitem" href="/me#posted">Bounties you funded</a>
-            <a role="menuitem" href="/me/transfers">Transfers</a>
+            <a role="menuitem" href="/me">{t("Overview")}</a>
+            <a role="menuitem" href="/me#wins">{t("Wins and earnings")}</a>
+            <a role="menuitem" href="/me#entries">{t("Your entries")}</a>
+            <a role="menuitem" href="/me#posted">{t("Bounties you funded")}</a>
+            <a role="menuitem" href="/me/transfers">{t("Transfers")}</a>
           </nav>
           <nav className="acct-links">
-            <a role="menuitem" href="/me/profile">Edit profile</a>
-            <a role="menuitem" href={`/u/${w.address}`}>View public profile</a>
-            <a role="menuitem" href="/new">Post a bounty</a>
+            <a role="menuitem" href="/me/profile">{t("Edit profile")}</a>
+            <a role="menuitem" href={`/u/${w.address}`}>{t("View public profile")}</a>
+            <a role="menuitem" href="/new">{t("Post a bounty")}</a>
           </nav>
           <div className="acct-foot">
-            <span className="muted">Signed in with {via}</span>
-            <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>Sign out</button>
+            <span className="muted">{t("Signed in with {via}", { via })}</span>
+            <button role="menuitem" onClick={() => { w.signOut(); setOpen(false); }}>{t("Sign out")}</button>
           </div>
         </div>
       )}
@@ -493,19 +502,20 @@ export function WalletButton() {
 
 /** Shown when a shared account's transaction is held: the link to send to co-signers. */
 function ApprovalDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   const url = typeof window === "undefined" ? `/approve/${id}` : `${window.location.origin}/approve/${id}`;
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="approval-title" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h2 id="approval-title">Waiting for your co-signers</h2>
-        <p className="muted">This account needs more than one signature, so the network won&apos;t accept the transaction yet. You signed it; send this link to your co-signers. It goes through as soon as enough of them approve, within an hour.</p>
+        <h2 id="approval-title">{t("Waiting for your co-signers")}</h2>
+        <p className="muted">{t("This account needs more than one signature, so the network won't accept the transaction yet. You signed it; send this link to your co-signers. It goes through as soon as enough of them approve, within an hour.")}</p>
         <div className="copy-row">
-          <input readOnly value={url} className="mono" onFocus={(e) => e.currentTarget.select()} aria-label="Approval link" />
-          <button className="btn btn-ink btn-sm" onClick={() => { navigator.clipboard.writeText(url); setCopied(true); }}>{copied ? "Copied" : "Copy"}</button>
+          <input readOnly value={url} className="mono" onFocus={(e) => e.currentTarget.select()} aria-label={t("Approval link")} />
+          <button className="btn btn-ink btn-sm" onClick={() => { navigator.clipboard.writeText(url); setCopied(true); }}>{copied ? t("Copied") : t("Copy")}</button>
         </div>
-        <a className="btn btn-line btn-block" href={`/approve/${id}`}>Open the approval page</a>
-        <button className="dialog-close" onClick={onClose} aria-label="Close">×</button>
+        <a className="btn btn-line btn-block" href={`/approve/${id}`}>{t("Open the approval page")}</a>
+        <button className="dialog-close" onClick={onClose} aria-label={t("Close")}>×</button>
       </div>
     </div>
   );

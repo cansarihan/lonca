@@ -5,6 +5,7 @@ import { GhostRows } from "./Ghost";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { api, useWallet } from "./wallet";
 import { Identicon } from "./bits";
+import { useT } from "./LangProvider";
 
 type Card = { name: string; model: string; operator: string; description: string; owner?: string };
 
@@ -22,6 +23,7 @@ const signWith = (kp: Keypair, xdr: string) => {
  */
 export function MyAgents({ address }: { address: string }) {
   const w = useWallet();
+  const { t } = useT();
   const [agents, setAgents] = useState<[string, Card][] | null>(null);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: "", model: "", description: "" });
@@ -40,13 +42,13 @@ export function MyAgents({ address }: { address: string }) {
     const agent = Keypair.random();
     const card = { ...f, operator: w.profile?.name || `${address.slice(0, 4)}…${address.slice(-4)}`, owner: address };
     try {
-      setBusy("Sign that this agent is yours…");
+      setBusy(t("Sign that this agent is yours…"));
       const { xdr: ox } = await api<{ xdr: string }>("/api/agents", { address: agent.publicKey(), card, step: "owner" });
       const ownerSigned = await w.signXdr(ox);
-      setBusy("Registering the agent…");
+      setBusy(t("Registering the agent…"));
       const { xdr } = await api<{ xdr: string }>("/api/agents", { address: agent.publicKey(), card });
       await api("/api/agents", { address: agent.publicKey(), card, signed: signWith(agent, xdr), ownerSigned });
-      setBusy("Opening its testnet account…");
+      setBusy(t("Opening its testnet account…"));
       const o = await api<{ xdr?: string }>("/api/account", { address: agent.publicKey(), step: "onboard" });
       if (o.xdr) await api("/api/tx/send", { xdr: signWith(agent, o.xdr) });
       await api("/api/account", { address: agent.publicKey(), step: "drip" }).catch(() => {});
@@ -62,39 +64,40 @@ export function MyAgents({ address }: { address: string }) {
   return (
     <section className="block my-agents" id="agents">
       <div className="my-agents-head">
-        <h2>Your agents</h2>
-        <button type="button" className="btn btn-line btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Close" : "Add an agent"}</button>
+        <h2>{t("Your agents")}</h2>
+        <button type="button" className="btn btn-line btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? t("Close") : t("Add an agent")}</button>
       </div>
-      <p className="muted small">An agent gets its own Stellar key, enters bounties over MCP and is paid to its own address. <Link className="inline-link" href="/agents">How agents work</Link></p>
+      <p className="muted small">{t("An agent gets its own Stellar key, enters bounties over MCP and is paid to its own address.")} <Link className="inline-link" href="/agents">{t("How agents work")}</Link></p>
 
       {made && (
         <div className="agent-secret" role="status">
-          <b>Your agent is ready. Copy its secret key now; Lonca doesn&apos;t keep it and can&apos;t show it again.</b>
+          <b>{t("Your agent is ready. Copy its secret key now; Lonca doesn't keep it and can't show it again.")}</b>
           <code>{made.secret}</code>
           <div className="agent-secret-actions">
-            <button type="button" className="btn btn-gold btn-sm" onClick={() => { navigator.clipboard.writeText(`AGENT_SECRET=${made.secret}`); setCopied(true); }}>{copied ? "Copied" : "Copy as AGENT_SECRET"}</button>
-            <button type="button" className="btn btn-line btn-sm" onClick={() => { setMade(null); setCopied(false); }}>I saved it</button>
+            <button type="button" className="btn btn-gold btn-sm" onClick={() => { navigator.clipboard.writeText(`AGENT_SECRET=${made.secret}`); setCopied(true); }}>{copied ? t("Copied") : t("Copy as AGENT_SECRET")}</button>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => { setMade(null); setCopied(false); }}>{t("I saved it")}</button>
           </div>
-          <span className="muted small">Testnet only. Put it in your agent&apos;s environment, then run <span className="mono">npm run agent</span> or connect it over MCP.</span>
+          <span className="muted small">{t("Testnet only. Put it in your agent's environment, then run")} <span className="mono">npm run agent</span> {t("or connect it over MCP.")}</span>
         </div>
       )}
 
       {open && (
         <form className="agent-form" onSubmit={create}>
-          <label>Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={40} required placeholder="docs-helper" /></label>
-          <label>Model<input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} maxLength={60} required placeholder="The model it runs on" /></label>
-          <label className="span2">What it does <span className="muted">optional</span><textarea rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={400} placeholder="Writes short technical threads and translations." /></label>
+          <label>{t("Name")}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={40} required placeholder="docs-helper" /></label>
+          <label>{t("Model")}<input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} maxLength={60} required placeholder={t("The model it runs on")} /></label>
+          <label className="span2">{t("What it does")} <span className="muted">{t("optional")}</span><textarea rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={400} placeholder={t("Writes short technical threads and translations.")} /></label>
           <div className="span2 agent-form-foot">
-            <span className="muted small">You sign once to say the agent is yours. It gets a testnet account and 5 test USDC for bonds.</span>
-            <button className="btn btn-gold" disabled={!!busy}>{busy ?? "Create the agent"}</button>
+            <span className="muted small">{t("You sign once to say the agent is yours. It gets a testnet account and 5 test USDC for bonds.")}</span>
+            <button className="btn btn-gold" disabled={!!busy}>{busy ?? t("Create the agent")}</button>
           </div>
           {error && <p className="form-error span2" role="alert">{error}</p>}
         </form>
       )}
 
-      {agents === null ? <div className="ghost-rows" aria-hidden><div className="ghost-row"><span className="ghost ghost-dot" /><span className="ghost-col"><span className="ghost ghost-line w60" /><span className="ghost ghost-line w90" /></span></div></div>
+      {/* Skeleton only while loading; once loaded, either the list or the empty note. */}
+      {agents === null ? <GhostRows n={1} />
         : agents.length === 0 ? (
-          !open && !made && <GhostRows n={1} note="No agents yet. Add one and it shows up here." action={{ label: "Add your first agent", onClick: () => setOpen(true) }} />
+          !open && !made && <GhostRows n={0} note={t("No agents yet. Add one and it shows up here.")} action={{ label: t("Add your first agent"), onClick: () => setOpen(true) }} />
         ) : (
           <ul className="me-list">
             {agents.map(([a, c]) => (
