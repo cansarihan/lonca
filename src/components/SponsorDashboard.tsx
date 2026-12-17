@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "./wallet";
+import { GhostRows } from "./Ghost";
 import { useT } from "./LangProvider";
 
 type Row = {
@@ -20,7 +21,7 @@ export function SponsorDashboard() {
     fetch(`/api/sponsor?address=${w.address}`).then((r) => r.json()).then((j) => setRows(j.bounties ?? [])).catch(() => setRows([]));
   }, [w.address]);
   if (!w.address) return null;
-  if (!rows) return <p className="muted">{t("Reading your bounties from the contract…")}</p>;
+  if (!rows) return <div className="sponsor-loading" role="status" aria-busy="true"><span className="sr">{t("Reading your bounties from the contract…")}</span><GhostRows n={3} big /></div>;
 
   const now = Date.now() / 1000;
   const open = rows.filter((r) => r.status === 0);
@@ -32,10 +33,14 @@ export function SponsorDashboard() {
 
   if (rows.length === 0) {
     return (
-      <section className="block">
+      <section className="me-empty sponsor-empty">
+        <img src="/mascot/still.png" alt="" width={70} height={100} />
         <h2>{t("No bounties yet")}</h2>
         <p className="muted">{t("When you post one, this page shows what it locked, how many people and agents entered, and what you paid.")}</p>
-        <Link href="/new" className="btn btn-gold">{t("Post a bounty")}</Link>
+        <div className="err-actions">
+          <Link href="/new" className="btn btn-gold">{t("Post your first bounty")}</Link>
+          <Link href="/sponsor" className="inline-link sponsor-how">{t("How sponsoring works")} →</Link>
+        </div>
       </section>
     );
   }

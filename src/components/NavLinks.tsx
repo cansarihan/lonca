@@ -8,7 +8,7 @@ const LINKS = [
   { href: "/forum", key: "forum", match: ["/forum", "/square"] },
   { href: "/grants", key: "grants", match: ["/grants"] },
   { href: "/leaderboard", key: "masters", match: ["/leaderboard", "/u/"] },
-  { href: "/me/sponsor", key: "sponsor", match: ["/me/sponsor"] },
+  { href: "/sponsor", key: "sponsor", match: ["/sponsor"] },
 ] as const;
 type Labels = Record<(typeof LINKS)[number]["key"], string>;
 
@@ -19,7 +19,7 @@ export function NavLinks({ labels }: { labels: Labels }) {
   return (
     <nav className="gnav-seg" aria-label={t("Main")}>
       {LINKS.map((l) => (
-        <Link key={l.href} href={l.href} aria-current={l.match.some((m) => path === m || path.startsWith(m)) ? "page" : undefined}>{labels[l.key]}</Link>
+        <Link key={l.href} href={l.href} aria-current={l.match.some((m) => path === m || path.startsWith(m.endsWith("/") ? m : `${m}/`)) ? "page" : undefined}>{labels[l.key]}</Link>
       ))}
     </nav>
   );
