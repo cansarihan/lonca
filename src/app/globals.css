@@ -2016,3 +2016,7 @@ main.grants { overflow-x: clip; }
   .admin-feed li { grid-template-columns: auto auto 1fr; }
 }
 .admin .block { margin: 0; }
+.admin .tabs .admin-out { margin: 0 0 8px auto; align-self: center; }
+.admin-login { max-width: 420px; padding: 24px; border-radius: var(--radius-lg); background: var(--card); border: 1px solid var(--line); }
+.admin-login h2 { margin: 0; font-size: 20px; }
+.admin-login { margin-top: 8px; }

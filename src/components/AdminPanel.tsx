@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { api, useWallet } from "./wallet";
+import { api } from "./wallet";
 import { GhostRows } from "./Ghost";
 import { KIND_LABEL } from "@/lib/format";
 import { FORUM_TAGS } from "@/lib/forum";
@@ -19,9 +19,8 @@ const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-GB", { day:
 const STATE: Record<string, string> = { open: "Open", judging: "Judging", awarded: "Paid", settled: "Settled" };
 const CATS = ["content", "design", "code", "bug"] as const;
 
-/** The team's desk. Every button is a change the admin signs; the server checks the signature and the admin list. */
+/** The team's desk, behind the admin username and password. */
 export function AdminPanel() {
-  const w = useWallet();
   const [state, setState] = useState<State | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [busy, setBusy] = useState<string | null>(null);
@@ -29,9 +28,8 @@ export function AdminPanel() {
   const [q, setQ] = useState("");
 
   const load = useCallback(function load() {
-    if (!w.address) { setState(null); return; }
-    api<State>(`/api/admin?address=${w.address}`).then(setState).catch((e) => { setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); setTimeout(load, 4000); });
-  }, [w.address]);
+    api<State>("/api/admin").then((s) => { setState(s); setNote(null); }).catch((e) => { setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); setTimeout(load, 4000); });
+  }, []);
   useEffect(load, [load]);
   useEffect(() => {
     const fromHash = () => { const h = window.location.hash.slice(1); if (TABS.some((x) => x.id === h)) setTab(h as Tab); };
@@ -43,11 +41,12 @@ export function AdminPanel() {
   const act = async (key: string, action: Record<string, unknown>) => {
     setBusy(key); setNote(null);
     try {
-      const r = await w.signedPost<{ message: string }>("/api/admin", { action });
+      const r = await api<{ message: string }>("/api/admin", { action });
       setNote({ ok: true, text: r.message }); load(); return true;
     } catch (e) { setNote({ ok: false, text: e instanceof Error ? e.message : String(e) }); return false; }
     finally { setBusy(null); }
   };
+  const signOut = async () => { await fetch("/api/admin/login", { method: "DELETE" }); setState({ admin: false }); };
 
   const users = useMemo(() => {
     if (!state?.admin) return [];
@@ -55,9 +54,8 @@ export function AdminPanel() {
     return s ? state.users.filter((u) => [u.address, u.name ?? "", u.github ?? ""].some((x) => x.toLowerCase().includes(s))) : state.users;
   }, [state, q]);
 
-  if (!w.address) return <div className="review-gate"><p>Sign in with an admin account.</p><button className="btn btn-gold" onClick={w.openSignIn}>Sign in</button></div>;
   if (!state) return <>{note && <p className="form-error" role="status">{note.text}</p>}<GhostRows n={4} /></>;
-  if (!state.admin) return <div className="review-gate"><p>This account isn&apos;t an admin. Admins are set on the server, in <code>ADMIN_ADDRESSES</code>.</p><Link className="btn btn-line" href="/app">Back to bounties</Link></div>;
+  if (!state.admin) return <Login onIn={load} />;
 
   const t = state.totals;
   return (
@@ -68,6 +66,7 @@ export function AdminPanel() {
             {x.label}{x.id === "users" && <span className="count">{state.users.length}</span>}
           </a>
         ))}
+        <button className="btn btn-ghost btn-sm admin-out" onClick={signOut}>Sign out</button>
       </div>
       {note && <p className={note.ok ? "notice" : "form-error"} role="status">{note.text}</p>}
 
@@ -255,5 +254,27 @@ function Create({ busy, act }: { busy: string | null; act: (key: string, action:
         <button className="btn btn-gold" disabled={!!busy}>{busy === "project" ? "Adding…" : "Add the project"}</button>
       </form>
     </div>
+  );
+}
+
+function Login({ onIn }: { onIn: () => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
+    try { await api("/api/admin/login", { username, password }); onIn(); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="block admin-form admin-login" onSubmit={submit}>
+      <h2>Sign in</h2>
+      <label>Username<input autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="btn btn-gold" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+    </form>
   );
 }

@@ -11,7 +11,7 @@ export default function Admin() {
       <main className="page">
         <header className="post-head">
           <h1>Admin</h1>
-          <p className="lede">Users, bounties, the Forum and the system in one place. Every change here is signed by your wallet and checked against the admin list on the server.</p>
+          <p className="lede">Users, bounties, the Forum and the system in one place. Sign in with the team's admin username and password.</p>
         </header>
         <AdminPanel />
       </main>
