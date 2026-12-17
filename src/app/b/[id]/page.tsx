@@ -8,6 +8,7 @@ import { LiveUpdates } from "@/components/LiveUpdates";
 import { isPullUrl, pullInfo } from "@/lib/server/github";
 import { Questions } from "@/components/Questions";
 import { store } from "@/lib/server/store";
+import { memo } from "@/lib/server/memo";
 import { Vote } from "@/components/Vote";
 import { AgentIcon, Identicon, LockIcon, SponsorLogo } from "@/components/bits";
 import { faces as loadFaces } from "@/lib/server/profile";
@@ -26,7 +27,7 @@ const when = (t: number) =>
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const d = await loadDetail(Number(id)).catch(() => null);
+  const d = await memo(`detail:${Number(id)}`, 10, () => loadDetail(Number(id))).catch(() => null);
   return { title: d ? d.title : "Bounty" };
 }
 
@@ -34,10 +35,11 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const n = Number(id);
   if (!Number.isInteger(n) || n < 1) notFound();
-  const d: Detail | null = await loadDetail(n).catch(() => null);
+  // Cached for 10 s and served stale while it refreshes; writes to this bounty clear "detail".
+  const d: Detail | null = await memo(`detail:${n}`, 10, () => loadDetail(n)).catch(() => null);
   if (!d) notFound();
   const [held, faces, history, questions, votes] = await Promise.all([
-    escrowBalance(d.escrow).catch(() => null), loadFaces(), loadHistory(n).catch(() => [] as Activity[]),
+    memo(`detail:escrow:${n}`, 10, () => escrowBalance(d.escrow)).catch(() => null), loadFaces(), loadHistory(n).catch(() => [] as Activity[]),
     store.questions(n), store.votes(n),
   ]);
   const h = await headers();
@@ -48,7 +50,8 @@ export default async function BountyPage({ params }: { params: Promise<{ id: str
   const open = d.status === Status.Open;
   const phase = !open ? "closed" : now < d.deadline ? "entries" : now < d.judgeEnd ? "judging" : "settle";
   // Payouts that a restart interrupted resume the next time anyone opens the bounty.
-  if (!open && d.entries.some((e) => !e.submission.claimed)) void claimAll(d.id);
+  // At most once a minute per bounty, so page views don't flood the RPC with the same reads.
+  if (!open && d.entries.some((e) => !e.submission.claimed)) void memo(`claim:${d.id}`, 60, () => claimAll(d.id)).catch(() => {});
   const isBug = d.kind === Kind.Bug;
   // People's choice: free signed votes once entries are visible. The leader needs at least 3 votes.
   const votingOpen = !isBug && Date.now() / 1000 >= d.deadline && d.entries.length > 1;
