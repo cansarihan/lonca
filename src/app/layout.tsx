@@ -2,7 +2,13 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "../styles/app.css";
+import "../styles/bounty.css";
+import "../styles/me.css";
+import "../styles/market.css";
 import { WalletProvider } from "@/components/wallet";
+import { LangProvider } from "@/components/LangProvider";
+import { lang as loadLang } from "@/lib/server/lang";
 
 const sans = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], weight: ["500", "700", "800"], variable: "--f-sans" });
 const body = Instrument_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], variable: "--f-body" });
@@ -22,15 +28,16 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b0c0b" };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const lang = await loadLang();
   return (
-    <html lang="en" className={`${sans.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={`${sans.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         {/* Apply a stored light-theme choice before the first paint, so the page never flashes dark. */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("lonca:theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}` }} />
       </head>
       <body>
-        <WalletProvider>{children}</WalletProvider>
+        <LangProvider lang={lang}><WalletProvider>{children}</WalletProvider></LangProvider>
       </body>
     </html>
   );

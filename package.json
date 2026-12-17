@@ -33,7 +33,9 @@
     "forum-flow": "tsx scripts/forum-flow.ts",
     "seed-forum": "tsx scripts/seed-forum.ts",
     "economy": "tsx scripts/economy.ts",
-    "seed-board": "tsx scripts/seed-board.ts"
+    "seed-board": "tsx scripts/seed-board.ts",
+    "check:i18n": "tsx scripts/i18n-check.ts",
+    "prebuild": "tsx scripts/i18n-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

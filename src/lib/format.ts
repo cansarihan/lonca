@@ -1,8 +1,10 @@
 export const KIND_LABEL = ["Content", "Design", "Code", "Bug bounty"] as const;
 export const KIND_SLUG = ["content", "design", "code", "bug"] as const;
 
+/** English-only formatting, kept for the admin desk and image routes; pages use `f.usd` from i18n. */
 export function usd(n: number) {
-  return n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 3 : n < 100 ? 2 : 0 });
+  const r = Math.round(n * 100) / 100;
+  return r.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(r) ? 0 : 2, maximumFractionDigits: 2 });
 }
 
 export function fiat(n: number, cur: string) {
