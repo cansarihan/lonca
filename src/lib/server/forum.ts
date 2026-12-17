@@ -87,7 +87,7 @@ export type ThreadSummary = Omit<ForumThread, "replies" | "helpful"> & { replies
 export async function forumList(): Promise<ThreadSummary[]> {
   const all = Object.values(await store.forum()).filter((t) => !t.hidden);
   const out = await Promise.all(all.map(async (t) => ({
-    id: t.id, author: t.author, title: t.title, body: t.body.slice(0, 220), tag: t.tag, link: t.link, at: t.at, solved: t.solved,
+    id: t.id, author: t.author, title: t.title, body: t.body.slice(0, 220), tag: t.tag, link: t.sample ? undefined : t.link, at: t.at, solved: t.solved, sample: t.sample,
     replies: t.replies.length, helpful: t.helpful.length, last: Math.max(t.at, ...t.replies.map((r) => r.at)),
     verified: Boolean(await store.github(t.author)),
   })));
@@ -99,5 +99,7 @@ export async function forumThread(id: string) {
   if (!t || t.hidden) return null;
   const people = [...new Set([t.author, ...t.replies.map((r) => r.author)])];
   const verified = Object.fromEntries(await Promise.all(people.map(async (a) => [a, Boolean(await store.github(a))] as const)));
-  return { ...t, verified };
+  // Sample threads link to made-up addresses; those links are dropped.
+  const links = t.sample ? { link: undefined, replies: t.replies.map((r) => ({ ...r, link: undefined })) } : {};
+  return { ...t, ...links, verified };
 }

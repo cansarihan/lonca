@@ -14,7 +14,7 @@ export type TaskKind = "follow" | "join" | "try" | "feedback";
 type Mine = "open" | "checking" | "done" | "rejected";
 export type Task = { id: string; kind: TaskKind; label: string; url?: string; points: number; done: number; mine: Mine };
 type Claim = { id: string; supporter: string; at: number; note?: string; hold?: "reciprocal" | "owner"; autoAt?: number; taskLabel: string; points: number };
-export type Project = { id: string; owner: string; name: string; blurb: string; kind: number; links: string[]; tasks: Task[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; backers: string[]; review: Claim[] };
+export type Project = { id: string; owner: string; name: string; blurb: string; kind: number; links: string[]; tasks: Task[]; createdAt: number; featuredUntil?: number; boostedUntil?: number; backers: string[]; review: Claim[]; sample?: boolean };
 export type Me = { earned: number; waiting: number; today: number; spent: number; available: number; verified: boolean; given: number; received: number; cap: number };
 export type View = { projects: Project[]; me: Me | null; recent: { supporter: string; project: string; name: string; points: number; at: number }[]; rules: { cap: number; featureCost: number; featureHours: number; boostCost: number; boostHours: number; stalls: number; points: Record<TaskKind, number> } };
 export type Faces = Record<string, { name?: string; avatar?: string }>;
@@ -249,7 +249,7 @@ function ProjectCard({ p, faces, self }: { p: Project; faces: Faces; self: boole
         <span className={`sq-mono dal-${SLUG[p.kind]}`}>{p.name.slice(0, 1).toUpperCase()}</span>
         <span className="sq-card-body">
           <span className="order-sponsor">{faces[p.owner]?.name ?? short(p.owner)}{(p.boostedUntil ?? 0) > Date.now() / 1000 && <span className="sq-boosted"><Spark size={11} /> {t("Boosted")}</span>}</span>
-          <span className="order-title">{p.name}</span>
+          <span className="order-title">{p.name}{p.sample && <span className="sample-tag" title={t("Made-up project to show how the bazaar works; its links are not real.")}>{t("Example")}</span>}</span>
           <span className="sq-blurb">{p.blurb}</span>
           <span className="order-tags">
             <span className={`dal-chip dal-${SLUG[p.kind]}`}>{t(BRANCH[p.kind])}</span>

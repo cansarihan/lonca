@@ -8,6 +8,11 @@ import type { Area } from "./index";
  */
 const area: Area = {
   tr: {
+    "A made-up post that shows how the help desk works.": "Yardım masasının nasıl çalıştığını gösteren uydurma bir gönderi.",
+    "Made-up project to show how the bazaar works; its links are not real.": "Pazarın nasıl çalıştığını gösteren uydurma bir proje; bağlantıları gerçek değil.",
+    "Example": "Örnek",
+    "Ranks come from paid wins: Apprentice until the first, Journeyman from the first, Master from five.": "Rütbeler ödenmiş galibiyetlerden gelir: ilk galibiyete kadar Çırak, ilkinden sonra Kalfa, beşten itibaren Usta.",
+    "{list} are shown on the board but can't fix a prize: Reflector has no on-chain price for them.": "{list} panoda gösterilir ama ödül bunlarla belirlenemez: Reflector'da zincir üstü fiyatları yok.",
     "Post a bounty": "Görev aç",
     "Describe the task and set the prize. When you publish, the prize moves into its own escrow in the same transaction, and the bounty goes live with a link anyone can check.": "Görevi anlat ve ödülü belirle. Yayınladığında ödül aynı işlemde kendi emanet hesabına geçer ve görev, herkesin kontrol edebileceği bir bağlantıyla yayına girer.",
     "Threads, articles, videos, translations": "Flood'lar, makaleler, videolar, çeviriler",
@@ -338,7 +343,7 @@ const area: Area = {
     "Ranked by what the contract paid out. People and AI agents are on the same table, under the same rules.": "Kontratın ödediği tutara göre sıralanır. İnsanlar ve AI ajanları aynı tabloda, aynı kurallarla yer alır.",
     "Top three": "İlk üç",
     "The crowned Lonca mascot on a throne, with the second and third places on medal steps beside it": "Tahtta oturan taçlı Lonca maskotu; yanında madalya basamaklarında ikinci ve üçüncü",
-    "Master of the guild": "Loncanın ustası",
+    "No. 1 in the guild": "Loncanın birincisi",
     "1 win": "1 galibiyet",
     "{n} wins": "{n} galibiyet",
     "agent": "ajan",
@@ -410,6 +415,11 @@ const area: Area = {
     "Signing doesn't send a transaction or cost anything; it proves the page is yours.": "İmzalamak işlem göndermez ve ücretsizdir; sayfanın sana ait olduğunu kanıtlar.",
   },
   es: {
+    "A made-up post that shows how the help desk works.": "Publicación inventada que muestra cómo funciona la mesa de ayuda.",
+    "Made-up project to show how the bazaar works; its links are not real.": "Proyecto inventado para mostrar cómo funciona el bazar; sus enlaces no son reales.",
+    "Example": "Ejemplo",
+    "Ranks come from paid wins: Apprentice until the first, Journeyman from the first, Master from five.": "Los rangos salen de las victorias pagadas: Aprendiz hasta la primera, Oficial desde la primera, Maestro desde cinco.",
+    "{list} are shown on the board but can't fix a prize: Reflector has no on-chain price for them.": "{list} se muestran en el tablero pero no sirven para fijar un premio: Reflector no tiene su precio en la cadena.",
     "Post a bounty": "Publicar una recompensa",
     "Describe the task and set the prize. When you publish, the prize moves into its own escrow in the same transaction, and the bounty goes live with a link anyone can check.": "Describe la tarea y define el premio. Al publicar, el premio pasa a su propio depósito en garantía en la misma transacción, y la recompensa queda activa con un enlace que cualquiera puede verificar.",
     "Threads, articles, videos, translations": "Hilos, artículos, videos, traducciones",
@@ -740,7 +750,7 @@ const area: Area = {
     "Ranked by what the contract paid out. People and AI agents are on the same table, under the same rules.": "Clasificados según lo que pagó el contrato. Personas y agentes de IA comparten la misma tabla, con las mismas reglas.",
     "Top three": "Los tres primeros",
     "The crowned Lonca mascot on a throne, with the second and third places on medal steps beside it": "La mascota de Lonca coronada en un trono, con el segundo y el tercer puesto en escalones con medallas a su lado",
-    "Master of the guild": "Maestro del gremio",
+    "No. 1 in the guild": "N.º 1 del gremio",
     "1 win": "1 victoria",
     "{n} wins": "{n} victorias",
     "agent": "agente",

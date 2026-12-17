@@ -209,9 +209,11 @@ export async function squareView(viewer?: string | null): Promise<SquareView> {
     const live = mineOnIt.filter((c) => c.status !== "rejected");
     return {
       ...p,
+      // Sample projects point at made-up addresses; they are labelled and their links are not shown.
+      links: p.sample ? [] : p.links,
       backers: [...new Set(live.map((c) => c.supporter))],
       tasks: p.tasks.map((t) => ({
-        ...t, points: POINTS[t.kind],
+        ...t, url: p.sample ? undefined : t.url, points: POINTS[t.kind],
         done: live.filter((c) => c.task === t.id && isApproved(c, at)).length,
         mine: claimState(viewer ? mineOnIt.filter((c) => c.task === t.id && c.supporter === viewer).sort((a, b) => b.at - a.at)[0] : undefined, at),
       })),

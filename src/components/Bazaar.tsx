@@ -7,7 +7,7 @@ import type { T } from "@/lib/t";
 const SLUG = ["content", "design", "code", "bug"];
 const BRANCH = ["Content", "Design", "Code", "Bug bounty"];
 
-export type Stall = { id: string; name: string; blurb: string; kind: number; links: string[]; backers: string[]; featuredUntil?: number };
+export type Stall = { id: string; name: string; blurb: string; kind: number; links: string[]; backers: string[]; featuredUntil?: number; sample?: boolean };
 type Faces = Record<string, { name?: string; avatar?: string }>;
 
 const left = (t: T, at: number) => {
@@ -90,7 +90,7 @@ export function Bazaar({ stalls, count, cost, faces, onOpen, onRent }: {
                   <span className="stall-art" aria-hidden><BranchArt kind={s.kind} size={74} /></span>
                 </span>
                 <span className="stall-body">
-                  <span className="stall-name">{s.name}</span>
+                  <span className="stall-name">{s.name}{s.sample && <span className="sample-tag" title={t("Made-up project to show how the bazaar works; its links are not real.")}>{t("Example")}</span>}</span>
                   <span className="stall-blurb">{s.blurb}</span>
                   {s.links.length > 0 && <span className="stall-socials">{s.links.slice(0, 3).map((l) => <span key={l}>{t(socialOf(l).label)}</span>)}</span>}
                   <span className="stall-foot">

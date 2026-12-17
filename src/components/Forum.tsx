@@ -9,9 +9,9 @@ import { FORUM_TAGS, tagLabel, type ForumTagId } from "@/lib/forum";
 import { useT } from "./LangProvider";
 
 type Faces = Record<string, { name?: string; avatar?: string }>;
-type Summary = { id: string; author: string; title: string; body: string; tag: ForumTagId; link?: string; at: number; solved?: string; replies: number; helpful: number; last: number; verified: boolean };
+type Summary = { id: string; author: string; title: string; body: string; tag: ForumTagId; link?: string; at: number; solved?: string; replies: number; helpful: number; last: number; verified: boolean; sample?: boolean };
 type Reply = { id: string; author: string; body: string; link?: string; at: number; helpful: string[] };
-type Thread = { id: string; author: string; title: string; body: string; tag: ForumTagId; link?: string; at: number; solved?: string; replies: Reply[]; helpful: string[]; verified: Record<string, boolean> };
+type Thread = { id: string; author: string; title: string; body: string; tag: ForumTagId; link?: string; at: number; solved?: string; replies: Reply[]; helpful: string[]; verified: Record<string, boolean>; sample?: boolean };
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
 const Ext = ({ href }: { href: string }) => <a className="forum-link" href={href} target="_blank" rel="noreferrer nofollow ugc">{host(href)}<span aria-hidden> ↗</span></a>;
@@ -93,7 +93,7 @@ export function ForumBoard({ initial, faces, embedded = false }: { initial: Summ
               <Link href={`/forum/${x.id}`} className="forum-row">
                 <span className={`forum-tag ft-${x.tag}`}>{t(tagLabel(x.tag))}</span>
                 <span className="forum-row-main">
-                  <b>{x.title}</b>
+                  <b>{x.title}</b>{x.sample && <span className="sample-tag" title={t("A made-up post that shows how the help desk works.")}>{t("Example")}</span>}
                   <span className="muted">{x.body}</span>
                   <span className="forum-meta">
                     <span>{faces[x.author]?.name ?? short(x.author)}{x.verified && " ✓"}</span>
@@ -146,6 +146,7 @@ export function ForumThreadView({ initial, faces }: { initial: Thread; faces: Fa
       <article className="forum-post">
         <div className="forum-post-top"><span className={`forum-tag ft-${th.tag}`}>{t(tagLabel(th.tag))}</span>{th.solved && <span className="forum-solved">{t("Solved")}</span>}</div>
         <h1>{th.title}</h1>
+        {th.sample && <span className="sample-tag" title={t("A made-up post that shows how the help desk works.")}>{t("Example")}</span>}
         <div className="forum-meta"><Who address={th.author} faces={faces} verified={th.verified[th.author]} /><span>{fmt.relative(th.at)}</span></div>
         <p className="forum-body">{th.body}</p>
         {th.link && <Ext href={th.link} />}

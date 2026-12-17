@@ -53,6 +53,7 @@ export function ProjectPage({ id, initial, faces }: { id: string; initial: View;
         <div className="pp-title">
           <Link className="pp-owner" href={`/u/${p.owner}`}><Identicon address={p.owner} size={20} src={faces[p.owner]?.avatar} /> {owner}</Link>
           <h1>{p.name}</h1>
+          {p.sample && <span className="sample-tag" title={t("Made-up project to show how the bazaar works; its links are not real.")}>{t("Example")}</span>}
           <p>{p.blurb}</p>
           <div className="pp-chips">
             <span className={`dal-chip dal-${SLUG[p.kind]}`}>{t(BRANCH[p.kind])}</span>

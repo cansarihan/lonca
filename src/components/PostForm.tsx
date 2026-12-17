@@ -1,5 +1,6 @@
 "use client";
 import { MAX_PLACES, placeName } from "@/lib/places";
+import { DISPLAY_ONLY, PRIZE_CURRENCIES } from "@/lib/currencies";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWallet, ApprovalNeeded, type NewBounty } from "./wallet";
@@ -70,6 +71,9 @@ export function PostForm() {
   const [skills, setSkills] = useState("");
   const [prizes, setPrizes] = useState<number[]>([10, 5]);
   const [days, setDays] = useState(7);
+  // The 10-minute window is for demos (judge mode, recordings): only offered with ?demo=1.
+  const [demo, setDemo] = useState(false);
+  useEffect(() => { setDemo(new URLSearchParams(window.location.search).has("demo")); }, []);
   const [allowAgents, setAllowAgents] = useState(true);
   const [buildersOnly, setBuildersOnly] = useState(false);
   const [payWith, setPayWith] = useState<"usdc" | "xlm">("usdc");
@@ -199,8 +203,9 @@ export function PostForm() {
           <label htmlFor="currency">{t("Prize currency")}</label>
           <select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
             <option value="USDC">USDC</option>
-            {["ARS", "BRL", "MXN", "EUR", "GBP", "CAD", "CHF", "THB"].map((c) => <option key={c} value={c}>{t("{cur}, priced by Reflector", { cur: c })}</option>)}
+            {PRIZE_CURRENCIES.map((c) => <option key={c} value={c}>{t("{cur}, priced by Reflector", { cur: c })}</option>)}
           </select>
+          {!fiat && <p className="muted small">{t("{list} are shown on the board but can't fix a prize: Reflector has no on-chain price for them.", { list: DISPLAY_ONLY.join(", ") })}</p>}
           {fiat && (
             <p className="muted small">
               {fx ? <>{t("1 {cur} = {rate} USD on Reflector's feed right now.", { cur: currency, rate: f.exact(rate) ?? f.num(rate) })} </> : <>{t("Reading Reflector's price…")} </>}
@@ -231,7 +236,7 @@ export function PostForm() {
 
           <span className="label">{t("Entries stay open for")}</span>
           <div className="seg" role="radiogroup" aria-label={t("Entries stay open for")}>
-            {DURATIONS(t).map((d) => (
+            {DURATIONS(t).filter((d) => demo || d.days >= 1).map((d) => (
               <button type="button" key={d.label} role="radio" aria-checked={days === d.days} className={days === d.days ? "seg-on" : undefined} onClick={() => setDays(d.days)}>
                 {d.label}
               </button>
