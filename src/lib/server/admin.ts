@@ -1,52 +1,35 @@
 /**
- * The team's admin desk, behind the username and password in adminAuth. Nothing here can move
- * money: the contract decides who is paid, the admin can only ask the keeper to pay what is owed.
+ * The team's admin desk, behind the username and password in adminAuth.
+ *
+ * What it can't do is set by the chain: a bounty's title, prize, deadline and brief hash are in
+ * the contract, and only the contract decides who is paid. So bounties can be posted, taken off
+ * the board and have their owed payouts run, but not rewritten. Everything Lonca keeps off chain
+ * (profiles, the Forum, sponsor names, grant programs and applications) can be edited and deleted.
  */
-import { store } from "./store";
+import { readFileSync } from "node:fs";
+import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { store, type GrantApplication, type SponsorOverride } from "./store";
 import { forget, memo } from "./memo";
-import { loadActivity, loadBoard } from "./board";
+import { loadActivity, loadBoard, loadPeople } from "./board";
 import { runChecks } from "./health";
 import { claimAll } from "./keeper";
 import { contractId, Status } from "./lonca";
-import { readFileSync } from "node:fs";
-import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
-import { build, type NewBounty } from "./tx";
+import { build, isAccount, type NewBounty } from "./tx";
 import { submitSigned } from "./submit";
 import { usdcBalance } from "./testnet";
 import { cleanThread, postThread, type ThreadInput } from "./forum";
-import { cleanProject, saveProject, type ProjectInput } from "./square";
-import { loadPeople } from "./board";
+import { cleanLink, cleanProject, saveProject, type ProjectInput } from "./square";
+import { adminSaveProfile, deleteProfile, type ProfileInput } from "./profile";
+import type { GrantProgram } from "../grants";
 
 export class AdminError extends Error {}
 
-export type AdminAction =
-  | { op: "list"; id: number; listed: boolean }
-  | { op: "thread"; id: string; hidden: boolean }
-  | { op: "project"; id: string; hidden: boolean }
-  | { op: "payout"; id: number }
-  /** Post as the Lonca sponsor account: a bounty (its USDC comes from Lonca's own XLM), a Forum post or a project. */
-  | { op: "bounty"; bounty: NewBounty }
-  | { op: "post"; thread: ReturnType<typeof cleanThread> }
-  | { op: "addProject"; project: ReturnType<typeof cleanProject> };
-
-export function cleanAction(a: Partial<AdminAction> & Record<string, unknown>): AdminAction {
-  const flag = (v: unknown) => { if (typeof v !== "boolean") throw new AdminError("Missing on/off value."); return v; };
-  const num = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n < 1) throw new AdminError("Bad bounty id."); return n; };
-  const str = (v: unknown) => { if (typeof v !== "string" || !/^[\w-]{1,40}$/.test(v)) throw new AdminError("Bad id."); return v; };
-  switch (a.op) {
-    case "list": return { op: "list", id: num(a.id), listed: flag(a.listed) };
-    case "thread": return { op: "thread", id: str(a.id), hidden: flag(a.hidden) };
-    case "project": return { op: "project", id: str(a.id), hidden: flag(a.hidden) };
-    case "payout": return { op: "payout", id: num(a.id) };
-    case "bounty": {
-      const b = (a.bounty ?? {}) as NewBounty;
-      return { op: "bounty", bounty: { ...b, brief: { ...b.brief, sponsorName: "Lonca", sponsorUrl: "https://loncaapp.live" } } };
-    }
-    case "post": return { op: "post", thread: cleanThread((a.thread ?? {}) as ThreadInput) };
-    case "addProject": return { op: "addProject", project: cleanProject((a.project ?? {}) as ProjectInput) };
-    default: throw new AdminError("Unknown action.");
-  }
-}
+type Raw = Record<string, unknown>;
+const flag = (v: unknown) => { if (typeof v !== "boolean") throw new AdminError("Missing on/off value."); return v; };
+const num = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n < 1) throw new AdminError("Bad bounty id."); return n; };
+const id = (v: unknown) => { if (typeof v !== "string" || !/^[\w-]{1,40}$/.test(v)) throw new AdminError("Bad id."); return v; };
+const account = (v: unknown) => { if (!isAccount(v as string)) throw new AdminError("That isn't a Stellar address."); return v as string; };
+const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
 /** The Lonca sponsor account, kept on the server with the other seed keys. */
 function lonca(): Keypair {
@@ -61,55 +44,209 @@ async function asLonca(kp: Keypair, action: Parameters<typeof build>[1], extra: 
   return submitSigned(tx.toXDR(), extra);
 }
 
-export async function applyAction(a: AdminAction): Promise<string> {
-  const contract = contractId();
+function cleanProgram(p: Raw): GrantProgram {
+  const slug = text(p.slug, 30).toLowerCase();
+  if (!/^[a-z0-9-]{2,30}$/.test(slug)) throw new AdminError("The program's short name uses lowercase letters, digits and dashes.");
+  const title = text(p.title, 60), blurb = text(p.blurb, 200), max = text(p.max, 20), due = text(p.due, 30);
+  if (title.length < 3) throw new AdminError("Give the program a title.");
+  if (blurb.length < 10) throw new AdminError("Say in a sentence who the program is for.");
+  if (!/^[\d,.]+ (USDC|XLM)$/.test(max)) throw new AdminError('Write the maximum like "2,500 USDC" or "4,000 XLM".');
+  const image = text(p.image, 300) || "/grants/0.jpg";
+  if (!/^\/grants\/[\w.-]+$/.test(image) && !/^https:\/\//.test(image)) throw new AdminError("The picture is a /grants/ file or an https address.");
+  const tint = /^#[0-9a-fA-F]{6}$/.test(String(p.tint)) ? String(p.tint) : "#7cff97";
+  return { slug, title, blurb, max, due: due || "Open", open: Boolean(p.open), image, alt: text(p.alt, 120) || title, tint };
+}
+
+function cleanSponsor(s: Raw): SponsorOverride {
+  const out: SponsorOverride = {};
+  const name = text(s.name, 40); if (name) out.name = name;
+  if (text(s.url, 200)) out.url = cleanLink(s.url);
+  if (text(s.logo, 200)) out.logo = cleanLink(s.logo);
+  if (s.verified === true || s.verified === false) out.verified = s.verified;
+  return out;
+}
+
+const forgetLists = () => forget("board", "search", "people", "stats");
+
+/** Run one admin change and say what happened. */
+export async function runAction(a: Raw): Promise<string> {
   switch (a.op) {
+    // Bounties
     case "list": {
-      const meta = await store.bounty(contract, a.id);
+      const bid = num(a.id), listed = flag(a.listed);
+      const meta = await store.bounty(contractId(), bid);
       if (!meta) throw new AdminError("This bounty has no brief, so it can't be on the board.");
-      await store.setBounty(contract, a.id, { ...meta, unlisted: !a.listed });
-      forget("board", "search", "people", "stats");
-      return a.listed ? `Bounty #${a.id} is on the board.` : `Bounty #${a.id} is off the board. Its prize stays locked and its link still works.`;
+      await store.setBounty(contractId(), bid, { ...meta, unlisted: !listed });
+      forgetLists();
+      return listed ? `Bounty #${bid} is on the board.` : `Bounty #${bid} is off the board. Its prize stays locked and its link still works.`;
     }
-    case "thread":
-      await store.updateForum((all) => { const t = all[a.id]; if (!t) throw new AdminError("No such post."); t.hidden = a.hidden; });
-      return a.hidden ? "Post hidden." : "Post restored.";
-    case "project":
-      await store.updateSquare((sq) => { const p = sq.projects[a.id]; if (!p) throw new AdminError("No such project."); p.hidden = a.hidden; });
-      forget("search");
-      return a.hidden ? "Project hidden." : "Project restored.";
     case "payout": {
-      const n = await claimAll(a.id);
-      forget("board", "people", "stats");
-      return n ? `Paid ${n} ${n === 1 ? "entry" : "entries"} on #${a.id}.` : `Nothing owed on #${a.id}: it is open or already paid.`;
+      const bid = num(a.id);
+      const n = await claimAll(bid);
+      forgetLists();
+      return n ? `Paid ${n} ${n === 1 ? "entry" : "entries"} on #${bid}.` : `Nothing owed on #${bid}: it is open or already paid.`;
     }
     case "bounty": {
+      const b = (a.bounty ?? {}) as NewBounty;
+      const bounty: NewBounty = { ...b, brief: { ...b.brief, sponsorName: "Lonca", sponsorUrl: "https://loncaapp.live" } };
       const kp = lonca();
-      if (!a.bounty.currency) {
-        const need = (a.bounty.prizes ?? []).reduce((x, y) => x + Number(y || 0), 0);
+      if (!bounty.currency) {
+        const need = (bounty.prizes ?? []).reduce((x, y) => x + Number(y || 0), 0);
         const have = await usdcBalance(kp.publicKey());
         if (have < need) await asLonca(kp, { kind: "swap", usdc: Math.ceil(need - have) + 1 });
       }
-      const out = await asLonca(kp, { kind: "create", bounty: a.bounty }, { bounty: a.bounty });
-      forget("board", "search", "people", "stats");
+      const out = await asLonca(kp, { kind: "create", bounty }, { bounty });
+      forgetLists();
       return "id" in out && out.id ? `Posted bounty #${out.id} as Lonca.` : "Posted.";
     }
+
+    // Forum posts
     case "post": {
-      const { id } = await postThread(lonca().publicKey(), a.thread);
-      return `Posted to the Forum as Lonca (/forum/${id}).`;
+      const { id: tid } = await postThread(lonca().publicKey(), cleanThread((a.thread ?? {}) as ThreadInput));
+      return `Posted to the Forum as Lonca (/forum/${tid}).`;
     }
+    case "thread": {
+      const tid = id(a.id), hidden = flag(a.hidden);
+      await store.updateForum((all) => { const t = all[tid]; if (!t) throw new AdminError("No such post."); t.hidden = hidden; });
+      return hidden ? "Post hidden." : "Post restored.";
+    }
+    case "editThread": {
+      const tid = id(a.id); const c = cleanThread((a.thread ?? {}) as ThreadInput);
+      await store.updateForum((all) => { const t = all[tid]; if (!t) throw new AdminError("No such post."); Object.assign(t, c); });
+      return "Post saved.";
+    }
+    case "deleteThread": {
+      const tid = id(a.id);
+      await store.updateForum((all) => { if (!all[tid]) throw new AdminError("No such post."); delete all[tid]; });
+      return "Post deleted.";
+    }
+    case "deleteReply": {
+      const tid = id(a.thread), rid = id(a.reply);
+      await store.updateForum((all) => {
+        const t = all[tid]; if (!t) throw new AdminError("No such post.");
+        t.replies = t.replies.filter((r) => r.id !== rid);
+        if (t.solved === rid) t.solved = undefined;
+      });
+      return "Reply deleted.";
+    }
+
+    // Forum projects
     case "addProject": {
-      const p = await saveProject(lonca().publicKey(), a.project);
+      const p = await saveProject(lonca().publicKey(), cleanProject((a.project ?? {}) as ProjectInput));
       forget("search");
       return `Added "${p.name}" to the Forum as Lonca.`;
     }
+    case "project": {
+      const pid = id(a.id), hidden = flag(a.hidden);
+      await store.updateSquare((sq) => { const p = sq.projects[pid]; if (!p) throw new AdminError("No such project."); p.hidden = hidden; });
+      forget("search");
+      return hidden ? "Project hidden." : "Project restored.";
+    }
+    case "editProject": {
+      const pid = id(a.id); const input = (a.project ?? {}) as ProjectInput;
+      await store.updateSquare((sq) => {
+        const p = sq.projects[pid]; if (!p) throw new AdminError("No such project.");
+        // Keep the tasks (and the support already claimed on them) as they are.
+        const c = cleanProject({ ...input, tasks: p.tasks.map((t) => ({ kind: t.kind, label: t.label, url: t.url })) });
+        Object.assign(p, { name: c.name, blurb: c.blurb, kind: c.kind, links: c.links });
+      });
+      forget("search");
+      return "Project saved.";
+    }
+    case "deleteProject": {
+      const pid = id(a.id);
+      await store.updateSquare((sq) => {
+        if (!sq.projects[pid]) throw new AdminError("No such project.");
+        delete sq.projects[pid];
+        for (const [k, c] of Object.entries(sq.claims)) if (c.project === pid) delete sq.claims[k];
+      });
+      forget("search");
+      return "Project and its support claims deleted.";
+    }
+
+    // Users
+    case "editUser": {
+      const who = account(a.address);
+      const prev = await store.profile(who);
+      await adminSaveProfile(who, { ...((a.profile ?? {}) as ProfileInput), avatar: undefined });
+      forget("search", "people");
+      return prev ? "Profile saved." : "Profile created.";
+    }
+    case "deleteUser": {
+      const who = account(a.address);
+      await deleteProfile(who);
+      forget("search", "people");
+      return "Profile, picture and GitHub link deleted. What this account did on chain stays on chain.";
+    }
+    case "masters": {
+      const who = account(a.address), hidden = flag(a.hidden);
+      await store.update((db) => {
+        db.site ??= {};
+        const set = new Set(db.site.hiddenPeople ?? []);
+        if (hidden) set.add(who); else set.delete(who);
+        db.site.hiddenPeople = [...set];
+      });
+      return hidden ? "Kept off Masters." : "Back on Masters.";
+    }
+
+    // Sponsors
+    case "sponsor": {
+      const who = account(a.address); const o = cleanSponsor((a.sponsor ?? {}) as Raw);
+      await store.update((db) => {
+        db.site ??= {}; db.site.sponsors ??= {};
+        if (Object.keys(o).length) db.site.sponsors[who] = o; else delete db.site.sponsors[who];
+      });
+      forgetLists();
+      return Object.keys(o).length ? "Sponsor saved." : "Sponsor reset to what its bounties say.";
+    }
+
+    // Grants
+    case "saveProgram": {
+      const p = cleanProgram((a.program ?? {}) as Raw);
+      const original = a.original ? id(a.original) : p.slug;
+      const programs = await store.programs();
+      await store.update((db) => {
+        const list = [...programs];
+        const i = list.findIndex((x) => x.slug === original);
+        if (list.some((x, j) => x.slug === p.slug && j !== i)) throw new AdminError("Another program already uses that short name.");
+        if (i >= 0) list[i] = p; else list.push(p);
+        db.site ??= {}; db.site.programs = list;
+        if (original !== p.slug) for (const g of Object.values(db.grants ?? {})) if (g.program === original) g.program = p.slug;
+      });
+      return `Saved "${p.title}".`;
+    }
+    case "deleteProgram": {
+      const slug = id(a.slug);
+      const programs = await store.programs();
+      await store.update((db) => {
+        if ((Object.values(db.grants ?? {})).some((g) => g.program === slug && g.status !== "declined")) throw new AdminError("This program has open applications. Decline or delete them first.");
+        db.site ??= {}; db.site.programs = programs.filter((x) => x.slug !== slug);
+      });
+      return "Program deleted.";
+    }
+    case "application": {
+      const aid = id(a.id); const status = a.status as GrantApplication["status"];
+      if (!["received", "shortlisted", "approved", "declined"].includes(status)) throw new AdminError("Unknown status.");
+      await store.updateGrant(aid, (g) => { g.status = status; });
+      return "Application updated.";
+    }
+    case "deleteApplication": {
+      const aid = id(a.id);
+      await store.update((db) => {
+        const g = db.grants?.[aid]; if (!g) throw new AdminError("No such application.");
+        if ((g.paid ?? []).length) throw new AdminError("Milestones were paid on this one; it stays as the record.");
+        delete db.grants![aid];
+      });
+      return "Application deleted.";
+    }
+    default: throw new AdminError("Unknown action.");
   }
 }
 
 /** Everything the desk shows, in one read. */
 export async function adminView() {
-  const [board, checks, activity, profiles, forum, square, grants] = await Promise.all([
-    memo("board", 20, loadBoard), runChecks(), loadActivity(25), store.profiles(), store.forum(), store.square(), store.grants(),
+  const [board, checks, activity, profiles, forum, square, grants, site, programs] = await Promise.all([
+    memo("board", 20, loadBoard), memo("health", 30, runChecks), loadActivity(25), store.profiles(), store.forum(), store.square(), store.grants(), store.site(), store.programs(),
   ]);
   const now = Date.now() / 1000;
   const bounties = board.map((b) => ({
@@ -118,6 +255,11 @@ export async function adminView() {
     deadline: b.deadline, entries: b.submissions, agents: b.agentSubmissions, disputes: b.disputes, listed: b.listed, brief: Boolean(b.meta),
   })).sort((x, y) => y.id - x.id);
   const claims = Object.values(square.claims);
+  const sponsorStats = new Map<string, { bounties: number; funded: number; name: string; verified: boolean }>();
+  for (const b of board) {
+    const s = sponsorStats.get(b.sponsor) ?? { bounties: 0, funded: 0, name: b.sponsorName, verified: b.verified !== undefined };
+    s.bounties++; s.funded += b.total; sponsorStats.set(b.sponsor, s);
+  }
   return {
     checks,
     totals: {
@@ -134,29 +276,35 @@ export async function adminView() {
     },
     bounties,
     threads: Object.values(forum).sort((a, b) => b.at - a.at).map((t) => ({
-      id: t.id, title: t.title, author: t.author, at: t.at, replies: t.replies.length, sample: Boolean(t.sample), hidden: Boolean(t.hidden),
+      id: t.id, title: t.title, body: t.body, tag: t.tag, link: t.link ?? "", author: t.author, at: t.at, sample: Boolean(t.sample), hidden: Boolean(t.hidden),
+      replies: t.replies.map((r) => ({ id: r.id, author: r.author, body: r.body, at: r.at })),
     })),
     projects: Object.values(square.projects).sort((a, b) => b.createdAt - a.createdAt).map((p) => ({
-      id: p.id, name: p.name, owner: p.owner, createdAt: p.createdAt, backers: new Set(claims.filter((c) => c.project === p.id && c.status !== "rejected").map((c) => c.supporter)).size,
+      id: p.id, name: p.name, blurb: p.blurb, kind: p.kind, links: p.links, owner: p.owner, createdAt: p.createdAt,
+      backers: new Set(claims.filter((c) => c.project === p.id && c.status !== "rejected").map((c) => c.supporter)).size,
       sample: Boolean(p.sample), hidden: Boolean(p.hidden),
     })),
+    users: await users(board, profiles, new Set(site.hiddenPeople ?? [])),
+    sponsors: [...sponsorStats].map(([address, s]) => ({ address, ...s, override: site.sponsors?.[address] ?? null })).sort((a, b) => b.funded - a.funded),
+    programs,
+    applications: grants.sort((a, b) => b.at - a.at),
     activity,
-    users: await users(board, profiles),
     lonca: lonca().publicKey(),
   };
 }
 export type AdminView = Awaited<ReturnType<typeof adminView>>;
 
 /** Every account Lonca knows: a profile, an entry or a bounty, with what the contract says it did. */
-async function users(board: Awaited<ReturnType<typeof loadBoard>>, profiles: Awaited<ReturnType<typeof store.profiles>>) {
+async function users(board: Awaited<ReturnType<typeof loadBoard>>, profiles: Awaited<ReturnType<typeof store.profiles>>, hidden: Set<string>) {
   const people = new Map((await memo("people", 60, () => loadPeople(board))).map((p) => [p.address, p]));
   const all = new Set([...people.keys(), ...Object.keys(profiles)]);
   return Promise.all([...all].map(async (address) => {
     const p = people.get(address); const pr = profiles[address];
     return {
       address, name: pr?.name ?? p?.agentName ?? p?.sponsorName ?? null, github: (await store.github(address)) ?? null,
+      profile: pr ? { name: pr.name ?? "", bio: pr.bio ?? "", skills: pr.skills ?? [], links: pr.links ?? {} } : null,
       agent: Boolean(p?.agent), earned: p?.earned ?? 0, wins: p?.wins ?? 0, entries: p?.entries ?? 0, posted: p?.posted ?? 0,
-      funded: p?.funded ?? 0, updated: pr?.updated ?? null,
+      funded: p?.funded ?? 0, updated: pr?.updated ?? null, hidden: hidden.has(address),
     };
   })).then((list) => list.sort((x, y) => y.earned - x.earned || y.entries - x.entries || y.posted - x.posted));
 }

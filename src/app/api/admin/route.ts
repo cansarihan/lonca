@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { TxError } from "@/lib/server/tx";
-import { AdminError, adminView, applyAction, cleanAction, type AdminAction } from "@/lib/server/admin";
+import { AdminError, adminView, runAction } from "@/lib/server/admin";
 import { validSession } from "@/lib/server/adminAuth";
 import { SquareError } from "@/lib/server/square";
 
@@ -21,9 +21,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (!validSession(req.headers.get("cookie"))) return NextResponse.json({ error: "Sign in as admin first." }, { status: 401 });
   if (!(req.headers.get("content-type") ?? "").includes("application/json")) return NextResponse.json({ error: "Send JSON." }, { status: 415 });
-  const body = (await req.json().catch(() => null)) as { action?: Partial<AdminAction> & Record<string, unknown> } | null;
+  const body = (await req.json().catch(() => null)) as { action?: Record<string, unknown> } | null;
   try {
-    return NextResponse.json({ ok: true, message: await applyAction(cleanAction(body?.action ?? {})) });
+    return NextResponse.json({ ok: true, message: await runAction(body?.action ?? {}) });
   } catch (e) {
     if (e instanceof AdminError || e instanceof SquareError || e instanceof TxError) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error(e);
