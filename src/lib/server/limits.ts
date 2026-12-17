@@ -9,6 +9,7 @@ export const LIMITS = {
   onboard: { max: 20, ms: 60 * 60_000, say: "Too many new accounts from your network this hour." },
   drip: { max: 10, ms: 24 * 3600_000, say: "Your network has had its test USDC for today." },
   sponsor: { max: 5, ms: 24 * 3600_000, say: "Your network has had its 30 test USDC for today. Verify with GitHub to get yours." },
+  adminLogin: { max: 8, ms: 15 * 60_000, say: "Too many sign-in attempts. Wait 15 minutes." },
   send: { max: 240, ms: 60 * 60_000, say: "Too many transactions from your network this hour." },
 } as const;
 export type LimitKind = keyof typeof LIMITS;

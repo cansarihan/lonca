@@ -1,7 +1,6 @@
 /**
- * The team's admin desk. Admins are set on the server in ADMIN_ADDRESSES (comma-separated
- * G-addresses); every change is a signed write, like profiles. Nothing here can move money:
- * the contract decides who is paid, the admin can only ask the keeper to pay what is owed.
+ * The team's admin desk, behind the username and password in adminAuth. Nothing here can move
+ * money: the contract decides who is paid, the admin can only ask the keeper to pay what is owed.
  */
 import { store } from "./store";
 import { forget, memo } from "./memo";
@@ -18,13 +17,7 @@ import { cleanThread, postThread, type ThreadInput } from "./forum";
 import { cleanProject, saveProject, type ProjectInput } from "./square";
 import { loadPeople } from "./board";
 
-export const ADMIN_PURPOSE = "lonca:admin";
 export class AdminError extends Error {}
-
-export function admins(): string[] {
-  return (process.env.ADMIN_ADDRESSES ?? "").split(",").map((a) => a.trim()).filter(Boolean);
-}
-export const isAdmin = (a: string) => admins().includes(a);
 
 export type AdminAction =
   | { op: "list"; id: number; listed: boolean }
