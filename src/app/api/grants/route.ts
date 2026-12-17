@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { address?: string; grant?: GrantInput; signed?: string } | null;
   if (!body || !isAccount(body.address)) return NextResponse.json({ error: "Sign in first." }, { status: 400 });
   try {
-    const grant = cleanGrant(body.grant ?? {});
+    const grant = await cleanGrant(body.grant ?? {});
     if (!body.signed) return NextResponse.json({ xdr: proofFor(body.address, GRANT_PURPOSE, grant) });
     checkSigned(body.signed, body.address, GRANT_PURPOSE, grant);
     return NextResponse.json({ ok: true, application: await applyForGrant(body.address, grant) });

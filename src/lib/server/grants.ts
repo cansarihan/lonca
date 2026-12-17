@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { GRANTS, MILESTONES } from "../grants";
+import { MILESTONES } from "../grants";
 import { USDC } from "./testnet";
 import { store, type GrantApplication } from "./store";
 
@@ -8,8 +8,8 @@ export class GrantError extends Error {}
 
 export type GrantInput = { program?: string; project?: string; plan?: string; link?: string };
 
-export function cleanGrant(g: GrantInput) {
-  const program = GRANTS.find((p) => p.slug === g.program);
+export async function cleanGrant(g: GrantInput) {
+  const program = (await store.programs()).find((p) => p.slug === g.program);
   if (!program) throw new GrantError("Pick a grant program.");
   if (!program.open) throw new GrantError("That program isn't taking applications yet.");
   const project = String(g.project ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
@@ -24,7 +24,7 @@ export function cleanGrant(g: GrantInput) {
 }
 
 /** One open application per program per account. */
-export async function applyForGrant(applicant: string, g: ReturnType<typeof cleanGrant>) {
+export async function applyForGrant(applicant: string, g: Awaited<ReturnType<typeof cleanGrant>>) {
   const app: GrantApplication = { id: randomUUID().slice(0, 10), applicant, ...g, at: Math.floor(Date.now() / 1000), status: "received" };
   return store.addGrant(app, (all) => {
     if (all.some((a) => a.applicant === applicant && a.program === g.program && a.status !== "declined")) {

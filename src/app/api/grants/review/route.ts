@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const address = new URL(req.url).searchParams.get("address");
   if (!isAccount(address) || !isReviewer(address)) return NextResponse.json({ reviewer: false, applications: [] });
   const all = (await store.grants()).sort((a, b) => b.at - a.at);
-  return NextResponse.json({ reviewer: true, applications: all });
+  return NextResponse.json({ reviewer: true, applications: all, programs: await store.programs() });
 }
 
 /** Signed: change an application's status, or record a milestone payment. */

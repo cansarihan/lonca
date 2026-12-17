@@ -2,6 +2,7 @@
  * Off-chain details the contract only commits to by hash: the bounty brief, who the
  * sponsor is, and what each submission links to. Kept in a JSON file for now.
  */
+import { GRANTS, type GrantProgram } from "../grants";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Pending } from "./multisig";
@@ -53,7 +54,7 @@ export type Profile = {
   updated: string;
 };
 
-type Db = {
+export type Db = {
   bounties: Record<string, BountyMeta>;
   submissions: Record<string, SubmissionMeta>;
   /** Accounts that already got test USDC, so the faucet pays each one once. */
@@ -77,7 +78,12 @@ type Db = {
   square?: SquareDb;
   grants?: Record<string, GrantApplication>;
   forum?: Record<string, ForumThread>;
+  /** What admins change from the desk: grant programs, sponsor names and badges, accounts kept off Masters. */
+  site?: Site;
 };
+
+export type SponsorOverride = { name?: string; url?: string; logo?: string; verified?: boolean };
+export type Site = { programs?: GrantProgram[]; sponsors?: Record<string, SponsorOverride>; hiddenPeople?: string[] };
 
 export type ForumTag = "feedback" | "testing" | "code" | "design" | "show";
 export type ForumReply = { id: string; author: string; body: string; link?: string; at: number; helpful: string[] };
@@ -154,6 +160,24 @@ export const store = {
     const db = await load();
     db.submissions[sKey(contract, id, who)] = meta;
     await save(db);
+  },
+  async site(): Promise<Site> {
+    return (await load()).site ?? {};
+  },
+  /** Grant programs: the admin's list once one is saved, the built-in list before that. */
+  async programs(): Promise<GrantProgram[]> {
+    return (await load()).site?.programs ?? GRANTS;
+  },
+  /** Read, change and save anything in one queued step. For the admin desk. */
+  async update<T>(change: (db: Db) => T): Promise<T> {
+    const run = squareQueue.then(async () => {
+      const db = await load();
+      const out = change(db);
+      await save(db);
+      return out;
+    });
+    squareQueue = run.catch(() => {});
+    return run;
   },
   async profile(address: string) {
     return (await load()).profiles?.[address];

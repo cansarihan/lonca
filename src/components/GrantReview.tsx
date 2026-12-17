@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, useWallet } from "./wallet";
 import { GhostRows } from "./Ghost";
-import { GRANTS, MILESTONES } from "@/lib/grants";
+import { MILESTONES, type GrantProgram } from "@/lib/grants";
 
 type App = {
   id: string; program: string; applicant: string; project: string; plan: string; link: string; at: number;
@@ -12,7 +12,6 @@ type App = {
 };
 const STATUS = { received: "Received", shortlisted: "Shortlisted", approved: "Approved", declined: "Declined" };
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-const maxUsdc = (slug: string) => Number((GRANTS.find((g) => g.slug === slug)?.max ?? "").replace(/[^\d]/g, "")) || 0;
 
 /**
  * The reviewers' desk: every application, its status, and its milestone payments. A milestone is
@@ -20,13 +19,15 @@ const maxUsdc = (slug: string) => Number((GRANTS.find((g) => g.slug === slug)?.m
  */
 export function GrantReview() {
   const w = useWallet();
-  const [state, setState] = useState<{ reviewer: boolean; applications: App[] } | null>(null);
+  const [state, setState] = useState<{ reviewer: boolean; applications: App[]; programs?: GrantProgram[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const GRANTS = state?.programs ?? [];
+  const maxUsdc = (slug: string) => Number((GRANTS.find((g) => g.slug === slug)?.max ?? "").replace(/[^\d]/g, "")) || 0;
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!w.address) { setState(null); return; }
-    api<{ reviewer: boolean; applications: App[] }>(`/api/grants/review?address=${w.address}`).then(setState).catch(() => setState({ reviewer: false, applications: [] }));
+    api<{ reviewer: boolean; applications: App[]; programs?: GrantProgram[] }>(`/api/grants/review?address=${w.address}`).then(setState).catch(() => setState({ reviewer: false, applications: [] }));
   }, [w.address]);
   useEffect(load, [load]);
 

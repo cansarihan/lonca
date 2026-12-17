@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, useWallet } from "./wallet";
-import { GRANTS, MILESTONES } from "@/lib/grants";
+import { MILESTONES, type GrantProgram } from "@/lib/grants";
 
 type Application = { id: string; program: string; project: string; at: number; status: "received" | "shortlisted" | "approved" | "declined"; paid?: { milestone: number; amount: number; tx: string }[] };
 const STATUS = { received: "Received", shortlisted: "Shortlisted", approved: "Approved", declined: "Declined" };
 
-export function Grants() {
+export function Grants({ programs: GRANTS }: { programs: GrantProgram[] }) {
   const w = useWallet();
   const [active, setActive] = useState(0);
   const [project, setProject] = useState("");

@@ -7,7 +7,6 @@ import { loadBoard, loadEvents } from "./board";
 import { forYou } from "./match";
 import { memo } from "./memo";
 import { store } from "./store";
-import { GRANTS } from "../grants";
 import { usd } from "../format";
 
 export type NoteKind = "won" | "entry" | "answer" | "sponsor" | "match" | "grant" | "square";
@@ -56,8 +55,9 @@ export async function notificationsFor(me: string): Promise<Note[]> {
     if (now - at < WEEK * 2) push({ id: `match:${m.id}`, kind: "match", title: "A new bounty fits your skills", sub: m.title, href: `/b/${m.id}`, at });
   }
 
+  const programs = await store.programs();
   for (const g of grants.filter((a) => a.applicant === me)) {
-    const program = GRANTS.find((p) => p.slug === g.program)?.title ?? "a grant";
+    const program = programs.find((p) => p.slug === g.program)?.title ?? "a grant";
     const words = { received: "was received", shortlisted: "made the shortlist", approved: "was approved", declined: "wasn't selected this round" }[g.status];
     push({ id: `grant:${g.id}:${g.status}`, kind: "grant", title: `Your grant application ${words}`, sub: `${g.project} · ${program}`, href: "/grants", at: g.at });
   }
