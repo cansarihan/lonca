@@ -99,7 +99,7 @@ export default async function Profile({ params }: { params: Promise<{ address: s
           </section>
           {(projects.length > 0 || backed.size > 0 || threads.length > 0) && (
             <section className="block">
-              <h2>{t("In the Forum")}</h2>
+              <h2>{t("In the Bazaar")}</h2>
               <ul className="me-list">
                 {projects.map((p) => <li key={p.id}><Link href={`/forum/p/${p.id}`}>{p.name}</Link><span className="muted">{t("their project")}</span></li>)}
                 {[...backed].map(([id, n]) => square.projects[id] && <li key={`b-${id}`}><Link href={`/forum/p/${id}`}>{square.projects[id].name}</Link><span className="muted">{t("backed")} · {n === 1 ? t("1 task") : t("{n} tasks", { n })}</span></li>)}

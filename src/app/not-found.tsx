@@ -2,6 +2,12 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { i18n } from "@/lib/server/lang";
 
+/** The tab reads "Page not found · Lonca"; the layout's title template adds the brand. */
+export async function generateMetadata() {
+  const { t } = await i18n();
+  return { title: t("Page not found") };
+}
+
 export default async function NotFound() {
   const { t } = await i18n();
   return (

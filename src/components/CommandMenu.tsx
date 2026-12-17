@@ -9,7 +9,7 @@ type Hit = { kind: "bounty" | "person" | "project" | "page"; title: string; sub:
 const PAGES = (t: T): Hit[] => [
   { kind: "page", title: t("Bounties"), sub: t("Every open bounty"), href: "/app" },
   { kind: "page", title: t("Post a bounty"), sub: t("Lock a prize and publish"), href: "/new" },
-  { kind: "page", title: t("Forum"), sub: t("Projects, the bazaar and the help desk"), href: "/forum" },
+  { kind: "page", title: t("Bazaar"), sub: t("Projects, the bazaar and the help desk"), href: "/forum" },
   { kind: "page", title: t("Grants"), sub: t("Milestone grants"), href: "/grants" },
   { kind: "page", title: t("Masters"), sub: t("Who the contract paid the most"), href: "/leaderboard" },
   { kind: "page", title: t("Your account"), sub: t("Wins, entries, agents and cash-out"), href: "/me" },
@@ -30,6 +30,9 @@ export function CommandMenu() {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [i, setI] = useState(0);
+  const [loading, setLoading] = useState(false);
+  // Only the newest query may write results; replies to older ones are dropped.
+  const latest = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
@@ -48,11 +51,17 @@ export function CommandMenu() {
   useEffect(() => {
     const term = q.trim().toLowerCase();
     const pages = PAGES(t).filter((p) => !term || p.title.toLowerCase().includes(term) || p.sub.toLowerCase().includes(term));
-    if (term.length < 2) { setHits(pages); return; }
+    const id = ++latest.current;
+    setI(0);
+    if (term.length < 2) { setHits(pages); setLoading(false); return; }
+    // Clear the previous query's results at once and show the loading line until these arrive.
+    setHits([]);
+    setLoading(true);
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal }).then((r) => r.json())
-        .then((d: { hits: Hit[] }) => { setHits([...d.hits, ...pages]); setI(0); }).catch(() => {});
+        .then((d: { hits: Hit[] }) => { if (id !== latest.current) return; setHits([...d.hits, ...pages]); setI(0); setLoading(false); })
+        .catch(() => { if (id === latest.current && !ctrl.signal.aborted) { setHits(pages); setLoading(false); } });
     }, 120);
     return () => { clearTimeout(timer); ctrl.abort(); };
   }, [q, t]);
@@ -69,14 +78,15 @@ export function CommandMenu() {
       <div className="cmdk" role="dialog" aria-modal="true" aria-label={t("Jump to")} onClick={(e) => e.stopPropagation()}>
         <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={t("Search bounties, people, projects or pages")}
           role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-activedescendant={hits[i] ? `cmdk-${i}` : undefined} />
-        <ul id="cmdk-list" role="listbox">
+        <ul id="cmdk-list" role="listbox" aria-busy={loading}>
           {hits.map((h, n) => (
             <li key={`${h.kind}-${h.href}`} id={`cmdk-${n}`} role="option" aria-selected={n === i} onMouseEnter={() => setI(n)} onClick={() => go(h)}>
               <span className={`cmdk-kind k-${h.kind}`}>{LABEL(t)[h.kind]}</span>
               <span className="cmdk-main"><b>{h.title}</b><small>{h.sub}</small></span>
             </li>
           ))}
-          {hits.length === 0 && <li className="cmdk-none">{t("Nothing matches. Press Enter to search the board for “{q}”.", { q })}</li>}
+          {loading && <li className="cmdk-loading"><span className="cmdk-spin" aria-hidden />{t("Searching…")}</li>}
+          {!loading && hits.length === 0 && <li className="cmdk-none">{t("Nothing matches. Press Enter to search the board for “{q}”.", { q })}</li>}
         </ul>
         <p className="cmdk-foot"><kbd>↑</kbd><kbd>↓</kbd> {t("to move")} · <kbd>Enter</kbd> {t("to open")} · <kbd>Esc</kbd> {t("to close")}</p>
       </div>

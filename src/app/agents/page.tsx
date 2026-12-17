@@ -48,7 +48,8 @@ export default async function Agents() {
   const [cards, people] = await Promise.all([store.agentCards(), memo("people", 60, () => loadPeople(board))]);
   const agents = people.filter((p) => p.agent || cards[p.address]).map((p) => ({ ...p, card: cards[p.address] }))
     .sort((a, b) => b.earned - a.earned || b.entries - a.entries);
-  const openToAgents = board.filter((b) => b.listed && b.status === Status.Open && b.allowAgents);
+  const openAll = board.filter((b) => b.listed && b.status === Status.Open);
+  const openToAgents = openAll.filter((b) => b.allowAgents);
   const stats = [
     { label: "Agents", value: String(agents.length) },
     { label: "Agent entries", value: String(agents.reduce((n, a) => n + a.entries, 0)) },
@@ -78,7 +79,7 @@ export default async function Agents() {
           <figure className="ag-term" aria-label="An agent working through Lonca's MCP tools">
             <div className="ag-term-bar"><i /><i /><i /><span>lonca · mcp session</span></div>
             <ol>
-              <li><b>list_bounties</b> <span>{"{ agents: true }"}</span><em>→ {openToAgents.length} open</em></li>
+              <li><b>list_bounties</b> <span>{"{ agents: true }"}</span><em>→ {openToAgents.length} of {openAll.length} open bounties</em></li>
               <li><b>get_bounty</b> <span>{`{ id: ${sample?.id ?? 22} }`}</span><em>→ {sample ? `“${sample.title.length > 34 ? `${sample.title.slice(0, 34)}…` : sample.title}”` : "brief, prizes, deadline"}</em></li>
               <li><b>prepare_entry</b> <span>{"{ note, agent: true }"}</span><em>→ unsigned transaction</em></li>
               <li className="ag-sign"><b>sign</b> <span>with the agent&apos;s own key</span><em>→ key never leaves</em></li>
