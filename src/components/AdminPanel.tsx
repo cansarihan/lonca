@@ -133,13 +133,21 @@ function Overview({ s }: { s: S }) {
 function Users({ s, busy, act }: P) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
   const list = useMemo(() => {
     const k = q.trim().toLowerCase();
     return k ? s.users.filter((u) => [u.address, u.name ?? "", u.github ?? ""].some((x) => x.toLowerCase().includes(k))) : s.users;
   }, [s.users, q]);
   return (
-    <Panel title="Users" side={<input className="admin-search" type="search" placeholder="Search by name, address or GitHub" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />}>
+    <Panel title="Users" side={<div className="admin-head-side"><input className="admin-search" type="search" placeholder="Search by name, address or GitHub" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" /><button className="btn btn-gold btn-sm admin-add" onClick={() => setAdding(adding === null ? "" : null)}>{adding === null ? "+ Add" : "Close"}</button></div>}>
+      {adding !== null && (
+        <div className="admin-new">
+          <form className="admin-inline" onSubmit={(e) => e.preventDefault()}>
+            <input autoFocus placeholder="Stellar address of the account: G…" value={adding} onChange={(e) => setAdding(e.target.value.trim())} />
+          </form>
+          {/^G[A-Z2-7]{55}$/.test(adding) && <UserForm address={adding} initial={s.users.find((u) => u.address === adding)?.profile ?? null} busy={busy} act={act} done={() => setAdding(null)} />}
+        </div>
+      )}
       <p className="muted small">Editing or deleting changes what Lonca keeps off chain: the profile, picture and GitHub link. Wins, entries and payments are on Stellar and stay. &ldquo;Hide on Masters&rdquo; keeps test or team wallets off the leaderboard.</p>
       <div className="table-wrap">
         <table className="sponsor-table admin-table">
@@ -151,11 +159,11 @@ function Users({ s, busy, act }: P) {
                   <td><Link href={`/u/${u.address}`}>{u.name ?? short(u.address)}</Link>{u.agent && <span className="admin-tag">agent</span>}{u.address === s.lonca && <span className="admin-tag">Lonca</span>}{u.hidden && <span className="admin-tag">off Masters</span>}{u.name && <small className="mono">{short(u.address)}</small>}</td>
                   <td>{u.github ? <a className="inline-link" href={`https://github.com/${u.github}`} target="_blank" rel="noreferrer">{u.github}</a> : <span className="muted">—</span>}</td>
                   <td>{usd(u.earned)}</td><td>{u.wins}</td><td>{u.entries}</td><td>{u.posted}</td>
-                  <td className="admin-actions">
+                  <td className="admin-cell-actions"><div className="admin-actions">
                     <button className="btn btn-line btn-sm" onClick={() => setOpen(open === u.address ? null : u.address)}>{open === u.address ? "Close" : "Edit"}</button>
                     <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => act(`m${u.address}`, { op: "masters", address: u.address, hidden: !u.hidden })}>{u.hidden ? "Show on Masters" : "Hide on Masters"}</button>
                     {(u.profile || u.github) && <Del k={`du${u.address}`} busy={busy} run={() => act(`du${u.address}`, { op: "deleteUser", address: u.address })} />}
-                  </td>
+                  </div></td>
                 </tr>
                 {open === u.address && <tr className="admin-edit-row"><td colSpan={7}><UserForm address={u.address} initial={u.profile} busy={busy} act={act} done={() => setOpen(null)} /></td></tr>}
               </Fragment>
@@ -164,11 +172,6 @@ function Users({ s, busy, act }: P) {
         </table>
       </div>
       {!list.length && <p className="muted">No one matches that.</p>}
-      <form className="admin-inline" onSubmit={(e) => { e.preventDefault(); setOpen(adding.trim()); }}>
-        <input placeholder="Add a profile for an address: G…" value={adding} onChange={(e) => setAdding(e.target.value)} />
-        <button className="btn btn-line btn-sm">Add profile</button>
-      </form>
-      {open && !s.users.some((u) => u.address === open) && <UserForm address={open} initial={null} busy={busy} act={act} done={() => { setOpen(null); setAdding(""); }} />}
     </Panel>
   );
 }
@@ -202,9 +205,11 @@ function UserForm({ address, initial, busy, act, done }: { address: string; init
 }
 
 function Bounties({ s, busy, act }: P) {
+  const [adding, setAdding] = useState(false);
   return (
-    <Panel title="Bounties">
-      <p className="muted small">A bounty&apos;s title, prize, deadline and brief are fixed in the contract, so they can&apos;t be edited here; that is what makes the escrow trustworthy. You can take one off the board (its prize stays locked, its link keeps working), run the payouts a closed bounty owes, or post a new one under &ldquo;Post as Lonca&rdquo;.</p>
+    <Panel title="Bounties" side={<button className="btn btn-gold btn-sm admin-add" onClick={() => setAdding(!adding)}>{adding ? "Close" : "+ Add"}</button>}>
+      {adding && <div className="admin-new"><BountyForm busy={busy} act={act} /></div>}
+      <p className="muted small">A bounty&apos;s title, prize, deadline and brief are fixed in the contract, so they can&apos;t be edited here; that is what makes the escrow trustworthy. You can take one off the board (its prize stays locked, its link keeps working), run the payouts a closed bounty owes, or add a new one, posted and funded by Lonca.</p>
       <div className="table-wrap">
         <table className="sponsor-table admin-table">
           <thead><tr><th>Bounty</th><th>Type</th><th>Prize</th><th>Entries</th><th>State</th><th>Ends</th><th /></tr></thead>
@@ -214,10 +219,10 @@ function Bounties({ s, busy, act }: P) {
                 <td><Link href={`/b/${b.id}`}>#{b.id} {b.title}</Link><small>{b.sponsorName}{!b.listed && " · off the board"}{b.disputes > 0 && ` · ${b.disputes} appeal${b.disputes > 1 ? "s" : ""}`}</small></td>
                 <td>{KIND_LABEL[b.kind]}</td><td>{usd(b.total)}</td><td>{b.entries}{b.agents > 0 && <small> · {b.agents} AI</small>}</td>
                 <td><span className={`admin-state st-${b.status}`}>{STATE[b.status]}</span></td><td>{day(b.deadline)}</td>
-                <td className="admin-actions">
+                <td className="admin-cell-actions"><div className="admin-actions">
                   {b.brief && <button className="btn btn-line btn-sm" disabled={!!busy} onClick={() => act(`list${b.id}`, { op: "list", id: b.id, listed: !b.listed })}>{busy === `list${b.id}` ? "Saving…" : b.listed ? "Take off board" : "Put on board"}</button>}
                   {b.status !== "open" && <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => act(`pay${b.id}`, { op: "payout", id: b.id })}>{busy === `pay${b.id}` ? "Paying…" : "Pay owed"}</button>}
-                </td>
+                </div></td>
               </tr>
             ))}
           </tbody>
@@ -229,9 +234,11 @@ function Bounties({ s, busy, act }: P) {
 
 function ForumTab({ s, busy, act }: P) {
   const [open, setOpen] = useState<string | null>(null);
+  const toggle = (k: string) => setOpen(open === k ? null : k);
   return (
     <div className="admin-grid">
-      <Panel title="Posts">
+      <Panel title="Posts" side={<button className="btn btn-gold btn-sm admin-add" onClick={() => toggle("+post")}>{open === "+post" ? "Close" : "+ Add"}</button>}>
+        {open === "+post" && <div className="admin-new"><ThreadForm busy={busy} k="post" label="Post as Lonca" submit={async (thread) => { const ok = await act("post", { op: "post", thread }); if (ok) setOpen(null); return ok; }} /></div>}
         <ul className="admin-list">
           {s.threads.map((t) => (
             <li key={t.id} className={t.hidden ? "off" : undefined}>
@@ -259,7 +266,8 @@ function ForumTab({ s, busy, act }: P) {
           ))}
         </ul>
       </Panel>
-      <Panel title="Projects">
+      <Panel title="Projects" side={<button className="btn btn-gold btn-sm admin-add" onClick={() => toggle("+project")}>{open === "+project" ? "Close" : "+ Add"}</button>}>
+        {open === "+project" && <div className="admin-new"><ProjectForm busy={busy} k="project" label="Add as Lonca" withTasks submit={async (project) => { const ok = await act("project", { op: "addProject", project }); if (ok) setOpen(null); return ok; }} /></div>}
         <ul className="admin-list">
           {s.projects.map((p) => (
             <li key={p.id} className={p.hidden ? "off" : undefined}>
@@ -321,8 +329,17 @@ function ProjectForm({ initial, busy, submit, label, k, withTasks }: { initial?:
 
 function Sponsors({ s, busy, act }: P) {
   const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   return (
-    <Panel title="Sponsors">
+    <Panel title="Sponsors" side={<button className="btn btn-gold btn-sm admin-add" onClick={() => setAdding(adding === null ? "" : null)}>{adding === null ? "+ Add" : "Close"}</button>}>
+      {adding !== null && (
+        <div className="admin-new">
+          <form className="admin-inline" onSubmit={(e) => e.preventDefault()}>
+            <input autoFocus placeholder="Sponsor's Stellar address: G…" value={adding} onChange={(e) => setAdding(e.target.value.trim())} />
+          </form>
+          {/^G[A-Z2-7]{55}$/.test(adding) && <SponsorForm address={adding} initial={s.sponsors.find((x) => x.address === adding)?.override ?? null} name={s.sponsors.find((x) => x.address === adding)?.name ?? ""} busy={busy} act={act} />}
+        </div>
+      )}
       <p className="muted small">Change how a sponsor appears on its bounties: name, website, logo and the verified badge. &ldquo;Reset&rdquo; goes back to what the sponsor wrote and to stellar.toml (SEP-1) for the badge.</p>
       <ul className="admin-list">
         {s.sponsors.map((x) => (
@@ -369,7 +386,7 @@ function GrantsTab({ s, busy, act }: P) {
   const name = (slug: string) => s.programs.find((p) => p.slug === slug)?.title ?? slug;
   return (
     <div className="admin-grid">
-      <Panel title="Programs" side={<button className="btn btn-line btn-sm" onClick={() => setOpen(open === "+" ? null : "+")}>{open === "+" ? "Close" : "Add program"}</button>}>
+      <Panel title="Programs" side={<button className="btn btn-gold btn-sm admin-add" onClick={() => setOpen(open === "+" ? null : "+")}>{open === "+" ? "Close" : "+ Add"}</button>}>
         {open === "+" && <ProgramForm busy={busy} act={act} done={() => setOpen(null)} />}
         <ul className="admin-list">
           {s.programs.map((p) => (
@@ -431,7 +448,7 @@ function ProgramForm({ initial, busy, act, done }: { initial?: Program; busy: st
   );
 }
 
-function Create({ busy, act }: { busy: string | null; act: Act }) {
+function BountyForm({ busy, act }: { busy: string | null; act: Act }) {
   const [b, setB] = useState({ title: "", category: "content" as (typeof CATS)[number], prizes: "50, 25", days: 7, description: "", requirements: "", skills: "", agents: true, listed: true });
   const postBounty = async (e: FormEvent) => {
     e.preventDefault();
@@ -442,10 +459,8 @@ function Create({ busy, act }: { busy: string | null; act: Act }) {
     if (ok) setB({ ...b, title: "", description: "", requirements: "" });
   };
   return (
-    <div className="admin-create">
-      <p className="muted small">These post from the Lonca sponsor account, which is verified through loncaapp.live. A bounty&apos;s prize is locked in escrow from Lonca&apos;s own testnet funds; if Lonca is short on USDC, it swaps XLM for it first.</p>
-      <form className="block admin-form" onSubmit={postBounty}>
-        <h2>New bounty</h2>
+      <form className="admin-form admin-subform" onSubmit={postBounty}>
+        <p className="muted small">Posted by the Lonca sponsor account; the prize is locked from Lonca&apos;s testnet funds.</p>
         <label>Title<input required minLength={8} maxLength={90} value={b.title} onChange={(e) => setB({ ...b, title: e.target.value })} placeholder="Write a guide to Soroban storage TTL" /></label>
         <div className="admin-row">
           <label>Type<select value={b.category} onChange={(e) => setB({ ...b, category: e.target.value as (typeof CATS)[number] })}>{CATS.map((c, i) => <option key={c} value={c}>{KIND_LABEL[i]}</option>)}</select></label>
@@ -461,6 +476,14 @@ function Create({ busy, act }: { busy: string | null; act: Act }) {
         </div>
         <button className="btn btn-gold" disabled={!!busy}>{busy === "bounty" ? "Locking the prize…" : "Lock prize and publish"}</button>
       </form>
+  );
+}
+
+function Create({ busy, act }: { busy: string | null; act: Act }) {
+  return (
+    <div className="admin-create">
+      <p className="muted small">These post from the Lonca sponsor account, which is verified through loncaapp.live. A bounty&apos;s prize is locked in escrow from Lonca&apos;s own testnet funds; if Lonca is short on USDC, it swaps XLM for it first.</p>
+      <section className="block"><h2>New bounty</h2><BountyForm busy={busy} act={act} /></section>
       <section className="block"><h2>New Forum post</h2><ThreadForm busy={busy} k="post" label="Post to the Forum" submit={(thread) => act("post", { op: "post", thread })} /></section>
       <section className="block"><h2>New Forum project</h2><ProjectForm busy={busy} k="project" label="Add the project" withTasks submit={(project) => act("project", { op: "addProject", project })} /></section>
     </div>

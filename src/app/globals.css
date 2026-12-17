@@ -1984,8 +1984,8 @@ main.grants { overflow-x: clip; }
 .af-paid, .af-created { background: var(--green-tint); color: var(--ink); }
 .af-rejected, .af-disputed { background: var(--red-tint); color: var(--red); }
 .admin-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
-.admin-table td:first-child { display: grid; gap: 2px; min-width: 0; }
-.admin-table td:first-child .admin-tag, .admin-li-top .admin-tag { justify-self: start; }
+.admin-table td { vertical-align: middle; }
+.admin-table td:first-child small { display: block; margin-top: 2px; }
 .admin-list small, .admin-table small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .admin-list li.off, .admin-table tr.off { opacity: 0.55; }
 .admin-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); font-size: 11.5px; font-weight: 700; }
@@ -2041,3 +2041,12 @@ main.grants { overflow-x: clip; }
 .admin-actions select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); }
 .admin-form input[type="color"] { padding: 2px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); }
 .btn-danger { background: var(--red); color: #fff; border-color: var(--red); }
+
+.admin-add { white-space: nowrap; }
+.admin-head-side { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.admin-new { margin-bottom: 14px; }
+
+.admin-table td.admin-cell-actions { text-align: right; }
+.admin-head-side { flex-wrap: nowrap; }
+.admin-head-side .admin-search { width: 300px; max-width: 46vw; }
+@media (max-width: 640px) { .admin-head-side { flex-wrap: wrap; } .admin-head-side .admin-search { width: 100%; max-width: none; } }
