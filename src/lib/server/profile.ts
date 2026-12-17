@@ -88,6 +88,25 @@ export function verifyProof(xdr: string, address: string, digest: Buffer, purpos
 export async function saveProfile(address: string, input: ProfileInput, signedXdr: string) {
   const c = cleanProfile(input);
   verifyProof(signedXdr, address, profileDigest(c));
+  return writeProfile(address, c);
+}
+
+/** An admin's edit: same checks on the content, no owner signature. */
+export async function adminSaveProfile(address: string, input: ProfileInput) {
+  return writeProfile(address, cleanProfile(input));
+}
+
+/** Remove everything Lonca keeps about an account off chain: profile, picture, GitHub link, agent card. */
+export async function deleteProfile(address: string) {
+  await fs.rm(path.join(DIR, `${address}.img`), { force: true });
+  await store.update((db) => {
+    delete db.profiles?.[address];
+    delete db.github?.[address];
+    delete db.agents?.[address];
+  });
+}
+
+async function writeProfile(address: string, c: ReturnType<typeof cleanProfile>) {
   const prev = await store.profile(address);
   let avatar = prev?.avatar;
   if (c.image === null) {
