@@ -63,9 +63,33 @@ export async function lonca(kp?: Keypair, id = contractId()): Promise<LoncaClien
 }
 
 /** Simulate a read-only call and return its decoded result. */
+/**
+ * Contract reads are simulations, and the public testnet RPC refuses them ("preflight queue full")
+ * when a cold page fires dozens at once. Keep a few in flight and retry that refusal with backoff.
+ */
+const MAX_READS = 6;
+let inFlight = 0;
+const waiting: (() => void)[] = [];
+export async function throttled<T>(f: () => Promise<T>): Promise<T> {
+  if (inFlight >= MAX_READS) await new Promise<void>((r) => waiting.push(r));
+  inFlight++;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try { return await f(); } catch (e) {
+        const busy = /queue full|retry later|-32004/.test(String((e as { message?: string })?.message ?? e));
+        if (!busy || attempt >= 4) throw e;
+        await new Promise((r) => setTimeout(r, 400 * 2 ** attempt));
+      }
+    }
+  } finally {
+    inFlight--;
+    waiting.shift()?.();
+  }
+}
+
 export async function read<T>(method: string, args?: Record<string, unknown>): Promise<T> {
   const c = await lonca();
-  return (await c[method](args)).result as T;
+  return throttled(async () => (await c[method](args)).result as T);
 }
 
 /** Build, simulate, sign and submit a call as `kp`; returns the decoded result and the hash. */

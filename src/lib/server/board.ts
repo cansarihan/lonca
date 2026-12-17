@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { verifiedSponsor } from "./sep1";
 import { Address, BASE_FEE, Contract as StellarContract, rpc, scValToNative, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, USDC_SAC, type Bounty, type FiatQuote, type LoncaClient, type Submission, type Win } from "./lonca";
+import { contractId, fromUnits, Kind, lonca, NETWORK, RPC_URL, Status, throttled, USDC_SAC, type Bounty, type FiatQuote, type LoncaClient, type Submission, type Win } from "./lonca";
 import { store, type BountyMeta, type SubmissionMeta } from "./store";
 
 /** Trustless Work keeps 0.3% of every release. */
@@ -63,7 +63,8 @@ let client: Promise<LoncaClient> | null = null;
 const c = () => (client ??= lonca());
 
 async function view<T>(method: string, args?: Record<string, unknown>): Promise<T> {
-  return (await (await c())[method](args)).result as T;
+  const client = await c();
+  return throttled(async () => (await client[method](args)).result as T);
 }
 
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
