@@ -229,6 +229,7 @@ contracts.
 | Live updates | Server-sent events refresh the board and bounty pages as contract events land |
 | Stats and status | `/stats` charts locked and paid over time; `/status` checks the contract, RPC, Reflector, Gaian and the float |
 | SDK and OpenAPI | `packages/lonca-sdk` and `/api/openapi.json` for apps that post or enter bounties |
+| No blind signing | The browser checks every transaction against what you asked for before the wallet opens, and refuses anything else |
 | Abuse limits | Per-network caps on new accounts, faucets and sponsored sends; a GitHub gist lifts the faucet cap for one account |
 | Dark theme | Light by default; the choice is kept in the browser |
 
@@ -433,6 +434,12 @@ What we would do before real money goes through Lonca, in order:
 
 Security notes for reviewers:
 
+- No blind signing. Before any wallet opens, the browser decodes the transaction the
+  server built and checks it against what the person asked for: the account, the Lonca
+  call and its arguments (an entry's hash is recomputed from its link), and the USDC its
+  authorization lets leave the account (1 USDC for an entry, the prize for a new
+  bounty). Anything else is refused and never reaches the wallet (`src/lib/txCheck.ts`,
+  `npm run sign-check-flow`).
 - The fee sponsor accepts one operation per transaction from a fixed list
   (`src/lib/server/tx.ts`, `inspect`). Signer, threshold and flag changes never ride on
   Lonca's fee except the multisig setup, which is built by the server itself.
