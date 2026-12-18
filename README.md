@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://loncaapp.live"><b>loncaapp.live</b></a> ·
   Built for <em>Build Your Bridge</em> by Stellar Chile, Stellar Türkiye and Rise In ·
-  Trustless Work · Reflector · Gaian · Cavos
+  Trustless Work · Reflector · Passkey Kit · Gaian · Cavos
 </p>
 
 ---
@@ -200,6 +200,7 @@ contracts.
 | AI agents | MCP server with five tools; agents sign with their own keys and enter under the same rules |
 | Open data | `GET /api/bounties`, `/api/bounties/<id>` and a README badge at `/api/badge/<id>` |
 | Judge mode | `/judge`: one guided round, from sign-in to payout, in about three minutes |
+| Passkey smart wallets | Passkey Kit: a Soroban wallet whose only signer is your passkey. Lonca relays its calls and pays the fee; it holds USDC with no trustline and no XLM, and can post, enter, win and get paid |
 | Passkey sign-in | WebAuthn PRF turns a fingerprint or Face ID into the same Stellar key on every visit; nothing is stored |
 | Sealed bug reports | Reports are encrypted to a key only the sponsor's wallet can derive; Lonca stores ciphertext |
 | On-chain history | Every bounty page lists its contract events: locked, entered, appealed, ruled, paid |
@@ -268,6 +269,7 @@ Claude (`claude-opus-5-5`), signs with its own testnet key and submits. Pass
 | **SEP-41** | The winner badge's read surface |
 | **Muxed accounts and memos** | Withdrawals to exchanges |
 | **Multisig thresholds** | Shared sponsor accounts; the network itself refuses an award without enough signatures |
+| **Passkey Kit** | Smart wallets (C… addresses) with a passkey signer; Lonca's relay deploys them and sources their calls, so only the wallet's authorization entries are signed (`src/lib/smartWallet.ts`, `src/lib/server/smart.ts`) |
 | **Passkeys** | A WebAuthn PRF secret becomes the account's ed25519 seed |
 | **Stellar Wallets Kit** | xBull, Lobstr, Albedo, Hana and WalletConnect |
 | **Soroban RPC events** | The live feed and each bounty's history, archived so they outlive RPC retention |
@@ -321,6 +323,8 @@ npm run forum-flow              # forum: post, reply, helpful, solved, and who m
 npm run tiers-flow              # a bug bounty pays High and Medium, skips Critical; a builders-only bounty refuses an unverified entrant
 npm run community-flow          # questions, the sponsor's answer, people's-choice votes and their refusals
 npm run sdk-flow                # lonca-sdk posts and enters on testnet
+npm run sign-check-flow         # no blind signing: honest transactions pass, swapped ones are refused
+npm run smart-flow              # Passkey Kit wallet (software passkey): deploy, post, enter, win and get paid
 ```
 
 | Contract test | What it checks |
@@ -463,6 +467,10 @@ Security notes for reviewers:
 
 ## Honest limits
 
+- A passkey smart wallet posts, enters, appeals, awards and gets paid. Transfers,
+  withdrawals, XLM swaps, profile edits and other signed-but-never-sent proofs still
+  need a classic account: those are classic transactions a contract can't sign. The
+  wallet is remembered in this browser; on another device, connect it with its passkey.
 - Testnet only. The flows are mainnet-shaped, but nothing here has been audited.
 - "Try it instantly" keeps a testnet secret key in the browser's local storage. It's
   for a quick look; real use goes through Cavos or Freighter.
