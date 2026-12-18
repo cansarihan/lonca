@@ -6,7 +6,7 @@ import { loadBoard, loadEvents, loadMine, loadPeople } from "@/lib/server/board"
 import { memo } from "@/lib/server/memo";
 import { store } from "@/lib/server/store";
 import { avatarUrl } from "@/lib/server/profile";
-import { isAccount } from "@/lib/server/tx";
+import { isActor as isAccount } from "@/lib/server/tx";
 import { Transfers } from "@/components/Transfers";
 import { Share } from "@/components/Live";
 import { GhostRows } from "@/components/Ghost";

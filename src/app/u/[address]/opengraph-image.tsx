@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { loadBoard, loadMine } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 import { store } from "@/lib/server/store";
-import { isAccount } from "@/lib/server/tx";
+import { isActor as isAccount } from "@/lib/server/tx";
 import { GREEN, INK, OgLogo, ogAssets } from "@/lib/server/og";
 import { short, usd } from "@/lib/format";
 
