@@ -44,7 +44,7 @@ export function MyAgents({ address }: { address: string }) {
     try {
       setBusy(t("Sign that this agent is yours…"));
       const { xdr: ox } = await api<{ xdr: string }>("/api/agents", { address: agent.publicKey(), card, step: "owner" });
-      const ownerSigned = await w.signXdr(ox);
+      const ownerSigned = await w.signXdr(ox, { kind: "proof", source: address });
       setBusy(t("Registering the agent…"));
       const { xdr } = await api<{ xdr: string }>("/api/agents", { address: agent.publicKey(), card });
       await api("/api/agents", { address: agent.publicKey(), card, signed: signWith(agent, xdr), ownerSigned });

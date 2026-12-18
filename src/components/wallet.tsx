@@ -16,6 +16,7 @@ import { connectKit, disconnectKit, kitWalletName, saved as savedKit, signWithKi
 import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createPasskey, passkeySupported, unlockPasskey } from "@/lib/passkey";
 import { sealKeyFrom, sealKeyTx } from "@/lib/seal";
+import { checkCosign, checkTx, type Expect } from "@/lib/txCheck";
 import { useT } from "./LangProvider";
 import type { T } from "@/lib/t";
 
@@ -96,8 +97,8 @@ type Wallet = {
   profile: MyProfile | null;
   /** The key bug reports are sealed to: derived from one signature over a fixed, never-submitted transaction. */
   sealKey: () => Promise<{ secret: Uint8Array; publicKey: string }>;
-  /** Sign a transaction with whichever wallet is signed in. */
-  signXdr: (xdr: string) => Promise<string>;
+  /** Check a transaction is what `expect` describes, then sign it with whichever wallet is signed in. */
+  signXdr: (xdr: string, expect: Expect) => Promise<string>;
   /** Sign and save a profile change. `avatar`: a data URL, null to remove, undefined to keep. */
   saveProfile: (p: ProfileDraft) => Promise<void>;
   /** Signed write: POST `body` to `path`, sign the proof it returns, POST again with the signature. */
@@ -208,7 +209,17 @@ function Inner({ children }: { children: ReactNode }) {
     return w;
   };
 
-  const sign = useCallback(async (xdr: string) => {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toast = useCallback((text: string, tx?: string) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-2), { id, text, tx }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+  }, []);
+
+  // Every transaction is decoded and checked against what was asked before any wallet sees it.
+  const sign = useCallback(async (xdr: string, expect: Expect) => {
+    const summary = expect.kind === "cosign" ? await checkCosign(xdr, expect.source) : await checkTx(xdr, expect);
+    toast(t("Checked before signing: {what}", { what: summary }));
     if (via === "cavos") {
       if (cavos.walletStatus.needsDeviceApproval) await cavos.authorizeDevice();
       return stellar().signXdr(xdr);
@@ -236,7 +247,7 @@ function Inner({ children }: { children: ReactNode }) {
     }
     throw new Error(t("Sign in first."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via, freighter, kitAddr, burner, passkey, cavos, t]);
+  }, [via, freighter, kitAddr, burner, passkey, cavos, t, toast]);
 
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number, payWith: "usdc" | "xlm" = "usdc") => {
     if (!address) throw new Error(t("Sign in first."));
@@ -249,7 +260,7 @@ function Inner({ children }: { children: ReactNode }) {
       // their reserves, so this account never needs XLM.
       step(a.exists ? t("Adding USDC to your account") : t("Opening your Stellar account"));
       const { xdr } = await api<{ xdr: string | null }>("/api/account", { address, step: "onboard" });
-      if (xdr) await api("/api/tx/send", { xdr: await sign(xdr) });
+      if (xdr) await api("/api/tx/send", { xdr: await sign(xdr, { kind: "onboard", source: address }) });
     }
     a = await api<Account>(`/api/account?address=${address}`);
     if (sponsor !== undefined && payWith === "xlm" && a.usdc < sponsor) {
@@ -260,7 +271,7 @@ function Inner({ children }: { children: ReactNode }) {
       if (a.xlm < q.sendMax + 2) throw new Error(t("Converting needs about {need} XLM and this account holds {have}.", { need: q.xlm.toFixed(2), have: a.xlm.toFixed(2) }));
       step(t("Converting {xlm} XLM to {usdc} USDC on the Stellar DEX", { xlm: q.xlm.toFixed(2), usdc: missing }));
       const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "swap", usdc: missing } });
-      await api("/api/tx/send", { xdr: await sign(xdr) });
+      await api("/api/tx/send", { xdr: await sign(xdr, { kind: "swap", source: address, usdc: missing }) });
       a = await api<Account>(`/api/account?address=${address}`);
     } else if (sponsor !== undefined && a.usdc < sponsor) {
       step(t("Sending you test USDC for the prize"));
@@ -274,17 +285,10 @@ function Inner({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, via, sign, t]);
 
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const toast = useCallback((text: string, tx?: string) => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { id, text, tx }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
-  }, []);
-
   const run = useCallback(async (action: Action) => {
     if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action });
-    const signed = await sign(xdr);
+    const signed = await sign(xdr, { ...action, source: address } as Expect);
     const entry = action.kind === "submit" ? { link: action.link, note: action.note } : undefined;
     const r = await api<Sent>("/api/tx/send", { xdr: signed, entry });
     void refresh();
@@ -297,7 +301,7 @@ function Inner({ children }: { children: ReactNode }) {
   const post = useCallback(async (bounty: NewBounty) => {
     if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "create", bounty } });
-    const signed = await sign(xdr);
+    const signed = await sign(xdr, { kind: "create", source: address, title: bounty.title.trim().slice(0, 90), prizes: bounty.prizes.map(Number), currency: bounty.currency, allowAgents: Boolean(bounty.allowAgents) });
     const r = await api<Sent>("/api/tx/send", { xdr: signed, bounty });
     void refresh();
     if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2, waiting(r.have ?? 0, r.need ?? 2)); }
@@ -309,7 +313,7 @@ function Inner({ children }: { children: ReactNode }) {
   const saveProfile = useCallback(async (draft: ProfileDraft) => {
     if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/profile", { address, profile: draft });
-    const saved = await api<MyProfile>("/api/profile", { address, profile: draft, signed: await sign(xdr) });
+    const saved = await api<MyProfile>("/api/profile", { address, profile: draft, signed: await sign(xdr, { kind: "proof", source: address }) });
     setProfile(saved);
     toast(t("Profile saved"));
   }, [address, sign, toast, t]);
@@ -368,12 +372,12 @@ function Inner({ children }: { children: ReactNode }) {
     signedPost: async <R,>(path: string, body: Record<string, unknown>) => {
       if (!address) throw new Error(t("Sign in first."));
       const { xdr } = await api<{ xdr: string }>(path, { ...body, address });
-      return api<R>(path, { ...body, address, signed: await sign(xdr) });
+      return api<R>(path, { ...body, address, signed: await sign(xdr, { kind: "proof", source: address }) });
     },
     signXdr: sign,
     sealKey: async () => {
       if (!address) throw new Error(t("Sign in first."));
-      return sealKeyFrom(await sign(sealKeyTx(address)));
+      return sealKeyFrom(await sign(sealKeyTx(address), { kind: "proof", source: address }));
     },
   }), [address, via, kitAddr, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign, t]);
 

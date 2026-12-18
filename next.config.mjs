@@ -13,6 +13,8 @@ const security = [
 
 export default {
   reactStrictMode: true,
+  // The browser checks every transaction it signs against this contract id (src/lib/txCheck.ts).
+  env: { NEXT_PUBLIC_LONCA_CONTRACT_ID: process.env.LONCA_CONTRACT_ID },
   poweredByHeader: false,
   async rewrites() {
     return [{ source: "/.well-known/stellar.toml", destination: "/api/stellar-toml" }];

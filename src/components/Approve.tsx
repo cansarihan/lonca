@@ -27,7 +27,7 @@ export function Approve({ id }: { id: string }) {
   async function approve() {
     setBusy(true); setError(null);
     try {
-      setS(await api<State>(`/api/cosign/${id}`, { xdr: await w.signXdr(s!.xdr) }));
+      setS(await api<State>(`/api/cosign/${id}`, { xdr: await w.signXdr(s!.xdr, { kind: "cosign", source: s!.account }) }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
