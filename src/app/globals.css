@@ -765,6 +765,7 @@ details[open] > summary::after { transform: rotate(180deg); }
 .choice-split { cursor: default; }
 .choice-split:hover { border-color: var(--line); background: none; }
 .choice-actions { display: flex; gap: 8px; margin-top: 8px; }
+.choice-tag { margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--green); background: var(--green-tint); vertical-align: 2px; }
 
 /* Sealed bug reports */
 .sealed-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sunk); font-size: 13px; color: var(--muted); line-height: 1.5; }

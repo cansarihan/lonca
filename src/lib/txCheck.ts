@@ -8,7 +8,7 @@
  * It returns a one-line summary of what is about to be signed, shown to the person.
  */
 import {
-  Address, FeeBumpTransaction, Operation, Transaction, TransactionBuilder, scValToNative, xdr,
+  Address, FeeBumpTransaction, Operation, StrKey, Transaction, TransactionBuilder, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 
 const NETWORK = "Test SDF Network ; September 2015";
@@ -122,6 +122,7 @@ export async function checkTx(x: string, e: Expect): Promise<string> {
   const ops = tx.operations;
   const ownOps = ops.filter((o) => (o.source ?? tx.source) === e.source);
 
+  if (StrKey.isValidContract(e.source) && ["proof", "onboard", "cosigners", "cosign"].includes(e.kind)) refuse("a smart wallet signs Lonca calls only.");
   if (e.kind === "proof") {
     // Never valid on the network: sequence 1 or 0, or already expired. Safe to sign.
     const op = ops[0];
@@ -153,7 +154,10 @@ export async function checkTx(x: string, e: Expect): Promise<string> {
       : `Add ${e.cosigners.length} co-signer${e.cosigners.length === 1 ? "" : "s"} · ${e.threshold} signatures needed`;
   }
 
-  if (tx.source !== e.source) refuse("it is for a different account.");
+  // A passkey smart wallet (C…) signs only its authorization entries; Lonca's relay is the source.
+  const smart = StrKey.isValidContract(e.source);
+  if (smart && ["domain", "withdraw", "swap"].includes(e.kind)) refuse("a smart wallet can't sign this kind of transaction here.");
+  if (!smart && tx.source !== e.source) refuse("it is for a different account.");
 
   if (e.kind === "domain") {
     const o = ops[0] as Operation.SetOptions;

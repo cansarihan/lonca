@@ -17,6 +17,7 @@ import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import { createPasskey, passkeySupported, unlockPasskey } from "@/lib/passkey";
 import { sealKeyFrom, sealKeyTx } from "@/lib/seal";
 import { checkCosign, checkTx, type Expect } from "@/lib/txCheck";
+import { connectSmartWallet, createSmartWallet, signWithSmartWallet, type Smart } from "@/lib/smartWallet";
 import { useT } from "./LangProvider";
 import type { T } from "@/lib/t";
 
@@ -26,6 +27,8 @@ const FREIGHTER_KEY = "lonca:freighter";
 const BURNER_KEY = "lonca:testnet-key";
 /** The passkey's credential id and the address it unlocks. Not the key: that is derived on demand. */
 const PASSKEY = "lonca:passkey";
+/** A Passkey Kit smart wallet: the passkey's credential id and the wallet contract (C…). */
+const SMART = "lonca:smart-wallet";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: { to: string; bps: number }[] }
@@ -70,7 +73,7 @@ type Sent = { hash?: string; id?: number; pending?: string; have?: number; need?
 
 type Wallet = {
   address: string | null;
-  via: "cavos" | "freighter" | "kit" | "burner" | "passkey" | null;
+  via: "cavos" | "freighter" | "kit" | "burner" | "passkey" | "smart" | null;
   account: Account | null;
   signInOpen: boolean;
   openSignIn: () => void;
@@ -85,6 +88,8 @@ type Wallet = {
   startTestnetKey: () => void;
   /** Create a passkey (or use one made before) and sign in with the account it derives. */
   signInWithPasskey: (fresh: boolean) => Promise<void>;
+  /** Passkey Kit: create (and deploy) a smart wallet whose signer is a passkey, or connect one made before. */
+  signInWithSmartWallet: (fresh: boolean) => Promise<void>;
   signOut: () => void;
   /** Make sure the account exists, trusts USDC and has test USDC: for a bond, or `sponsor` USDC to fund a prize. */
   prepare: (step?: (s: string) => void, sponsor?: number, payWith?: "usdc" | "xlm") => Promise<void>;
@@ -157,6 +162,7 @@ function Inner({ children }: { children: ReactNode }) {
   const [kitAddr, setKitAddr] = useState<string | null>(null);
   const [burner, setBurner] = useState<Keypair | null>(null);
   const [passkey, setPasskey] = useState<{ id: string; address: string } | null>(null);
+  const [smart, setSmart] = useState<Smart | null>(null);
   // The derived key lives in memory only; after a reload the first signature asks for the passkey again.
   const passkeyKp = useRef<Keypair | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
@@ -169,6 +175,7 @@ function Inner({ children }: { children: ReactNode }) {
     const s = localStorage.getItem(BURNER_KEY);
     if (s) { try { setBurner(Keypair.fromSecret(s)); } catch { localStorage.removeItem(BURNER_KEY); } }
     try { const pk = JSON.parse(localStorage.getItem(PASSKEY) ?? "null"); if (pk?.id && pk?.address) setPasskey(pk); } catch {}
+    try { const sw = JSON.parse(localStorage.getItem(SMART) ?? "null"); if (sw?.keyId && sw?.contractId) setSmart(sw); } catch {}
   }, []);
 
   // Arriving from another page to sign in with Cavos: open the modal here, then go back once signed in.
@@ -188,8 +195,8 @@ function Inner({ children }: { children: ReactNode }) {
   }, [cavos.isAuthenticated]);
 
   const cavosAddress = cavos.isAuthenticated && cavos.wallet?.chain === "stellar" ? cavos.address : null;
-  const address = cavosAddress ?? freighter ?? kitAddr ?? passkey?.address ?? burner?.publicKey() ?? null;
-  const via = cavosAddress ? "cavos" : freighter ? "freighter" : kitAddr ? "kit" : passkey ? "passkey" : burner ? "burner" : null;
+  const address = cavosAddress ?? freighter ?? kitAddr ?? smart?.contractId ?? passkey?.address ?? burner?.publicKey() ?? null;
+  const via = cavosAddress ? "cavos" : freighter ? "freighter" : kitAddr ? "kit" : smart ? "smart" : passkey ? "passkey" : burner ? "burner" : null;
 
   const refresh = useCallback(async () => {
     if (!address) return setAccount(null);
@@ -230,6 +237,7 @@ function Inner({ children }: { children: ReactNode }) {
       return r.signedTxXdr;
     }
     if (via === "kit" && kitAddr) return signWithKit(xdr, kitAddr, NETWORK_PASSPHRASE);
+    if (via === "smart" && smart) return signWithSmartWallet(xdr, smart);
     if (via === "passkey" && passkey) {
       if (!passkeyKp.current) {
         const { kp } = await unlockPasskey(passkey.id);
@@ -247,12 +255,16 @@ function Inner({ children }: { children: ReactNode }) {
     }
     throw new Error(t("Sign in first."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [via, freighter, kitAddr, burner, passkey, cavos, t, toast]);
+  }, [via, freighter, kitAddr, burner, passkey, smart, cavos, t, toast]);
 
   const prepare = useCallback(async (step: (s: string) => void = () => {}, sponsor?: number, payWith: "usdc" | "xlm" = "usdc") => {
     if (!address) throw new Error(t("Sign in first."));
     let a = await api<Account>(`/api/account?address=${address}`);
-    if (via === "cavos") {
+    if (via === "smart") {
+      // A smart wallet holds USDC as a token balance: no account to open, no trustline.
+      if (!a.exists) throw new Error(t("This smart wallet isn't on testnet yet. Sign out and create it again."));
+      if (payWith === "xlm" && sponsor !== undefined && a.usdc < sponsor) throw new Error(t("A smart wallet pays prizes in USDC. Pick USDC to fund this bounty."));
+    } else if (via === "cavos") {
       if (!a.exists) { step(t("Creating your Stellar account")); await stellar().create(); }
       if (!(await api<Account>(`/api/account?address=${address}`)).trusts) { step(t("Adding USDC to your account")); await stellar().addTrustline(USDC); }
     } else if (!a.exists || !a.trusts) {
@@ -290,25 +302,25 @@ function Inner({ children }: { children: ReactNode }) {
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action });
     const signed = await sign(xdr, { ...action, source: address } as Expect);
     const entry = action.kind === "submit" ? { link: action.link, note: action.note } : undefined;
-    const r = await api<Sent>("/api/tx/send", { xdr: signed, entry });
+    const r = await api<Sent>("/api/tx/send", { xdr: signed, entry, smart: via === "smart" });
     void refresh();
     if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2, waiting(r.have ?? 0, r.need ?? 2)); }
     toast(done(t, action.kind), r.hash);
     return r.hash!;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address, sign, refresh, toast, t]);
+  }, [address, via, sign, refresh, toast, t]);
 
   const post = useCallback(async (bounty: NewBounty) => {
     if (!address) throw new Error(t("Sign in first."));
     const { xdr } = await api<{ xdr: string }>("/api/tx", { source: address, action: { kind: "create", bounty } });
     const signed = await sign(xdr, { kind: "create", source: address, title: bounty.title.trim().slice(0, 90), prizes: bounty.prizes.map(Number), currency: bounty.currency, allowAgents: Boolean(bounty.allowAgents) });
-    const r = await api<Sent>("/api/tx/send", { xdr: signed, bounty });
+    const r = await api<Sent>("/api/tx/send", { xdr: signed, bounty, smart: via === "smart" });
     void refresh();
     if (r.pending) { setApproval(r.pending); throw new ApprovalNeeded(r.pending, r.have ?? 0, r.need ?? 2, waiting(r.have ?? 0, r.need ?? 2)); }
     toast(t("Prize locked · bounty #{id}", { id: r.id ?? "" }), r.hash);
     return { hash: r.hash!, id: r.id! };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address, sign, refresh, toast, t]);
+  }, [address, via, sign, refresh, toast, t]);
 
   const saveProfile = useCallback(async (draft: ProfileDraft) => {
     if (!address) throw new Error(t("Sign in first."));
@@ -356,7 +368,17 @@ function Inner({ children }: { children: ReactNode }) {
       setPasskey(pk);
       setSignInOpen(false);
     },
+    signInWithSmartWallet: async (fresh: boolean) => {
+      const sw = fresh
+        ? await createSmartWallet(async (xdr) => (await api<Sent>("/api/tx/send", { xdr, smart: true })).hash!)
+        : await connectSmartWallet(smart?.keyId);
+      localStorage.setItem(SMART, JSON.stringify(sw));
+      setSmart(sw);
+      setSignInOpen(false);
+    },
     signOut: () => {
+      localStorage.removeItem(SMART);
+      setSmart(null);
       localStorage.removeItem(FREIGHTER_KEY);
       localStorage.removeItem(BURNER_KEY);
       localStorage.removeItem(PASSKEY);
@@ -379,7 +401,7 @@ function Inner({ children }: { children: ReactNode }) {
       if (!address) throw new Error(t("Sign in first."));
       return sealKeyFrom(await sign(sealKeyTx(address), { kind: "proof", source: address }));
     },
-  }), [address, via, kitAddr, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign, t]);
+  }), [address, via, kitAddr, smart, account, signInOpen, cavos, prepare, run, post, refresh, profile, saveProfile, sign, t]);
 
   return (
     <Ctx.Provider value={value}>
@@ -433,6 +455,16 @@ function SignInDialog() {
             <div className="choice-actions">
               <button className="btn btn-ink btn-sm" onClick={() => w.signInWithPasskey(true).catch((e) => setError(e.message))}>{t("Create a passkey")}</button>
               <button className="btn btn-line btn-sm" onClick={() => w.signInWithPasskey(false).catch((e) => setError(e.message))}>{t("I have one")}</button>
+            </div>
+          </div>
+        )}
+        {passkeySupported() && (
+          <div className="choice choice-split">
+            <strong>{t("Passkey smart wallet")} <span className="choice-tag">Passkey Kit</span></strong>
+            <span>{t("A Soroban smart wallet whose only signer is your passkey. No seed phrase, no XLM; Lonca relays every call and pays the fee.")}</span>
+            <div className="choice-actions">
+              <button className="btn btn-ink btn-sm" onClick={() => w.signInWithSmartWallet(true).catch((e) => setError(e?.message ?? String(e)))}>{t("Create a smart wallet")}</button>
+              <button className="btn btn-line btn-sm" onClick={() => w.signInWithSmartWallet(false).catch((e) => setError(e?.message ?? String(e)))}>{t("I have one")}</button>
             </div>
           </div>
         )}

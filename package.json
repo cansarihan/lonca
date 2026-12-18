@@ -28,6 +28,7 @@
     "community-flow": "tsx scripts/community-flow.ts",
     "v3-flow": "tsx scripts/v3-flow.ts",
     "sign-check-flow": "tsx scripts/sign-check-flow.ts",
+    "smart-flow": "tsx scripts/smart-flow.ts",
     "tiers-flow": "tsx scripts/tiers-flow.ts",
     "seed-square": "tsx scripts/seed-square.ts",
     "square-flow": "tsx scripts/square-flow.ts",
@@ -47,6 +48,7 @@
     "@stellar/freighter-api": "^6.0.1",
     "@stellar/stellar-sdk": "^17.5.0",
     "next": "^15.5.29",
+    "passkey-kit": "0.20.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -60,8 +62,9 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "postcss": "^8.5.35",
-    "jayson": "^5.1.0"
+    "passkey-kit": {
+      "@stellar/stellar-sdk": "16.4.1"
+    }
   },
   "engines": {
     "node": ">=22"
