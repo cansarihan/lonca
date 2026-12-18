@@ -2051,3 +2051,98 @@ main.grants { overflow-x: clip; }
 .admin-head-side { flex-wrap: nowrap; }
 .admin-head-side .admin-search { width: 300px; max-width: 46vw; }
 @media (max-width: 640px) { .admin-head-side { flex-wrap: wrap; } .admin-head-side .admin-search { width: 100%; max-width: none; } }
+
+/* ---------- Landing: Follow the prize (pen drawings, comparison, stack) ---------- */
+.hd { --hd-ink: #7cff97; --hd-pen: #e9ece6; --hd-warn: #ff7a3d; --hd-muted: #a3a8a0; --hd-ease: cubic-bezier(.6, .1, .2, 1); margin-top: 140px; }
+.hd-head { max-width: 760px; }
+.hd-head p { margin-top: 18px; font: 500 19px/1.5 var(--f-body), sans-serif; color: #cfd3cc; max-width: 56ch; }
+
+/* The story: one moment per row, the drawing beside it, a pen line down the left that fills as you read. */
+.hd-story { position: relative; list-style: none; margin: 72px 0 0; padding: 0 0 0 40px; }
+.hd-story::before, .hd-story::after { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; border-radius: 2px; }
+.hd-story::before { background: rgba(255, 255, 255, .1); }
+.hd-story::after { background: var(--hd-ink); transform-origin: top; }
+.hd-ch { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 88px); align-items: center; min-height: min(72vh, 620px); padding: 32px 0; }
+.hd-ch::before { content: ""; position: absolute; left: -40px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #111; border: 2px solid var(--hd-ink); }
+.hd-ch.flip .hd-copy { order: 2; }
+.hd-when { font: 700 26px/1 var(--f-hand), cursive; color: var(--hd-ink); }
+.hd-copy h3 { margin: 14px 0 16px; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; }
+.hd-copy p { font: 17px/1.65 var(--f-body), sans-serif; color: #d4d7d1; max-width: 52ch; }
+.hd-art { position: relative; aspect-ratio: 6 / 5; border-radius: 28px; border: 1px solid rgba(255, 255, 255, .09);
+  background-color: #151715;
+  background-image: linear-gradient(rgba(124, 255, 151, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(124, 255, 151, .055) 1px, transparent 1px);
+  background-size: 24px 24px; background-position: -1px -1px; display: grid; place-items: center; padding: 20px; }
+.sk { width: 100%; height: 100%; overflow: visible; }
+.sk path, .sk circle { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sk .ink { stroke: var(--hd-ink); stroke-width: 3; }
+.sk .pen { stroke: var(--hd-pen); stroke-width: 2.2; }
+.sk .warn { stroke: var(--hd-warn); stroke-width: 3; }
+.sk .note { font-family: var(--f-hand), cursive; font-size: 21px; font-weight: 700; fill: #cfd3cc; }
+
+/* Drawing in: armed by Reveal, each stroke in its turn. */
+.hd-armed .sk :is(path, circle) { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 800ms var(--hd-ease) calc(var(--i, 0) * 120ms); }
+.hd-armed .sk text { opacity: 0; transition: opacity 400ms ease calc(var(--i, 0) * 120ms + 350ms); }
+.hd-armed .sk.on :is(path, circle) { stroke-dashoffset: 0; }
+.hd-armed .sk.on text { opacity: 1; }
+
+/* Where other boards ask for trust. */
+.hd-vs { margin-top: 140px; }
+.hd-vs h2 { max-width: 16ch; }
+.hd-table { margin-top: 48px; }
+.hd-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr); gap: 32px; padding: 26px 0; border-top: 1px solid rgba(255, 255, 255, .12); align-items: start; font: 17px/1.5 var(--f-body), sans-serif; }
+.hd-row-head { border-top: 0; padding: 0 0 14px; font: 700 24px/1 var(--f-hand), cursive; }
+.hd-row-head span:nth-child(2) { color: var(--hd-muted); }
+.hd-row-head span:nth-child(3) { color: var(--hd-ink); }
+.hd-topic { font: 700 19px/1.3 var(--f-sans), sans-serif; letter-spacing: -0.01em; }
+.hd-them { position: relative; color: var(--hd-muted); }
+.hd-x { position: relative; display: inline-block; }
+.hd-strike { position: absolute; left: -4px; top: 0; width: calc(100% + 8px); height: 100%; overflow: visible; pointer-events: none; }
+.hd-strike path { fill: none; stroke: var(--hd-warn); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 0; opacity: .9; }
+.hd-us { display: flex; gap: 12px; color: #fff; }
+.hd-tick { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+.hd-tick path { fill: none; stroke: var(--hd-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+.hd-armed .hd-row:not(.hd-row-head) :is(.hd-strike, .hd-tick) path { stroke-dashoffset: 1; transition: stroke-dashoffset 700ms var(--hd-ease) 150ms; }
+.hd-armed .hd-row:not(.hd-row-head) .hd-tick path { transition-delay: 650ms; }
+.hd-armed .hd-row.on :is(.hd-strike, .hd-tick) path { stroke-dashoffset: 0; }
+
+/* What it runs on: three columns wired left to right, each at its own depth. */
+.hd-stack { margin-top: 140px; }
+.hd-cols { margin-top: 56px; display: grid; grid-template-columns: 1fr 60px 1fr 60px 1fr; align-items: start; }
+.hd-col-wrap { display: contents; }
+.hd-col h3 { font: 700 26px/1 var(--f-hand), cursive; color: var(--hd-ink); margin-bottom: 16px; letter-spacing: 0; }
+.hd-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hd-col li { position: relative; padding: 18px 20px; border-radius: 18px; border: 1.5px solid rgba(255, 255, 255, .16); background: #161816; display: grid; gap: 4px; }
+.hd-col li b { font: 700 19px var(--f-sans), sans-serif; letter-spacing: -0.015em; }
+.hd-col li span { font: 15px/1.45 var(--f-body), sans-serif; color: var(--hd-muted); }
+.hd-col li.hd-prize { border-color: var(--hd-ink); }
+.hd-note { position: absolute; right: 14px; top: -14px; padding: 0 8px; background: #111; font: 700 20px/1.2 var(--f-hand), cursive; color: var(--hd-ink); font-style: normal; transform: rotate(-3deg); }
+.hd-wire { align-self: stretch; width: 60px; height: 100%; min-height: 300px; }
+.hd-wire path { fill: none; stroke: var(--hd-pen); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+
+/* Scroll-linked motion where the browser has it: the story line fills, the drawings and stack columns drift at different depths. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hd-story::after { animation: hd-fill linear both; animation-timeline: view(); animation-range: cover 15% cover 85%; }
+    .hd-art { animation: hd-drift linear both; animation-timeline: view(); animation-range: cover; }
+    .hd-col { animation: hd-depth linear both; animation-timeline: view(); animation-range: cover; }
+    .hd-col-0 { --d: 30px; }
+    .hd-col-1 { --d: 90px; }
+    .hd-col-2 { --d: 50px; }
+  }
+}
+@keyframes hd-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes hd-drift { from { transform: translateY(56px) rotate(-1deg); } to { transform: translateY(-56px) rotate(1deg); } }
+@keyframes hd-depth { from { transform: translateY(var(--d, 40px)); } to { transform: translateY(calc(var(--d, 40px) * -1)); } }
+
+@media (max-width: 900px) {
+  .hd { margin-top: 96px; }
+  .hd-story { padding-left: 28px; }
+  .hd-story::before, .hd-story::after { left: 4px; }
+  .hd-ch, .hd-ch.flip { grid-template-columns: 1fr; min-height: 0; gap: 28px; padding: 40px 0; }
+  .hd-ch.flip .hd-copy { order: 0; }
+  .hd-ch::before { left: -28px; top: 54px; }
+  .hd-row { grid-template-columns: 1fr; gap: 10px; }
+  .hd-row-head { display: none; }
+  .hd-cols { grid-template-columns: 1fr; gap: 36px; }
+  .hd-wire { display: none; }
+}
