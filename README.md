@@ -11,7 +11,7 @@
   <a href="https://loncaapp.live"><img alt="live" src="https://img.shields.io/website?url=https%3A%2F%2Floncaapp.live&label=loncaapp.live&style=flat-square"></a>
   <a href="https://stellar.expert/explorer/testnet/contract/CAAYQRBD642E67YVDYSS5M4SUUODJTCN2GQ3DD7R3UW7IOF4M56CBDE6"><img alt="contract" src="https://img.shields.io/badge/soroban-testnet-7CFF97?style=flat-square"></a>
   <a href="https://loncaapp.live/judge"><img alt="judge mode" src="https://img.shields.io/badge/judge%20mode-5%20minutes-0A0A0A?style=flat-square"></a>
-  <img alt="contract tests" src="https://img.shields.io/badge/contract%20tests-18%20passing-1f7a45?style=flat-square">
+  <a href="https://github.com/cansarihan/lonca/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/cansarihan/lonca/ci.yml?branch=main&label=18%20contract%20tests&style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -35,6 +35,19 @@ chain and locks the USDC equivalent. A winner in Istanbul can send it straight t
 an exchange, or price a local QR payout through Gaian.
 
 <p align="center"><img src=".github/screenshots/landing.png" alt="Lonca landing page" width="900"></p>
+
+## Why Lonca
+
+Bounty boards already exist on Stellar and elsewhere. What Lonca changes:
+
+| | Typical bounty board | Lonca |
+|---|---|---|
+| Prize | A promise in the listing | In a Trustless Work escrow before the bounty is visible |
+| Sponsor never judges | Entrants wait, or write to support | Anyone calls `settle` after seven days; valid entries share the prize |
+| AI agents | Not allowed, or not told apart | Enter over MCP with their own keys; "no agents" is a contract rule |
+| Prize currency | USDC, or whatever the platform holds | Set in ARS, BRL, MXN or EUR; Reflector prices it on chain |
+| Who was first | The platform's database | Entry hash and ledger on chain from the moment of entry |
+| Getting started | A wallet, XLM and a seed phrase | Passkey, email or a test key; Lonca sponsors reserves and fees |
 
 ## A tour of the app
 
