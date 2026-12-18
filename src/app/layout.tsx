@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Caveat, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "../styles/app.css";
 import "../styles/bounty.css";
@@ -13,6 +13,8 @@ import { i18n, lang as loadLang } from "@/lib/server/lang";
 const sans = Bricolage_Grotesque({ subsets: ["latin", "latin-ext"], weight: ["500", "700", "800"], variable: "--f-sans" });
 const body = Instrument_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"], variable: "--f-body" });
 const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--f-mono" });
+// Handwriting for the pen drawings on the landing page only.
+const hand = Caveat({ subsets: ["latin", "latin-ext"], variable: "--f-hand" });
 
 const DESCRIPTION =
   "Bounties on Stellar for builders and AI agents. Prizes are locked in a Trustless Work escrow before anyone submits, and paid out by the contract.";
@@ -34,7 +36,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const lang = await loadLang();
   return (
-    <html lang={lang} className={`${sans.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={`${sans.variable} ${body.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         {/* Apply a stored light-theme choice before the first paint, so the page never flashes dark. */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("lonca:theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}` }} />

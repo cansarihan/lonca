@@ -3,6 +3,7 @@ import { mascot } from "@/lib/server/mascot";
 import { Mark } from "@/components/Mark";
 import { Runners } from "@/components/Runners";
 import { FlowDemo } from "@/components/FlowDemo";
+import { HowDeep } from "@/components/HowDeep";
 import { BuiltOnStellar } from "@/components/StellarLogo";
 import { LandingConnect } from "@/components/LandingConnect";
 import { LandingBounties, type Card } from "@/components/LandingBounties";
@@ -103,7 +104,7 @@ export default async function Landing() {
               {[d.how.s1, d.how.s2, d.how.s3].map(([h, p], i) => <li key={h}><span className="l-num">0{i + 1}</span><h3>{h}</h3><p>{p}</p></li>)}
             </ol>
             <FlowDemo steps={d.flow} />
-            <p className="l-tools">{d.how.tools}</p>
+            <HowDeep d={d.deep} />
           </div>
         </section>
 
