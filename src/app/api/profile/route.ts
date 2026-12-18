@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAccount } from "@/lib/server/tx";
+import { isAccount, isActor } from "@/lib/server/tx";
 import { store } from "@/lib/server/store";
 import { avatarUrl, cleanProfile, profileDigest, ProfileError, proofTx, saveProfile, type ProfileInput } from "@/lib/server/profile";
 import { forget } from "@/lib/server/memo";
@@ -7,7 +7,7 @@ import { forget } from "@/lib/server/memo";
 /** GET ?address= : the public profile. */
 export async function GET(req: Request) {
   const address = new URL(req.url).searchParams.get("address");
-  if (!isAccount(address)) return NextResponse.json({ error: "Not an account address." }, { status: 400 });
+  if (!isActor(address)) return NextResponse.json({ error: "Not an account address." }, { status: 400 });
   const p = await store.profile(address);
   return NextResponse.json({ ...p, avatarUrl: avatarUrl(address, p) });
 }

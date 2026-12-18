@@ -24,6 +24,7 @@ import { quoteXlmForUsdc } from "./dex";
 import { isPublicDomain } from "./sep1";
 import { controlOf, isSetup, isShared, MultisigError, setupTx, submitSetup } from "./multisig";
 import { loadEntry } from "./board";
+import { isSmart, isWallet, relayKey, walletUsdc } from "./smart";
 
 export type Action =
   | { kind: "submit"; id: number; link?: string; note?: string; agent?: boolean; team?: Share[] }
@@ -119,7 +120,7 @@ function cleanTeam(team?: Share[]): Share[] {
   if (!team?.length) return [];
   if (team.length > 5) throw new TxError("A team has five members at most.");
   const out = team.map((m) => ({ to: String(m.to), bps: Math.round(Number(m.bps)) }));
-  if (!out.every((m) => isAccount(m.to) && m.bps > 0)) throw new TxError("Each member needs a Stellar address and a share.");
+  if (!out.every((m) => isActor(m.to) && m.bps > 0)) throw new TxError("Each member needs a Stellar address and a share.");
   if (out.reduce((a, m) => a + m.bps, 0) !== 10_000) throw new TxError("Team shares must add up to 100%.");
   if (new Set(out.map((m) => m.to)).size !== out.length) throw new TxError("Each member can appear once.");
   return out;
@@ -133,6 +134,9 @@ export const isAccount = (a: unknown): a is string => typeof a === "string" && S
 export function entryHash(link = "", note = "") {
   return createHash("sha256").update(JSON.stringify({ link, note })).digest();
 }
+
+/** A classic account, or a Passkey Kit smart wallet (C…). */
+export const isActor = (a: unknown): a is string => isAccount(a) || isSmart(a);
 
 /** Same spec for every caller; only the source differs. */
 async function clientFor(source: string): Promise<LoncaClient> {
@@ -153,7 +157,11 @@ function checkUrl(link: string) {
 
 /** Build the unsigned transaction for `source` to sign. Simulation errors surface as contract error names. */
 export async function build(source: string, a: Action): Promise<{ xdr: string }> {
-  if (!isAccount(source)) throw new TxError("That isn't a Stellar account address.");
+  // A smart wallet signs only its authorization entries; Lonca's relay sources the call.
+  const smart = isSmart(source);
+  if (!smart && !isAccount(source)) throw new TxError("That isn't a Stellar account address.");
+  if (smart && !(await isWallet(source))) throw new TxError("That isn't a Passkey Kit wallet on testnet.");
+  if (smart && ["cosigners", "trust", "domain", "withdraw", "swap"].includes(a.kind)) throw new TxError("A passkey smart wallet can't do this yet. Use a classic Stellar account for it.");
 
   if (a.kind === "cosigners") {
     try {
@@ -163,7 +171,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
     }
   }
   // A shared account's transaction waits for co-signers, so give it an hour instead of minutes.
-  const ttl = isShared(await controlOf(source)) ? 3600 : 300;
+  const ttl = !smart && isShared(await controlOf(source)) ? 3600 : 300;
 
   if (a.kind === "trust") {
     const acct = await horizon().loadAccount(source);
@@ -227,7 +235,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
     return { xdr: tx.toXDR() };
   }
 
-  const c = await clientFor(source);
+  const c = await clientFor(smart ? (await relayKey()).publicKey() : source);
   const id = "id" in a ? BigInt(a.id) : 0n;
   let assembled: contract.AssembledTransaction<unknown>;
   try {
@@ -258,7 +266,7 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
         break;
       }
       case "award":
-        if (!a.winners.length || !a.winners.every(isAccount)) throw new TxError("Pick at least one winner.");
+        if (!a.winners.length || !a.winners.every(isActor)) throw new TxError("Pick at least one winner.");
         if (a.places) {
           if (a.places.length !== a.winners.length || !a.places.every((n) => Number.isInteger(n) && n >= 0 && n < 3)) throw new TxError("Each winner needs a place.");
           assembled = await c.award_places({ id, places: a.places, winners: a.winners }, { timeoutInSeconds: ttl });
@@ -267,11 +275,11 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
         }
         break;
       case "claim":
-        if (!isAccount(a.submitter)) throw new TxError("Unknown entry.");
+        if (!isActor(a.submitter)) throw new TxError("Unknown entry.");
         assembled = await c.claim({ id, submitter: a.submitter }, { timeoutInSeconds: ttl });
         break;
       case "reject":
-        if (!isAccount(a.submitter)) throw new TxError("Unknown entry.");
+        if (!isActor(a.submitter)) throw new TxError("Unknown entry.");
         assembled = await c.reject({ id, submitter: a.submitter }, { timeoutInSeconds: ttl });
         break;
       case "settle":
@@ -281,7 +289,8 @@ export async function build(source: string, a: Action): Promise<{ xdr: string }>
         const b = cleanBounty(a.bounty);
         // The lock is a USDC transfer; say so plainly rather than relay the token contract's error.
         const need = b.currency ? 0 : b.prizes.reduce((x, y) => x + y, 0);
-        if (need > 0 && (await usdcBalance(source)) < need) throw new TxError(`Locking this prize takes ${need} USDC, and the account has ${(await usdcBalance(source)).toFixed(2)}.`);
+        const have = need > 0 ? await (smart ? walletUsdc(source) : usdcBalance(source)) : 0;
+        if (need > 0 && have < need) throw new TxError(`Locking this prize takes ${need} USDC, and the account has ${have.toFixed(2)}.`);
         assembled = await c.create_bounty({
           sponsor: source,
           kind: CATEGORIES.indexOf(b.category),

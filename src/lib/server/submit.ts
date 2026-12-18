@@ -4,15 +4,16 @@
  * for its co-signers. After a submit, keep the off-chain details the chain committed to.
  */
 import { Networks, Transaction, TransactionBuilder, FeeBumpTransaction } from "@stellar/stellar-sdk";
-import { briefHash, cleanBounty, entryHash, inspect, send, TxError, type NewBounty } from "./tx";
+import { briefHash, cleanBounty, entryHash, explain, inspect, send, TxError, type NewBounty } from "./tx";
 import { contractId, fromUnits } from "./lonca";
 import { store } from "./store";
 import { forget } from "./memo";
 import { isOnboarding } from "./account";
 import { controlOf, isSetup, isShared, propose, signedBy } from "./multisig";
 import { claimAll } from "./keeper";
+import { relay, SmartError } from "./smart";
 
-export type Extra = { entry?: { link?: string; note?: string; agentName?: string }; bounty?: NewBounty };
+export type Extra = { entry?: { link?: string; note?: string; agentName?: string }; bounty?: NewBounty; smart?: boolean };
 export type Outcome =
   | { hash: string; id?: number }
   | { pending: string; have: number; need: number };
@@ -67,6 +68,15 @@ async function after(sent: { hash: string; method: string; args: unknown[]; retu
 }
 
 export async function submitSigned(xdr: string, extra: Extra = {}): Promise<Outcome> {
+  if (extra.smart) {
+    // A passkey smart wallet's call: its authorization entries are signed; Lonca's relay sends it.
+    try {
+      return await after(await relay(xdr), extra);
+    } catch (e) {
+      if (e instanceof SmartError && !/Error\(Contract/.test(e.message)) throw new TxError(e.message);
+      throw new TxError(explain(e));
+    }
+  }
   const tx = TransactionBuilder.fromXDR(xdr, Networks.TESTNET);
   if (tx instanceof FeeBumpTransaction) throw new TxError("Send the inner transaction, not a fee-bump.");
   if (!isOnboarding(tx) && !isSetup(tx)) {

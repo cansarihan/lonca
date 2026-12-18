@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   if (!body?.xdr) return NextResponse.json({ error: "Missing transaction." }, { status: 400 });
   try {
     take("send", clientIp(req));
-    return NextResponse.json(await submitSigned(body.xdr, { entry: body.entry, bounty: body.bounty }));
+    return NextResponse.json(await submitSigned(body.xdr, { entry: body.entry, bounty: body.bounty, smart: body.smart === true }));
   } catch (e) {
     if (e instanceof LimitError) return NextResponse.json({ error: e.message }, { status: 429 });
     const msg = e instanceof TxError ? e.message : "The network refused this transaction.";

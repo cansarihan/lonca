@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAccount } from "@/lib/server/tx";
+import { isActor as isAccount } from "@/lib/server/tx";
 import { notificationsFor } from "@/lib/server/notifications";
 
 export async function GET(req: Request) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAccount } from "@/lib/server/tx";
+import { isActor as isAccount } from "@/lib/server/tx";
 import { loadBoard, loadMine } from "@/lib/server/board";
 import { memo } from "@/lib/server/memo";
 

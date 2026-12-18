@@ -1,4 +1,4 @@
-import { isAccount } from "@/lib/server/tx";
+import { isActor as isAccount } from "@/lib/server/tx";
 import { readAvatar } from "@/lib/server/profile";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ address: string }> }) {
